@@ -28,7 +28,7 @@ class CatalogProductsController extends Controller
         }
 
         try {
-            $res      = $this->catalog->searchProducts($search, 'price_asc', $page, $size);
+            $res      = $this->catalog->searchProducts($search, null, $page, $size, true);
             $products = collect($res['data'] ?? [])
                 ->map(fn($p) => [
                     'id'         => $p['id'] ?? null,
