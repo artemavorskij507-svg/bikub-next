@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+
+    'kassal' => [
+        'api_key' => env('KASSAL_API_KEY'),
+        'base_url' => 'https://kassal.app/api/v1',
+        'cache_ttl' => 3600,
+    ],
+
+    'stripe' => [
+        'key'            => env('STRIPE_KEY'),
+        'secret'         => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
 ];
