@@ -456,22 +456,56 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                     </template>
                 </div>
             </div>
-            {{-- E1: search bar, products only --}}
-            <div x-show="activeSegment === 'products'" style="margin-bottom:1rem">
-                <div style="display:flex;gap:.5rem;max-width:520px">
-                    <input type="text" x-model="searchQuery"
-                           @input.debounce.450ms="searchProducts()"
-                           @keydown.enter.prevent="searchProducts()"
-                           placeholder="Søk i katalog: melk, brød, laks..."
-                           style="flex:1;padding:.65rem .9rem;background:#0b1929;border:1px solid rgba(163,230,53,.3);border-radius:12px;color:#f8fafc;font-size:.9rem;outline:none"
-                           aria-label="Søk produkt">
-                    <button type="button" @click="clearSearch()" x-show="searchQuery"
-                            style="padding:.65rem .75rem;background:transparent;border:1px solid rgba(148,163,184,.25);border-radius:12px;color:#94a3b8;cursor:pointer;font-size:.85rem">✕</button>
+            {{-- E1: search bar — animated glow style --}}
+            <div x-show="activeSegment === 'products'" class="bk-search-wrap">
+                <style>
+                .bk-search-wrap{margin-bottom:1.2rem;max-width:540px}
+                .bk-search-outer{position:relative;padding:2px;border-radius:14px;background:linear-gradient(135deg,#84cc16,#0ea5e9,#a855f7,#84cc16);background-size:300% 300%;animation:bkGradShift 4s ease infinite}
+                @keyframes bkGradShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+                .bk-search-outer::before{content:'';position:absolute;inset:-1px;border-radius:15px;background:inherit;filter:blur(8px);opacity:.5;z-index:0}
+                .bk-search-inner{position:relative;z-index:1;display:flex;align-items:center;gap:0;background:#060f1a;border-radius:12px;overflow:hidden}
+                .bk-search-inner input{flex:1;padding:.8rem 1rem;background:transparent;border:none;color:#f8fafc;font-size:.95rem;outline:none;min-width:0}
+                .bk-search-inner input::placeholder{color:#4b6a8a}
+                .bk-search-inner input:focus::placeholder{color:#64748b}
+                .bk-search-icon{display:flex;align-items:center;padding:.8rem .9rem .8rem 0;color:#84cc16;pointer-events:none}
+                .bk-clear-btn{padding:.5rem .8rem;background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.9rem;transition:color .15s}
+                .bk-clear-btn:hover{color:#f8fafc}
+                .bk-search-meta{display:flex;align-items:center;gap:.5rem;min-height:1.4rem;margin:.35rem 0 0;font-size:.75rem}
+                .bk-search-meta .bk-loading{display:flex;align-items:center;gap:.4rem;color:#84cc16}
+                .bk-search-meta .bk-loading::before{content:'';width:10px;height:10px;border:2px solid rgba(132,204,22,.3);border-top-color:#84cc16;border-radius:50%;animation:bkSpin .7s linear infinite;display:inline-block}
+                @keyframes bkSpin{to{transform:rotate(360deg)}}
+                .bk-search-meta .bk-err{color:#f87171}
+                .bk-search-meta .bk-empty{color:#4b6a8a}
+                </style>
+
+                <div class="bk-search-outer">
+                    <div class="bk-search-inner">
+                        <input type="text"
+                               x-model="searchQuery"
+                               @input.debounce.450ms="searchProducts()"
+                               @keydown.enter.prevent="searchProducts()"
+                               placeholder="Søk i katalog: melk, brød, laks..."
+                               aria-label="Søk produkt"
+                               autocomplete="off"
+                               spellcheck="false">
+                        <button type="button" class="bk-clear-btn"
+                                x-show="searchQuery"
+                                @click="clearSearch()"
+                                aria-label="Tøm søk">✕</button>
+                        <span class="bk-search-icon">
+                            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                        </span>
+                    </div>
                 </div>
-                <p x-show="searchLoading" style="font-size:.75rem;color:#84cc16;margin:.35rem 0 0">Søker...</p>
-                <p x-show="searchError && !searchLoading" x-text="searchError" style="font-size:.75rem;color:#f87171;margin:.35rem 0 0"></p>
-                <p x-show="searchQuery.length >= 2 && !searchLoading && !searchError && searchResults.length === 0"
-                   style="font-size:.75rem;color:#64748b;margin:.35rem 0 0">Ingen treff for "<span x-text="searchQuery"></span>"</p>
+
+                <div class="bk-search-meta">
+                    <span class="bk-loading" x-show="searchLoading">Søker...</span>
+                    <span class="bk-err" x-show="searchError && !searchLoading" x-text="searchError"></span>
+                    <span class="bk-empty"
+                          x-show="searchQuery.length >= 2 && !searchLoading && !searchError && searchResults.length === 0">
+                        Ingen treff for &ldquo;<span x-text="searchQuery"></span>&rdquo;
+                    </span>
+                </div>
             </div>
 
             <div class="delivery-products">
