@@ -441,7 +441,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         </section>
 
         {{-- ── PRODUCTS ── --}}
-        <section id="popular-products" class="delivery-section reveal">
+        <section id="popular-products" class="delivery-section reveal is-visible">
             <div class="delivery-heading">
                 <div>
                     <h2 x-text="activeSegment === 'meals' ? '{{ __('bikube.delivery.section_popular_meals') }}' : (activeSegment === 'bulky' ? '{{ __('bikube.delivery.section_popular_bulky') }}' : '{{ __('bikube.delivery.section_popular_products') }}')"></h2>
@@ -500,7 +500,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         </section>
 
         {{-- ── PROMOS ── --}}
-        <section class="delivery-section delivery-promos reveal">
+        <section class="delivery-section delivery-promos reveal is-visible">
             <template x-for="promo in activePromos" :key="promo.title">
                 <div class="delivery-promo"
                     :style="`background-image: url('${promo.image}')`"
@@ -514,7 +514,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         </section>
 
         {{-- ── STORES ── --}}
-        <section id="stores-and-partners" class="delivery-section reveal">
+        <section id="stores-and-partners" class="delivery-section reveal is-visible">
             <div class="delivery-heading">
                 <div>
                     <h2>{{ __('bikube.delivery.section_stores') }}</h2>
