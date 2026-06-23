@@ -54,7 +54,8 @@ html,body{margin:0;padding:0;font-family:Inter,ui-sans-serif,system-ui,sans-seri
 .delivery-shell{width:min(1760px,calc(100vw - 56px));margin:0 auto;padding:0 0 34px}
 /* ── SEGMENTS ── */
 .delivery-segments{position:relative;z-index:5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:-58px}
-.delivery-segment{position:relative;min-height:170px;overflow:hidden;border:1px solid rgba(217,249,157,.24);border-radius:24px;background:#0f172a center/cover no-repeat;color:#fff;cursor:pointer;text-align:left;box-shadow:0 26px 58px rgba(0,0,0,.34);transition:transform .22s,border-color .22s,box-shadow .22s}
+.delivery-segment{position:relative;min-height:200px;overflow:hidden;border:1px solid rgba(217,249,157,.24);border-radius:24px;background:#0f172a center top/cover no-repeat;color:#fff;cursor:pointer;text-align:left;box-shadow:0 26px 58px rgba(0,0,0,.34);transition:transform .22s,border-color .22s,box-shadow .22s}
+.delivery-segment.segment-bulky{background-position:center 30%}
 .delivery-segment:hover{transform:translateY(-4px)}
 .delivery-segment.segment-products.is-active,.delivery-segment.segment-products:hover{border-color:#bef264;box-shadow:0 0 24px rgba(163,230,53,.45)}
 .delivery-segment.segment-meals.is-active,.delivery-segment.segment-meals:hover{border-color:#f97316;box-shadow:0 0 24px rgba(249,115,22,.45)}
@@ -208,35 +209,23 @@ $page = [
             'description' => 'Dagligvarer, husholdningsprodukter og daglige essensielle varer med nøysom pakking og ordrestatus.',
             'cta_url' => route('public.orders.request', 'delivery-groceries'),
             'accent' => 'green',
-            'category_image' => asset('images/bikube/delivery/category-products.png'),
+            'category_image' => asset('images/bikube/delivery/category-products.jpg'),
             'slides' => [
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Ferske varer, pakket med omsorg','image'=>asset('images/bikube/delivery/segments/groceries/1.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Alt for uken i én bestilling','image'=>asset('images/bikube/delivery/segments/groceries/2.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Rask lokal levering','image'=>asset('images/bikube/delivery/segments/groceries/3.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Ferskvare alltid synlig','image'=>asset('images/bikube/delivery/segments/groceries/4.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Daglige varer, én kasse','image'=>asset('images/bikube/delivery/segments/groceries/5.png'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Ferske varer, pakket med omsorg','image'=>asset('images/bikube/delivery/segments/groceries/1.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Alt for uken i én bestilling','image'=>asset('images/bikube/delivery/segments/groceries/2.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Rask lokal levering','image'=>asset('images/bikube/delivery/segments/groceries/3.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Ferskvare alltid synlig','image'=>asset('images/bikube/delivery/segments/groceries/4.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Daglige varer, én kasse','image'=>asset('images/bikube/delivery/segments/groceries/5.jpg'),'active'=>true],
             ],
-            'products' => [
-                ['title'=>'Bananer','subtitle'=>'1 kg','price'=>'129 NOK','old_price'=>'152 NOK','badge'=>'-15%','image'=>asset('images/bikube/delivery/products-real/bananas.png')],
-                ['title'=>'Avokado Hass','subtitle'=>'2 stk','price'=>'189 NOK','old_price'=>'210 NOK','badge'=>'-10%','image'=>asset('images/bikube/delivery/products-real/avocado.png')],
-                ['title'=>'Parmalat Melk','subtitle'=>'1,5 l','price'=>'89 NOK','old_price'=>'97 NOK','badge'=>'Hit','image'=>asset('images/bikube/delivery/products-real/milk.png')],
-                ['title'=>'Cherrytomater','subtitle'=>'250 g','price'=>'119 NOK','old_price'=>null,'badge'=>'+6%','image'=>asset('images/bikube/delivery/products-real/tomatoes.png')],
-                ['title'=>'Gresk Yoghurt','subtitle'=>'500 g','price'=>'99 NOK','old_price'=>null,'badge'=>'Fersk','image'=>asset('images/bikube/delivery/products-real/milk.png')],
-                ['title'=>"Lay's Chips",'subtitle'=>'150 g','price'=>'129 NOK','old_price'=>'147 NOK','badge'=>'-12%','image'=>asset('images/bikube/delivery/products-real/chips.png')],
-            ],
+            'products' => $kassalGroceries ?: [],
+
             'promos' => [
-                ['title'=>'Gratis levering','subtitle'=>'For første dagligvarebestilling','image'=>asset('images/bikube/delivery/promo-baner2.png')],
-                ['title'=>'Sunn kurv','subtitle'=>'Grønnsaker, meieri og snacks','image'=>asset('images/bikube/delivery/segments/groceries/2.png')],
-                ['title'=>'Familiens ukeshandel','subtitle'=>'Én bestilling for hele uken','image'=>asset('images/bikube/delivery/segments/groceries/5.png')],
+                ['title'=>'Gratis levering','subtitle'=>'For første dagligvarebestilling','image'=>asset('images/bikube/delivery/promo-baner2.jpg')],
+                ['title'=>'Sunn kurv','subtitle'=>'Grønnsaker, meieri og snacks','image'=>asset('images/bikube/delivery/segments/groceries/2.jpg')],
+                ['title'=>'Familiens ukeshandel','subtitle'=>'Én bestilling for hele uken','image'=>asset('images/bikube/delivery/segments/groceries/5.jpg')],
             ],
-            'stores' => [
-                ['name'=>'MENY','logo'=>asset('images/bikube/delivery/stores/meny.png'),'label'=>'Pickup example'],
-                ['name'=>'KIWI','logo'=>asset('images/bikube/delivery/stores/kiwi.jpg'),'label'=>'Pickup example'],
-                ['name'=>'REMA 1000','logo'=>asset('images/bikube/delivery/stores/rema1000.svg'),'label'=>'Pickup example'],
-                ['name'=>'Coop Mega','logo'=>asset('images/bikube/delivery/stores/coopmega.svg'),'label'=>'Pickup example'],
-                ['name'=>'SPAR','logo'=>asset('images/bikube/delivery/stores/spar.svg'),'label'=>'Pickup example'],
-                ['name'=>'Joker','logo'=>asset('images/bikube/delivery/stores/joker.svg'),'label'=>'Pickup example'],
-            ],
+            'stores' => $storeCards ?: [],
+
         ],
         'meals' => [
             'key' => 'meals',
@@ -246,33 +235,33 @@ $page = [
             'description' => 'Varm mat, restaurantmåltider og takeaway. ETA bekreftes av dispatcher etter bestilling.',
             'cta_url' => route('public.orders.request', 'delivery-meals'),
             'accent' => 'amber',
-            'category_image' => asset('images/bikube/delivery/category-meals.png'),
+            'category_image' => asset('images/bikube/delivery/category-meals.jpg'),
             'slides' => [
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Varm restaurantmat, levert','image'=>asset('images/bikube/delivery/segments/meals/1.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Middag uten ventetid','image'=>asset('images/bikube/delivery/segments/meals/2.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Lunsj, sushi, grill og bowls','image'=>asset('images/bikube/delivery/segments/meals/3.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Fersk fra partnerkjøkken','image'=>asset('images/bikube/delivery/segments/meals/4.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Restaurantlevering i én kasse','image'=>asset('images/bikube/delivery/segments/meals/5.png'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Varm restaurantmat, levert','image'=>asset('images/bikube/delivery/segments/meals/1.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Middag uten ventetid','image'=>asset('images/bikube/delivery/segments/meals/2.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Lunsj, sushi, grill og bowls','image'=>asset('images/bikube/delivery/segments/meals/3.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Fersk fra partnerkjøkken','image'=>asset('images/bikube/delivery/segments/meals/4.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Levering','title'=>'Restaurantlevering i én kasse','image'=>asset('images/bikube/delivery/segments/meals/5.jpg'),'active'=>true],
             ],
             'products' => [
-                ['title'=>'Laksebowl','subtitle'=>'Ferdig varm','price'=>'229 NOK','old_price'=>null,'badge'=>'Kokkens valg','image'=>asset('images/bikube/delivery/products-real/salmon-bowl.png')],
-                ['title'=>'Sushisett','subtitle'=>'18 biter','price'=>'289 NOK','old_price'=>null,'badge'=>'Populær','image'=>asset('images/bikube/delivery/products-real/sushi-set.png')],
-                ['title'=>'Pasta Carbonara','subtitle'=>'Porsjon','price'=>'189 NOK','old_price'=>null,'badge'=>'Varm','image'=>asset('images/bikube/delivery/products-real/pasta.png')],
-                ['title'=>'Kyllinggrill','subtitle'=>'Restaurantmåltid','price'=>'249 NOK','old_price'=>null,'badge'=>'Hit','image'=>asset('images/bikube/delivery/products-real/grill.png')],
-                ['title'=>'Tom Yum Suppe','subtitle'=>'500 ml','price'=>'169 NOK','old_price'=>null,'badge'=>'Ny','image'=>asset('images/bikube/delivery/products-real/sushi-set.png')],
-                ['title'=>'Burger Combo','subtitle'=>'Menyvalg','price'=>'199 NOK','old_price'=>null,'badge'=>'Rask','image'=>asset('images/bikube/delivery/products-real/grill.png')],
+                ['title'=>'Laksebowl','subtitle'=>'Ferdig varm','price'=>'229 NOK','old_price'=>null,'badge'=>'Kokkens valg','image'=>asset('images/bikube/delivery/products-real/salmon-bowl.jpg')],
+                ['title'=>'Sushisett','subtitle'=>'18 biter','price'=>'289 NOK','old_price'=>null,'badge'=>'Populær','image'=>asset('images/bikube/delivery/products-real/sushi-set.jpg')],
+                ['title'=>'Pasta Carbonara','subtitle'=>'Porsjon','price'=>'189 NOK','old_price'=>null,'badge'=>'Varm','image'=>asset('images/bikube/delivery/products-real/pasta.jpg')],
+                ['title'=>'Kyllinggrill','subtitle'=>'Restaurantmåltid','price'=>'249 NOK','old_price'=>null,'badge'=>'Hit','image'=>asset('images/bikube/delivery/products-real/grill.jpg')],
+                ['title'=>'Tom Yum Suppe','subtitle'=>'500 ml','price'=>'169 NOK','old_price'=>null,'badge'=>'Ny','image'=>asset('images/bikube/delivery/products-real/sushi-set.jpg')],
+                ['title'=>'Burger Combo','subtitle'=>'Menyvalg','price'=>'199 NOK','old_price'=>null,'badge'=>'Rask','image'=>asset('images/bikube/delivery/products-real/grill.jpg')],
             ],
             'promos' => [
-                ['title'=>'Middag i kveld','subtitle'=>'Ferdigmat og restaurantmat','image'=>asset('images/bikube/delivery/segments/meals/1.png')],
-                ['title'=>'Kokkens utvalg','subtitle'=>'Utvalgte varme retter i nærheten','image'=>asset('images/bikube/delivery/segments/meals/3.png')],
-                ['title'=>'Rask lunsj','subtitle'=>'Send bestilling — dispatcher bekrefter ETA','image'=>asset('images/bikube/delivery/segments/meals/4.png')],
+                ['title'=>'Middag i kveld','subtitle'=>'Ferdigmat og restaurantmat','image'=>asset('images/bikube/delivery/segments/meals/1.jpg')],
+                ['title'=>'Kokkens utvalg','subtitle'=>'Utvalgte varme retter i nærheten','image'=>asset('images/bikube/delivery/segments/meals/3.jpg')],
+                ['title'=>'Rask lunsj','subtitle'=>'Send bestilling — dispatcher bekrefter ETA','image'=>asset('images/bikube/delivery/segments/meals/4.jpg')],
             ],
             'stores' => [
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/1.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/2.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/3.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/4.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/5.png'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/1.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/2.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/3.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/4.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/5.jpg'),'label'=>'Confirm pickup in order form'],
             ],
         ],
         'bulky' => [
@@ -283,33 +272,33 @@ $page = [
             'description' => 'Møbler, hvitevarer og store gjenstander med håndtering, planlagte slots og kundebekreftelse.',
             'cta_url' => route('public.orders.request', 'delivery-bulky'),
             'accent' => 'violet',
-            'category_image' => asset('images/bikube/delivery/category-bulky.png'),
+            'category_image' => asset('images/bikube/delivery/category-bulky.jpg'),
             'slides' => [
-                ['eyebrow'=>'BiKuBe Cargo','title'=>'Storlevering av hjemmeartikler','image'=>asset('images/bikube/delivery/segments/bulky/1.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Cargo','title'=>'To-person innbæringshjelp','image'=>asset('images/bikube/delivery/segments/bulky/2.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Cargo','title'=>'Hvitevarer, bokser og møbler','image'=>asset('images/bikube/delivery/segments/bulky/3.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Cargo','title'=>'Planlagte slots for tunge bestillinger','image'=>asset('images/bikube/delivery/segments/bulky/4.png'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Cargo','title'=>'Hjemmelogistikk i én kasse','image'=>asset('images/bikube/delivery/segments/bulky/5.png'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Cargo','title'=>'Storlevering av hjemmeartikler','image'=>asset('images/bikube/delivery/segments/bulky/1.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Cargo','title'=>'To-person innbæringshjelp','image'=>asset('images/bikube/delivery/segments/bulky/2.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Cargo','title'=>'Hvitevarer, bokser og møbler','image'=>asset('images/bikube/delivery/segments/bulky/3.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Cargo','title'=>'Planlagte slots for tunge bestillinger','image'=>asset('images/bikube/delivery/segments/bulky/4.jpg'),'active'=>true],
+                ['eyebrow'=>'BiKuBe Cargo','title'=>'Hjemmelogistikk i én kasse','image'=>asset('images/bikube/delivery/segments/bulky/5.jpg'),'active'=>true],
             ],
             'products' => [
-                ['title'=>'Sofalevering','subtitle'=>'2-persons team','price'=>'690 NOK','old_price'=>null,'badge'=>'Stor','image'=>asset('images/bikube/delivery/products-real/sofa.png')],
-                ['title'=>'Vaskemaskin','subtitle'=>'Løft + installasjon','price'=>'790 NOK','old_price'=>null,'badge'=>'Service','image'=>asset('images/bikube/delivery/products-real/washer.png')],
-                ['title'=>'Sengeramme','subtitle'=>'Med innbæring','price'=>'620 NOK','old_price'=>null,'badge'=>'Hjem','image'=>asset('images/bikube/delivery/products-real/home-boxes.png')],
-                ['title'=>'TV 65"','subtitle'=>'Skjømmsom håndtering','price'=>'540 NOK','old_price'=>null,'badge'=>'Omsorg','image'=>asset('images/bikube/delivery/products-real/washer.png')],
-                ['title'=>'Flyttebokser','subtitle'=>'Bulktransport','price'=>'460 NOK','old_price'=>null,'badge'=>'Flytt','image'=>asset('images/bikube/delivery/products-real/home-boxes.png')],
-                ['title'=>'Kontorstol','subtitle'=>'Montert henting','price'=>'390 NOK','old_price'=>null,'badge'=>'Express','image'=>asset('images/bikube/delivery/products-real/sofa.png')],
+                ['title'=>'Sofalevering','subtitle'=>'2-persons team','price'=>'690 NOK','old_price'=>null,'badge'=>'Stor','image'=>asset('images/bikube/delivery/products-real/sofa.jpg')],
+                ['title'=>'Vaskemaskin','subtitle'=>'Løft + installasjon','price'=>'790 NOK','old_price'=>null,'badge'=>'Service','image'=>asset('images/bikube/delivery/products-real/washer.jpg')],
+                ['title'=>'Sengeramme','subtitle'=>'Med innbæring','price'=>'620 NOK','old_price'=>null,'badge'=>'Hjem','image'=>asset('images/bikube/delivery/products-real/home-boxes.jpg')],
+                ['title'=>'TV 65"','subtitle'=>'Skjømmsom håndtering','price'=>'540 NOK','old_price'=>null,'badge'=>'Omsorg','image'=>asset('images/bikube/delivery/products-real/washer.jpg')],
+                ['title'=>'Flyttebokser','subtitle'=>'Bulktransport','price'=>'460 NOK','old_price'=>null,'badge'=>'Flytt','image'=>asset('images/bikube/delivery/products-real/home-boxes.jpg')],
+                ['title'=>'Kontorstol','subtitle'=>'Montert henting','price'=>'390 NOK','old_price'=>null,'badge'=>'Express','image'=>asset('images/bikube/delivery/products-real/sofa.jpg')],
             ],
             'promos' => [
-                ['title'=>'Hjemmeomsorg','subtitle'=>'Store varer og bulksupport','image'=>asset('images/bikube/delivery/segments/bulky/1.png')],
-                ['title'=>'Hvitvare-rute','subtitle'=>'Innbæring og oppsettbestilling','image'=>asset('images/bikube/delivery/segments/bulky/3.png')],
-                ['title'=>'Kontorflytt','subtitle'=>'Bokser, skrivebord og utstyr','image'=>asset('images/bikube/delivery/segments/bulky/5.png')],
+                ['title'=>'Hjemmeomsorg','subtitle'=>'Store varer og bulksupport','image'=>asset('images/bikube/delivery/segments/bulky/1.jpg')],
+                ['title'=>'Hvitvare-rute','subtitle'=>'Innbæring og oppsettbestilling','image'=>asset('images/bikube/delivery/segments/bulky/3.jpg')],
+                ['title'=>'Kontorflytt','subtitle'=>'Bokser, skrivebord og utstyr','image'=>asset('images/bikube/delivery/segments/bulky/5.jpg')],
             ],
             'stores' => [
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/1.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/2.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/3.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/4.png'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/6.png'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/1.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/2.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/3.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/4.jpg'),'label'=>'Confirm pickup in order form'],
+                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/bulky/6.jpg'),'label'=>'Confirm pickup in order form'],
             ],
         ],
     ],
@@ -349,7 +338,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                 x-show="activeSlide === i"
                 x-transition.opacity.duration.500ms
                 class="delivery-slide"
-                :style="`background-image: linear-gradient(90deg, rgba(2,6,23,.96) 0%, rgba(2,6,23,.78) 34%, rgba(2,6,23,.16) 63%, rgba(2,6,23,.64) 100%), url('${slide.image}')`"
+                :style="`background-image: linear-gradient(90deg, rgba(2,6,23,.96) 0%, rgba(2,6,23,.80) 30%, rgba(2,6,23,.12) 58%, rgba(2,6,23,.06) 100%), url('${slide.image}')`"
             ></article>
         </template>
 
@@ -467,18 +456,44 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                     </template>
                 </div>
             </div>
+            {{-- E1: search bar, products only --}}
+            <div x-show="activeSegment === 'products'" style="margin-bottom:1rem">
+                <div style="display:flex;gap:.5rem;max-width:520px">
+                    <input type="text" x-model="searchQuery"
+                           @input.debounce.450ms="searchProducts()"
+                           @keydown.enter.prevent="searchProducts()"
+                           placeholder="Søk i katalog: melk, brød, laks..."
+                           style="flex:1;padding:.65rem .9rem;background:#0b1929;border:1px solid rgba(163,230,53,.3);border-radius:12px;color:#f8fafc;font-size:.9rem;outline:none"
+                           aria-label="Søk produkt">
+                    <button type="button" @click="clearSearch()" x-show="searchQuery"
+                            style="padding:.65rem .75rem;background:transparent;border:1px solid rgba(148,163,184,.25);border-radius:12px;color:#94a3b8;cursor:pointer;font-size:.85rem">✕</button>
+                </div>
+                <p x-show="searchLoading" style="font-size:.75rem;color:#84cc16;margin:.35rem 0 0">Søker...</p>
+                <p x-show="searchError && !searchLoading" x-text="searchError" style="font-size:.75rem;color:#f87171;margin:.35rem 0 0"></p>
+                <p x-show="searchQuery.length >= 2 && !searchLoading && !searchError && searchResults.length === 0"
+                   style="font-size:.75rem;color:#64748b;margin:.35rem 0 0">Ingen treff for "<span x-text="searchQuery"></span>"</p>
+            </div>
+
             <div class="delivery-products">
-                <template x-for="product in activeProducts" :key="product.title">
+                <template x-for="product in displayProducts" :key="(product.ean || product.id || product.title || '') + activeSegment">
                     <article class="delivery-product-card">
-                        <span class="delivery-product-card__badge" x-text="product.badge"></span>
-                        <img :src="product.image" :alt="product.title" loading="lazy">
-                        <h3 x-text="product.title"></h3>
+                        <span class="delivery-product-card__badge" x-show="product.badge" x-text="product.badge"></span>
+                        <template x-if="product.image">
+                            <img :src="product.image" :alt="product.title" loading="lazy"
+                                 style="width:100%;aspect-ratio:1.28;object-fit:cover;border-radius:16px;background:#111827"
+                                 onerror="this.parentNode.style.display='none'">
+                        </template>
+                        <template x-if="!product.image">
+                            <div style="width:100%;aspect-ratio:1.28;background:linear-gradient(135deg,#0f172a,#1e293b);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:2.2rem">🛒</div>
+                        </template>
+                        <h3 x-text="product.title" style="font-size:.92rem"></h3>
                         <p x-text="product.subtitle"></p>
                         <div class="delivery-product-card__price">
                             <strong x-text="product.price"></strong>
                             <span x-show="product.old_price" x-text="product.old_price"></span>
                         </div>
-                        <button type="button" @click="addToCart(product)">+</button>
+                        <button type="button" @click="addToCart(product)" x-show="product.price">+ Legg i kurv</button>
+                        <p x-show="!product.price" style="font-size:.7rem;color:#64748b;text-align:center;margin-top:auto">Pris mangler</p>
                     </article>
                 </template>
             </div>
@@ -631,6 +646,10 @@ window.deliveryCommercePage = function(page) {
         touchStart: null,
         isCartDrawerOpen: false,
         cart: [],
+        searchQuery: '',
+        searchResults: [],
+        searchLoading: false,
+        searchError: null,
 
         get checkoutUrl() {
             return '{{ url("services") }}/' + this.resolveScenario(this.activeSegment) + '/request';
@@ -640,6 +659,11 @@ window.deliveryCommercePage = function(page) {
         get currentSlides() { return (this.activeSegmentData.slides || []).filter(s => s.active !== false); },
         get currentSlide() { return this.currentSlides[this.activeSlide] || this.currentSlides[0] || {}; },
         get activeProducts() { return this.activeSegmentData.products || []; },
+        get displayProducts() {
+            if (this.activeSegment !== 'products') return this.activeProducts;
+            if (this.searchQuery && this.searchQuery.length >= 2) return this.searchResults;
+            return this.activeProducts;
+        },
         get activePromos() { return this.activeSegmentData.promos || []; },
         get activeStores() { return this.activeSegmentData.stores || []; },
         get marqueeStores() { return [...this.activeStores, ...this.activeStores]; },
@@ -672,14 +696,40 @@ window.deliveryCommercePage = function(page) {
             window.location.href = '{{ url("services") }}/' + scenario + '/request';
         },
         addToCart(product) {
-            const key = this.activeSegment + ':' + (product.title || '');
+            const key = (product.ean || product.id || product.title || '') + ':' + this.activeSegment;
             const existing = this.cart.find(i => i.cartKey === key);
-            if (existing) { existing.qty++; } else {
-                this.cart.push({ cartKey: key, name: product.title, price: product.price, image: product.image, qty: 1 });
+            if (existing) {
+                existing.qty++;
+            } else {
+                this.cart.push({
+                    cartKey: key, name: product.title || product.name,
+                    subtitle: product.subtitle || '',
+                    price: product.price, price_raw: product.price_raw || null,
+                    image: product.image || null, ean: product.ean || null,
+                    id: product.id || null, store_name: product.store_name || product.badge || null,
+                    store_code: product.store_code || null,
+                    source: product.source || 'static', qty: 1,
+                });
             }
             this.isCartDrawerOpen = true;
             document.body.style.overflow = 'hidden';
         },
+        async searchProducts() {
+            if (!this.searchQuery || this.searchQuery.length < 2) {
+                this.searchResults = []; this.searchError = null; return;
+            }
+            this.searchLoading = true; this.searchError = null;
+            try {
+                const res = await fetch('/api/catalog/products?search=' + encodeURIComponent(this.searchQuery) + '&size=12', {headers:{'Accept':'application/json'}});
+                const data = await res.json();
+                if (res.ok) { this.searchResults = data.data || []; }
+                else { this.searchError = data.message || 'Søk feilet.'; this.searchResults = []; }
+            } catch(e) {
+                this.searchError = 'Katalog midlertidig utilgjengelig.'; this.searchResults = [];
+            }
+            this.searchLoading = false;
+        },
+        clearSearch() { this.searchQuery = ''; this.searchResults = []; this.searchError = null; },
         changeQty(cartKey, delta) {
             const item = this.cart.find(i => i.cartKey === cartKey);
             if (!item) return;

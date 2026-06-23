@@ -63,20 +63,33 @@ class KassalCatalogService
      */
     public function searchProducts(
         string  $query,
-        ?string $sort    = null,   // price_asc | price_desc | name_asc
-        int     $page    = 1,
-        int     $size    = 20
+        ?string $sort          = null,   // price_asc | price_desc | name_asc
+        int     $page          = 1,
+        int     $size          = 20,
+        bool    $requirePrice  = false   // if true, fetch extra results and filter to priced only
     ): array {
+        $fetchSize = $requirePrice ? min(100, $size * 5) : $size;
+
         $params = array_filter([
-            'search'   => $query,
-            'sort'     => $sort,
-            'page'     => $page,
-            'size'     => $size,
+            'search' => $query,
+            'sort'   => $sort,
+            'page'   => $page,
+            'size'   => $fetchSize,
         ]);
 
         // Short TTL for searches — 10 min
-        $key = 'kassal:search:' . md5(json_encode($params));
-        return Cache::remember($key, 600, fn () => $this->get('/products', $params));
+        $cacheKey = 'kassal:search:' . md5(json_encode($params) . ($requirePrice ? ':priced' : ''));
+        $result = Cache::remember($cacheKey, 600, fn () => $this->get('/products', $params));
+
+        if ($requirePrice && !empty($result['data'])) {
+            $priced = array_values(array_filter(
+                $result['data'],
+                fn($p) => isset($p['current_price']) && $p['current_price'] !== null
+            ));
+            $result['data'] = array_slice($priced, 0, $size);
+        }
+
+        return $result;
     }
 
     /**
