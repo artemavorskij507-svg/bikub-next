@@ -456,49 +456,113 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                     </template>
                 </div>
             </div>
-            {{-- E1: search bar — animated glow style --}}
-            <div x-show="activeSegment === 'products'" class="bk-search-wrap">
+            {{-- E1: search bar — uiverse Lakshay-art/curvy-earwig-22 adapted --}}
+            <div x-show="activeSegment === 'products'" style="margin-bottom:1.5rem">
                 <style>
-                .bk-search-wrap{margin-bottom:1.2rem;max-width:540px}
-                .bk-search-outer{position:relative;padding:2px;border-radius:14px;background:linear-gradient(135deg,#84cc16,#0ea5e9,#a855f7,#84cc16);background-size:300% 300%;animation:bkGradShift 4s ease infinite}
-                @keyframes bkGradShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-                .bk-search-outer::before{content:'';position:absolute;inset:-1px;border-radius:15px;background:inherit;filter:blur(8px);opacity:.5;z-index:0}
-                .bk-search-inner{position:relative;z-index:1;display:flex;align-items:center;gap:0;background:#060f1a;border-radius:12px;overflow:hidden}
-                .bk-search-inner input{flex:1;padding:.8rem 1rem;background:transparent;border:none;color:#f8fafc;font-size:.95rem;outline:none;min-width:0}
-                .bk-search-inner input::placeholder{color:#4b6a8a}
-                .bk-search-inner input:focus::placeholder{color:#64748b}
-                .bk-search-icon{display:flex;align-items:center;padding:.8rem .9rem .8rem 0;color:#84cc16;pointer-events:none}
-                .bk-clear-btn{padding:.5rem .8rem;background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.9rem;transition:color .15s}
+                .bk-poda{display:flex;align-items:center;justify-content:flex-start;position:relative;width:100%;max-width:540px}
+                .bk-poda .bk-white,.bk-poda .bk-border,.bk-poda .bk-darkBorderBg,.bk-poda .bk-glow{max-height:70px;width:100%;max-width:100%;height:100%;position:absolute;overflow:hidden;z-index:0;border-radius:12px;filter:blur(3px)}
+                .bk-poda .bk-glow{overflow:hidden;filter:blur(30px);opacity:.4;max-height:130px}
+                .bk-poda .bk-glow::before{content:"";z-index:-2;top:50%;left:50%;transform:translate(-50%,-50%) rotate(60deg);position:absolute;width:999px;height:999px;background-repeat:no-repeat;background-image:conic-gradient(#000,#402fb5 5%,#000 38%,#000 50%,#cf30aa 60%,#000 87%);transition:all 2s}
+                .bk-poda .bk-darkBorderBg::before{content:"";z-index:-2;top:50%;left:50%;transform:translate(-50%,-50%) rotate(82deg);position:absolute;width:600px;height:600px;background-repeat:no-repeat;background-image:conic-gradient(rgba(0,0,0,0),#18116a,rgba(0,0,0,0) 10%,rgba(0,0,0,0) 50%,#6e1b60,rgba(0,0,0,0) 60%);transition:all 2s}
+                .bk-poda .bk-white{max-height:63px;border-radius:10px;filter:blur(2px)}
+                .bk-poda .bk-white::before{content:"";z-index:-2;top:50%;left:50%;transform:translate(-50%,-50%) rotate(83deg);position:absolute;width:600px;height:600px;background-repeat:no-repeat;filter:brightness(1.4);background-image:conic-gradient(rgba(0,0,0,0) 0%,#a099d8,rgba(0,0,0,0) 8%,rgba(0,0,0,0) 50%,#dfa2da,rgba(0,0,0,0) 58%);transition:all 2s}
+                .bk-poda .bk-border{max-height:59px;border-radius:11px;filter:blur(0.5px)}
+                .bk-poda .bk-border::before{content:"";z-index:-2;top:50%;left:50%;transform:translate(-50%,-50%) rotate(70deg);position:absolute;width:600px;height:600px;filter:brightness(1.3);background-repeat:no-repeat;background-image:conic-gradient(#1c191c,#402fb5 5%,#1c191c 14%,#1c191c 50%,#cf30aa 60%,#1c191c 64%);transition:all 2s}
+                .bk-poda:hover .bk-darkBorderBg::before{transform:translate(-50%,-50%) rotate(-98deg)}
+                .bk-poda:hover .bk-glow::before{transform:translate(-50%,-50%) rotate(-120deg)}
+                .bk-poda:hover .bk-white::before{transform:translate(-50%,-50%) rotate(-97deg)}
+                .bk-poda:hover .bk-border::before{transform:translate(-50%,-50%) rotate(-110deg)}
+                .bk-poda:focus-within .bk-darkBorderBg::before{transform:translate(-50%,-50%) rotate(442deg);transition:all 4s}
+                .bk-poda:focus-within .bk-glow::before{transform:translate(-50%,-50%) rotate(420deg);transition:all 4s}
+                .bk-poda:focus-within .bk-white::before{transform:translate(-50%,-50%) rotate(443deg);transition:all 4s}
+                .bk-poda:focus-within .bk-border::before{transform:translate(-50%,-50%) rotate(430deg);transition:all 4s}
+                .bk-main{position:relative;z-index:1;width:100%}
+                .bk-input{background-color:#010201;border:none;width:100%;height:56px;border-radius:10px;color:#fff;padding-inline:56px 52px;font-size:1rem;box-sizing:border-box}
+                .bk-input::placeholder{color:#c0b9c0}
+                .bk-input:focus{outline:none}
+                .bk-input-mask{pointer-events:none;width:100px;height:20px;position:absolute;background:linear-gradient(90deg,transparent,black);top:18px;left:56px}
+                .bk-main:focus-within .bk-input-mask{display:none}
+                .bk-pink-mask{pointer-events:none;width:30px;height:20px;position:absolute;background:#cf30aa;top:10px;left:5px;filter:blur(20px);opacity:.8;transition:all 2s}
+                .bk-main:hover .bk-pink-mask{opacity:0}
+                .bk-search-icon{position:absolute;left:16px;top:14px;pointer-events:none;z-index:2}
+                .bk-filter-area{position:absolute;top:7px;right:7px;z-index:2;display:flex;align-items:center;justify-content:center}
+                .bk-filter-border{height:42px;width:40px;position:absolute;overflow:hidden;top:7px;right:7px;border-radius:10px;pointer-events:none}
+                .bk-filter-border::before{content:"";top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg);position:absolute;width:600px;height:600px;background-repeat:no-repeat;filter:brightness(1.35);background-image:conic-gradient(rgba(0,0,0,0),#3d3a4f,rgba(0,0,0,0) 50%,rgba(0,0,0,0) 50%,#3d3a4f,rgba(0,0,0,0) 100%);animation:bkRotate 4s linear infinite}
+                .bk-filter-icon{display:flex;align-items:center;justify-content:center;max-height:40px;max-width:38px;height:40px;width:38px;border-radius:10px;background:linear-gradient(180deg,#161329,black,#1d1b4b);border:1px solid transparent;cursor:pointer;position:relative;z-index:2;background-clip:padding-box}
+                .bk-clear-btn{position:absolute;right:54px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.9rem;padding:4px 6px;z-index:3;line-height:1;transition:color .15s}
                 .bk-clear-btn:hover{color:#f8fafc}
-                .bk-search-meta{display:flex;align-items:center;gap:.5rem;min-height:1.4rem;margin:.35rem 0 0;font-size:.75rem}
-                .bk-search-meta .bk-loading{display:flex;align-items:center;gap:.4rem;color:#84cc16}
-                .bk-search-meta .bk-loading::before{content:'';width:10px;height:10px;border:2px solid rgba(132,204,22,.3);border-top-color:#84cc16;border-radius:50%;animation:bkSpin .7s linear infinite;display:inline-block}
+                .bk-meta{min-height:1.3rem;margin:.35rem 0 0;font-size:.75rem;display:flex;align-items:center;gap:.4rem}
+                .bk-loading{color:#a099d8;display:flex;align-items:center;gap:.35rem}
+                .bk-loading::before{content:'';width:10px;height:10px;border:2px solid rgba(160,153,216,.25);border-top-color:#a099d8;border-radius:50%;animation:bkSpin .7s linear infinite;display:inline-block}
+                .bk-err{color:#f87171}.bk-empty{color:#4b6a8a}
+                @keyframes bkRotate{100%{transform:translate(-50%,-50%) rotate(450deg)}}
                 @keyframes bkSpin{to{transform:rotate(360deg)}}
-                .bk-search-meta .bk-err{color:#f87171}
-                .bk-search-meta .bk-empty{color:#4b6a8a}
                 </style>
 
-                <div class="bk-search-outer">
-                    <div class="bk-search-inner">
-                        <input type="text"
-                               x-model="searchQuery"
-                               @input.debounce.450ms="searchProducts()"
-                               @keydown.enter.prevent="searchProducts()"
+                <div class="bk-poda">
+                    <div class="bk-glow"></div>
+                    <div class="bk-darkBorderBg"></div>
+                    <div class="bk-darkBorderBg"></div>
+                    <div class="bk-darkBorderBg"></div>
+                    <div class="bk-white"></div>
+                    <div class="bk-border"></div>
+
+                    <div class="bk-main">
+                        <input class="bk-input"
+                               type="text"
                                placeholder="Søk i katalog: melk, brød, laks..."
                                aria-label="Søk produkt"
                                autocomplete="off"
-                               spellcheck="false">
+                               spellcheck="false"
+                               x-model="searchQuery"
+                               @input.debounce.450ms="searchProducts()"
+                               @keydown.enter.prevent="searchProducts()">
+
+                        <div class="bk-input-mask"></div>
+                        <div class="bk-pink-mask"></div>
+
+                        {{-- clear button --}}
                         <button type="button" class="bk-clear-btn"
                                 x-show="searchQuery"
                                 @click="clearSearch()"
                                 aria-label="Tøm søk">✕</button>
-                        <span class="bk-search-icon">
-                            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                        </span>
+
+                        {{-- search icon left --}}
+                        <div class="bk-search-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                                 viewBox="0 0 24 24" stroke-width="2" stroke-linejoin="round"
+                                 stroke-linecap="round" fill="none">
+                                <circle stroke="url(#bkSearchG)" r="8" cy="11" cx="11"/>
+                                <line stroke="url(#bkSearchL)" y2="16.65" y1="22" x2="16.65" x1="22"/>
+                                <defs>
+                                    <linearGradient gradientTransform="rotate(50)" id="bkSearchG">
+                                        <stop stop-color="#f8e7f8" offset="0%"/>
+                                        <stop stop-color="#b6a9b7" offset="50%"/>
+                                    </linearGradient>
+                                    <linearGradient id="bkSearchL">
+                                        <stop stop-color="#b6a9b7" offset="0%"/>
+                                        <stop stop-color="#837484" offset="50%"/>
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                        </div>
+
+                        {{-- filter icon right --}}
+                        <div class="bk-filter-border"></div>
+                        <div class="bk-filter-area">
+                            <div class="bk-filter-icon">
+                                <svg preserveAspectRatio="none" height="27" width="27"
+                                     viewBox="4.8 4.56 14.832 15.408" fill="none">
+                                    <path d="M8.16 6.65002H15.83C16.47 6.65002 16.99 7.17002 16.99 7.81002V9.09002C16.99 9.56002 16.7 10.14 16.41 10.43L13.91 12.64C13.56 12.93 13.33 13.51 13.33 13.98V16.48C13.33 16.83 13.1 17.29 12.81 17.47L12 17.98C11.24 18.45 10.2 17.92 10.2 16.99V13.91C10.2 13.5 9.97 12.98 9.73 12.69L7.52 10.36C7.23 10.08 7 9.55002 7 9.20002V7.87002C7 7.17002 7.52 6.65002 8.16 6.65002Z"
+                                          stroke="#d6d6e6" stroke-width="1" stroke-miterlimit="10"
+                                          stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="bk-search-meta">
+                <div class="bk-meta">
                     <span class="bk-loading" x-show="searchLoading">Søker...</span>
                     <span class="bk-err" x-show="searchError && !searchLoading" x-text="searchError"></span>
                     <span class="bk-empty"
