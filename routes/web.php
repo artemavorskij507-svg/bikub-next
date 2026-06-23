@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PublicWorkerApplicationController;
 use App\Http\Controllers\PublicWorkerInvitationController;
 use App\Http\Controllers\WorkerCockpitController;
+use App\Http\Controllers\WorkerShoppingController;
 use App\Http\Controllers\AdminLiveOperationsMapDataController;
 use App\Http\Controllers\AdminWorkerDocumentDownloadController;
 use App\Http\Controllers\AccountSupportController;
@@ -31,18 +32,22 @@ Route::get('/', function () {
     return view('public.home');
 });
 
-Route::get('/category/delivery', [PublicOrderRequestController::class, 'deliveryCategory'])->name('public.categories.delivery');
+Route::get('/services/delivery', [PublicOrderRequestController::class, 'deliveryCategory'])->name('public.categories.delivery');
+Route::redirect('/category/delivery', '/services/delivery', 301);
 
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/public-site-preview/{page}', PublicSitePreviewController::class)->name('admin.public-site-preview');
 });
 Route::get('/p/{slug}', [PublicCmsController::class, 'page'])->name('public.cms.page');
+Route::get('/services', [PublicCmsController::class, 'servicesIndex'])->name('public.services.index');
 Route::get('/services/social-help', fn () => view('public.social'))->name('public.social');
 Route::get('/classifieds', fn () => view('public.classifieds'))->name('public.classifieds-landing');
     Route::get('/services/food', fn () => view('public.food'))->name('public.food');
     Route::get('/services/tow', fn () => view('public.tow'))->name('public.tow');
     Route::get('/services/personal-task', fn () => view('public.personal-task'))->name('public.personal-task');
 Route::get('/services/moving', fn () => view('public.moving'))->name('public.moving');
+Route::get('/services/eco', fn () => view('public.eco'))->name('public.eco');
+Route::get('/services/it', fn () => view('public.wash'))->name('public.wash');
 Route::get('/services/{serviceSlug}', [PublicCmsController::class, 'servicePage'])->name('public.cms.service-page');
 Route::get('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'create'])->name('public.orders.request');
 Route::post('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'store'])->name('public.orders.store');
@@ -69,6 +74,12 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
     Route::post('/orders/{order}/completion-proof', [OrderCompletionController::class, 'submit'])->name('orders.completion-proof.submit');
     Route::post('/presence/online', [WorkerCockpitController::class, 'online'])->name('presence.online');
     Route::post('/presence/offline', [WorkerCockpitController::class, 'offline'])->name('presence.offline');
+
+    // D1 — Worker Shopping Session
+    Route::get('/orders/{order}/shopping', [WorkerShoppingController::class, 'session'])->name('shopping.session');
+    Route::post('/orders/{order}/shopping/scan', [WorkerShoppingController::class, 'scan'])->name('shopping.scan');
+    Route::post('/orders/{order}/shopping/items/{item}', [WorkerShoppingController::class, 'updateItem'])->name('shopping.update-item');
+
     Route::post('/location-pings', [WorkerCockpitController::class, 'location'])->name('location-pings.store');
     Route::get('/payout-profile', [WorkerPayoutProfileController::class, 'show'])->name('payout-profile.show');
     Route::post('/payout-profile', [WorkerPayoutProfileController::class, 'update'])->name('payout-profile.update');
