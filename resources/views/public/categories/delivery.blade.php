@@ -4,6 +4,155 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ __('bikube.delivery.page_title') }}</title>
+<script>
+window.deliveryCommercePage = function(page) {
+    return {
+        page: page || {},
+        activeSegment: page.default_segment || 'products',
+        activeSlide: 0,
+        timer: null,
+        touchStart: null,
+        isCartDrawerOpen: false,
+        cart: [], isCheckoutLoading: false, deliveryNotes: null,
+        searchQuery: '',
+        searchResults: [],
+        searchLoading: false,
+        searchError: null,
+
+        get checkoutUrl() {
+            return '{{ url("services") }}/' + this.resolveScenario(this.activeSegment) + '/request';
+        },
+        get segmentList() { return Object.values(this.page.segments || {}); },
+        get activeSegmentData() { return (this.page.segments || {})[this.activeSegment] || this.segmentList[0] || {}; },
+        get currentSlides() { return (this.activeSegmentData.slides || []).filter(s => s.active !== false); },
+        get currentSlide() { return this.currentSlides[this.activeSlide] || this.currentSlides[0] || {}; },
+        get activeProducts() { return this.activeSegmentData.products || []; },
+        get displayProducts() {
+            if (this.activeSegment !== 'products') return this.activeProducts;
+            if (this.searchQuery && this.searchQuery.length >= 2) return this.searchResults;
+            return this.activeProducts;
+        },
+        get activePromos() { return this.activeSegmentData.promos || []; },
+        get activeStores() { return this.activeSegmentData.stores || []; },
+        get marqueeStores() { return [...this.activeStores, ...this.activeStores]; },
+        get cartCount() { return this.cart.reduce((s, i) => s + i.qty, 0); },
+
+        init() {
+            if (!(this.page.segments || {})[this.activeSegment] && this.segmentList[0]) {
+                this.activeSegment = this.segmentList[0].key;
+            }
+            this.resumeSlider();
+        },
+        setSegment(segment) {
+            if (!(this.page.segments || {})[segment]) return;
+            this.activeSegment = segment;
+            this.activeSlide = 0;
+            this.restartSlider();
+        },
+        setSlide(i) { this.activeSlide = i; this.restartSlider(); },
+        nextSlide() { const t = this.currentSlides.length || 1; this.activeSlide = (this.activeSlide + 1) % t; },
+        prevSlide() { const t = this.currentSlides.length || 1; this.activeSlide = (this.activeSlide - 1 + t) % t; },
+        pauseSlider() { if (this.timer) { clearInterval(this.timer); this.timer = null; } },
+        resumeSlider() { this.pauseSlider(); this.timer = setInterval(() => this.nextSlide(), 5600); },
+        restartSlider() { this.resumeSlider(); },
+        resolveScenario(seg) {
+            if (seg === 'meals') return 'delivery-meals';
+            if (seg === 'bulky') return 'delivery-bulky';
+            return 'delivery-groceries';
+        },
+        goToOrder(scenario) {
+            window.location.href = '{{ url("services") }}/' + scenario + '/request';
+        },
+        addToCart(product) {
+            const key = (product.ean || product.id || product.title || '') + ':' + this.activeSegment;
+            const existing = this.cart.find(i => i.cartKey === key);
+            if (existing) {
+                existing.qty++;
+            } else {
+                this.cart.push({
+                    cartKey: key, name: product.title || product.name,
+                    subtitle: product.subtitle || '',
+                    price: product.price, price_raw: product.price_raw || null,
+                    image: product.image || null, ean: product.ean || null,
+                    id: product.id || null, store_name: product.store_name || product.badge || null,
+                    store_code: product.store_code || null,
+                    source: product.source || 'static', qty: 1,
+                });
+            }
+            this.isCartDrawerOpen = true;
+            document.body.style.overflow = 'hidden';
+        },
+        async searchProducts() {
+            if (!this.searchQuery || this.searchQuery.length < 2) {
+                this.searchResults = []; this.searchError = null; return;
+            }
+            this.searchLoading = true; this.searchError = null;
+            try {
+                const res = await fetch('/api/catalog/products?search=' + encodeURIComponent(this.searchQuery) + '&size=12', {headers:{'Accept':'application/json'}});
+                const data = await res.json();
+                if (res.ok) { this.searchResults = data.data || []; }
+                else { this.searchError = data.message || 'Søk feilet.'; this.searchResults = []; }
+            } catch(e) {
+                this.searchError = 'Katalog midlertidig utilgjengelig.'; this.searchResults = [];
+            }
+            this.searchLoading = false;
+        },
+        clearSearch() { this.searchQuery = ''; this.searchResults = []; this.searchError = null; },
+        changeQty(cartKey, delta) {
+            const item = this.cart.find(i => i.cartKey === cartKey);
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty <= 0) this.removeItem(cartKey);
+        },
+        async submitCheckout() {
+            if (!this.cart.length) { alert('Handlekurven er tom'); return; }
+            this.isCheckoutLoading = true;
+            try {
+                const res = await fetch('/api/delivery/grocery/checkout', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content},
+                    body: JSON.stringify({cart: this.cart, customer_name: this.cart[0].store_name || 'Guest', delivery_notes: this.deliveryNotes || null})
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    window.location.href = '/orders/' + data.order.number + '/payment?client_secret=' + encodeURIComponent(data.payment.client_secret || '');
+                } else {
+                    alert('Checkout feilet: ' + (data.error || 'Ukjent feil'));
+                }
+            } catch(e) {
+                alert('Nettverk feilet: ' + e.message);
+            } finally {
+                this.isCheckoutLoading = false;
+            }
+        },
+        removeItem(cartKey) { this.cart = this.cart.filter(i => i.cartKey !== cartKey); },
+        clearCart() { this.cart = []; },
+        openCartDrawer() { this.isCartDrawerOpen = true; document.body.style.overflow = 'hidden'; },
+        closeCartDrawer() { this.isCartDrawerOpen = false; document.body.style.overflow = ''; },
+        handleSwipe(endX) {
+            if (this.touchStart === null) return;
+            const delta = endX - this.touchStart;
+            this.touchStart = null;
+            if (Math.abs(delta) < 42) return;
+            delta < 0 ? this.nextSlide() : this.prevSlide();
+            this.restartSlider();
+        },
+        iconSvg(icon) {
+            const icons = {
+                bag: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 8h14l-1.3 11.3a2 2 0 0 1-2 1.7H8.3a2 2 0 0 1-2-1.7L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M9 13h6"/></svg>',
+                store: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-7h6v7"/><path d="M7 10h.01M17 10h.01"/></svg>',
+                clock: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6l4 2"/><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 5v5h-5"/></svg>',
+                star: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>',
+                lock: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><path d="M6 11h12v10H6z"/><path d="M12 15v2"/></svg>',
+                gift: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 7v14"/><path d="M12 7H8.5A2.5 2.5 0 1 1 11 4.5C11 6 12 7 12 7Z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 6 12 7 12 7Z"/></svg>',
+                phone: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.7.6 2.5a2 2 0 0 1-.4 2.1L8 9.6a16 16 0 0 0 6.4 6.4l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.6.5 2.5.6A2 2 0 0 1 22 16.9Z"/></svg>',
+                spark: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Z"/><path d="m19 15 .8 2.8L22 19l-2.2.8L19 23l-.8-3.2L15 19l3.2-1.2L19 15Z"/></svg>',
+            };
+            return icons[icon] || icons.star;
+        },
+    };
+};
+</script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 <style>
 [x-cloak]{display:none!important}
@@ -321,8 +470,9 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
 }
 @endphp
 
+<script>window.__deliveryPage = {!! json_encode($page, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};</script>
 <section class="delivery-page"
-    x-data="deliveryCommercePage(@js($page))"
+    x-data="deliveryCommercePage(window.__deliveryPage)"
     x-init="init()"
     @keydown.escape.window="closeCartDrawer()">
 
@@ -740,155 +890,6 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
     </aside>
 </section>
 
-<script>
-window.deliveryCommercePage = function(page) {
-    return {
-        page: page || {},
-        activeSegment: page.default_segment || 'products',
-        activeSlide: 0,
-        timer: null,
-        touchStart: null,
-        isCartDrawerOpen: false,
-        cart: [], isCheckoutLoading: false, deliveryNotes: null,
-        searchQuery: '',
-        searchResults: [],
-        searchLoading: false,
-        searchError: null,
-
-        get checkoutUrl() {
-            return '{{ url("services") }}/' + this.resolveScenario(this.activeSegment) + '/request';
-        },
-        get segmentList() { return Object.values(this.page.segments || {}); },
-        get activeSegmentData() { return (this.page.segments || {})[this.activeSegment] || this.segmentList[0] || {}; },
-        get currentSlides() { return (this.activeSegmentData.slides || []).filter(s => s.active !== false); },
-        get currentSlide() { return this.currentSlides[this.activeSlide] || this.currentSlides[0] || {}; },
-        get activeProducts() { return this.activeSegmentData.products || []; },
-        get displayProducts() {
-            if (this.activeSegment !== 'products') return this.activeProducts;
-            if (this.searchQuery && this.searchQuery.length >= 2) return this.searchResults;
-            return this.activeProducts;
-        },
-        get activePromos() { return this.activeSegmentData.promos || []; },
-        get activeStores() { return this.activeSegmentData.stores || []; },
-        get marqueeStores() { return [...this.activeStores, ...this.activeStores]; },
-        get cartCount() { return this.cart.reduce((s, i) => s + i.qty, 0); },
-
-        init() {
-            if (!(this.page.segments || {})[this.activeSegment] && this.segmentList[0]) {
-                this.activeSegment = this.segmentList[0].key;
-            }
-            this.resumeSlider();
-        },
-        setSegment(segment) {
-            if (!(this.page.segments || {})[segment]) return;
-            this.activeSegment = segment;
-            this.activeSlide = 0;
-            this.restartSlider();
-        },
-        setSlide(i) { this.activeSlide = i; this.restartSlider(); },
-        nextSlide() { const t = this.currentSlides.length || 1; this.activeSlide = (this.activeSlide + 1) % t; },
-        prevSlide() { const t = this.currentSlides.length || 1; this.activeSlide = (this.activeSlide - 1 + t) % t; },
-        pauseSlider() { if (this.timer) { clearInterval(this.timer); this.timer = null; } },
-        resumeSlider() { this.pauseSlider(); this.timer = setInterval(() => this.nextSlide(), 5600); },
-        restartSlider() { this.resumeSlider(); },
-        resolveScenario(seg) {
-            if (seg === 'meals') return 'delivery-meals';
-            if (seg === 'bulky') return 'delivery-bulky';
-            return 'delivery-groceries';
-        },
-        goToOrder(scenario) {
-            window.location.href = '{{ url("services") }}/' + scenario + '/request';
-        },
-        addToCart(product) {
-            const key = (product.ean || product.id || product.title || '') + ':' + this.activeSegment;
-            const existing = this.cart.find(i => i.cartKey === key);
-            if (existing) {
-                existing.qty++;
-            } else {
-                this.cart.push({
-                    cartKey: key, name: product.title || product.name,
-                    subtitle: product.subtitle || '',
-                    price: product.price, price_raw: product.price_raw || null,
-                    image: product.image || null, ean: product.ean || null,
-                    id: product.id || null, store_name: product.store_name || product.badge || null,
-                    store_code: product.store_code || null,
-                    source: product.source || 'static', qty: 1,
-                });
-            }
-            this.isCartDrawerOpen = true;
-            document.body.style.overflow = 'hidden';
-        },
-        async searchProducts() {
-            if (!this.searchQuery || this.searchQuery.length < 2) {
-                this.searchResults = []; this.searchError = null; return;
-            }
-            this.searchLoading = true; this.searchError = null;
-            try {
-                const res = await fetch('/api/catalog/products?search=' + encodeURIComponent(this.searchQuery) + '&size=12', {headers:{'Accept':'application/json'}});
-                const data = await res.json();
-                if (res.ok) { this.searchResults = data.data || []; }
-                else { this.searchError = data.message || 'Søk feilet.'; this.searchResults = []; }
-            } catch(e) {
-                this.searchError = 'Katalog midlertidig utilgjengelig.'; this.searchResults = [];
-            }
-            this.searchLoading = false;
-        },
-        clearSearch() { this.searchQuery = ''; this.searchResults = []; this.searchError = null; },
-        changeQty(cartKey, delta) {
-            const item = this.cart.find(i => i.cartKey === cartKey);
-            if (!item) return;
-            item.qty += delta;
-            if (item.qty <= 0) this.removeItem(cartKey);
-        },,
-        async submitCheckout() {
-            if (!this.cart.length) { alert('Handlekurven er tom'); return; }
-            this.isCheckoutLoading = true;
-            try {
-                const res = await fetch('/api/delivery/grocery/checkout', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content},
-                    body: JSON.stringify({cart: this.cart, customer_name: this.cart[0].store_name || 'Guest', delivery_notes: this.deliveryNotes || null})
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    window.location.href = '/orders/' + data.order.number + '/payment?client_secret=' + encodeURIComponent(data.payment.client_secret || '');
-                } else {
-                    alert('Checkout feilet: ' + (data.error || 'Ukjent feil'));
-                }
-            } catch(e) {
-                alert('Nettverk feilet: ' + e.message);
-            } finally {
-                this.isCheckoutLoading = false;
-            }
-        }
-        removeItem(cartKey) { this.cart = this.cart.filter(i => i.cartKey !== cartKey); },
-        clearCart() { this.cart = []; },
-        openCartDrawer() { this.isCartDrawerOpen = true; document.body.style.overflow = 'hidden'; },
-        closeCartDrawer() { this.isCartDrawerOpen = false; document.body.style.overflow = ''; },
-        handleSwipe(endX) {
-            if (this.touchStart === null) return;
-            const delta = endX - this.touchStart;
-            this.touchStart = null;
-            if (Math.abs(delta) < 42) return;
-            delta < 0 ? this.nextSlide() : this.prevSlide();
-            this.restartSlider();
-        },
-        iconSvg(icon) {
-            const icons = {
-                bag: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 8h14l-1.3 11.3a2 2 0 0 1-2 1.7H8.3a2 2 0 0 1-2-1.7L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M9 13h6"/></svg>',
-                store: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-7h6v7"/><path d="M7 10h.01M17 10h.01"/></svg>',
-                clock: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 6v6l4 2"/><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 5v5h-5"/></svg>',
-                star: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>',
-                lock: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><path d="M6 11h12v10H6z"/><path d="M12 15v2"/></svg>',
-                gift: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 7v14"/><path d="M12 7H8.5A2.5 2.5 0 1 1 11 4.5C11 6 12 7 12 7Z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 6 12 7 12 7Z"/></svg>',
-                phone: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.7.6 2.5a2 2 0 0 1-.4 2.1L8 9.6a16 16 0 0 0 6.4 6.4l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.6.5 2.5.6A2 2 0 0 1 22 16.9Z"/></svg>',
-                spark: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Z"/><path d="m19 15 .8 2.8L22 19l-2.2.8L19 23l-.8-3.2L15 19l3.2-1.2L19 15Z"/></svg>',
-            };
-            return icons[icon] || icons.star;
-        },
-    };
-};
-</script>
 <script>
 (function(){
     const io = new IntersectionObserver(function(entries){
