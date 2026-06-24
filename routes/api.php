@@ -6,3 +6,6 @@ Route::post('/payments/vipps-mobilepay/webhook',VippsMobilePayWebhookController:
 Route::get('/catalog/products', \App\Http\Controllers\Api\CatalogProductsController::class . '@index')
     ->middleware('throttle:60,1')
     ->name('api.catalog.products');
+
+// E2: Grocery cart checkout
+Route::post('/delivery/grocery/checkout', [App\Http\Controllers\Api\GroceryCheckoutController::class, 'store'])->middleware('throttle:20,1')->name('api.delivery.grocery.checkout');

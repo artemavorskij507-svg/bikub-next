@@ -727,7 +727,13 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                 <p style="font-size:13px;color:#94a3b8;margin:0 0 8px">{{ __('bikube.delivery.cart_note') }}</p>
                 <div class="delivery-cart-actions">
                     <button type="button" class="clear-btn" @click="clearCart()">{{ __('bikube.delivery.cart_clear') }}</button>
-                    <a class="checkout-btn" :href="checkoutUrl">{{ __('bikube.delivery.cart_checkout') }} →</a>
+                    <button type="button" class="checkout-btn"
+                            @click="submitCheckout()"
+                            x-bind:disabled="isCheckoutLoading"
+                            :class="{'opacity-50 cursor-not-allowed': isCheckoutLoading}">
+                        <span x-show="!isCheckoutLoading">{{ __('bikube.delivery.cart_checkout') }} →</span>
+                        <span x-show="isCheckoutLoading">Behandler...</span>
+                    </button>
                 </div>
             </div>
         </footer>
@@ -743,7 +749,7 @@ window.deliveryCommercePage = function(page) {
         timer: null,
         touchStart: null,
         isCartDrawerOpen: false,
-        cart: [],
+        cart: [], isCheckoutLoading: false, deliveryNotes: null,
         searchQuery: '',
         searchResults: [],
         searchLoading: false,
@@ -833,7 +839,28 @@ window.deliveryCommercePage = function(page) {
             if (!item) return;
             item.qty += delta;
             if (item.qty <= 0) this.removeItem(cartKey);
-        },
+        },,
+        async submitCheckout() {
+            if (!this.cart.length) { alert('Handlekurven er tom'); return; }
+            this.isCheckoutLoading = true;
+            try {
+                const res = await fetch('/api/delivery/grocery/checkout', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content},
+                    body: JSON.stringify({cart: this.cart, customer_name: this.cart[0].store_name || 'Guest', delivery_notes: this.deliveryNotes || null})
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    window.location.href = '/orders/' + data.order.number + '/payment?client_secret=' + encodeURIComponent(data.payment.client_secret || '');
+                } else {
+                    alert('Checkout feilet: ' + (data.error || 'Ukjent feil'));
+                }
+            } catch(e) {
+                alert('Nettverk feilet: ' + e.message);
+            } finally {
+                this.isCheckoutLoading = false;
+            }
+        }
         removeItem(cartKey) { this.cart = this.cart.filter(i => i.cartKey !== cartKey); },
         clearCart() { this.cart = []; },
         openCartDrawer() { this.isCartDrawerOpen = true; document.body.style.overflow = 'hidden'; },
