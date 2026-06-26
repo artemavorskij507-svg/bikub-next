@@ -49,7 +49,7 @@
             </div>
             <div style="display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--shell-line)">
                 <span style="color:var(--shell-muted);font-size:.85rem">Payment</span>
-                <strong style="font-size:.85rem">Not connected yet</strong>
+                <strong style="font-size:.85rem">{{ ($order->payment_status?->value ?? $order->payment_status) === 'reserved' ? 'Payment reserved — charged after completed delivery' : str($order->payment_status?->value ?? $order->payment_status)->replace('_',' ')->title() }}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;padding:.5rem 0">
                 <span style="color:var(--shell-muted);font-size:.85rem">Live tracking</span>
@@ -80,6 +80,8 @@
     </section>
 
 </div>
+
+@include('public.orders.partials.tracker', ['order' => $order, 'publicSafe' => false])
 
 {{-- Billing documents --}}
 <section class="shell-card" style="margin-bottom:1rem">

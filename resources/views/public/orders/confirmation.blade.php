@@ -116,6 +116,7 @@
 
     {{-- Actions --}}
     <div class="bkb-confirm-actions">
+        <a class="bkb-confirm-btn bkb-confirm-btn--primary" href="{{ route('public.orders.status', $order->order_number) }}">View live order status</a>
         @auth
             <a class="bkb-confirm-btn bkb-confirm-btn--primary" href="{{ route('account.orders.index') }}">
                 {{ __('bikube.public.confirmation.cta_my_orders') }}

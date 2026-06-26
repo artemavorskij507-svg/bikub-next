@@ -52,6 +52,7 @@ Route::get('/services/{serviceSlug}', [PublicCmsController::class, 'servicePage'
 Route::get('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'create'])->name('public.orders.request');
 Route::post('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'store'])->name('public.orders.store');
 Route::get('/orders/{orderNumber}/payment', [App\Http\Controllers\Public\OrderPaymentController::class, 'show'])->name('public.orders.payment');
+Route::get('/orders/{orderNumber}/status', [App\Http\Controllers\Public\OrderStatusController::class, 'show'])->name('public.orders.status');
 Route::post('/orders/{orderNumber}/payment/contact', [App\Http\Controllers\Public\OrderPaymentController::class, 'saveContact'])->name('public.orders.payment.contact');
 Route::post('/orders/{orderNumber}/payment/status', [App\Http\Controllers\Public\OrderPaymentController::class, 'updateStatus'])->name('public.orders.payment.status');
 Route::get('/order-requests/{orderNumber}/received', [PublicOrderRequestController::class, 'confirmation'])->name('public.orders.confirmation');
