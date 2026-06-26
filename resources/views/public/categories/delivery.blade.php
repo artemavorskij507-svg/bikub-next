@@ -6,6 +6,12 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ __('bikube.delivery.page_title') }}</title>
 <script>
+window.__bkbCheckoutProfile = {!! json_encode([
+    'name' => auth()->user()?->name,
+    'email' => auth()->user()?->email,
+    'phone' => auth()->user()?->phone ?? null,
+    'address' => auth()->user()?->metadata['default_address'] ?? null,
+], JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES) !!};
 window.deliveryCommercePage = function(page) {
     return {
         page: page || {},
@@ -14,7 +20,15 @@ window.deliveryCommercePage = function(page) {
         timer: null,
         touchStart: null,
         isCartDrawerOpen: false,
-        cart: [], isCheckoutLoading: false, deliveryNotes: null, checkoutError: null,
+        cart: [], isCheckoutLoading: false, checkoutError: null,
+        customerName: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.name) || '',
+        customerEmail: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.email) || '',
+        customerPhone: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.phone) || '',
+        deliveryAddress: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.address) || '',
+        deliveryNotes: '',
+        deliveryFor: 'self',
+        recipientName: '',
+        recipientPhone: '',
         searchQuery: '',
         searchResults: [],
         searchLoading: false,
@@ -105,6 +119,30 @@ window.deliveryCommercePage = function(page) {
             item.qty += delta;
             if (item.qty <= 0) this.removeItem(cartKey);
         },
+        parsePrice(raw) {
+            if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+            if (raw === null || raw === undefined) return 0;
+            // Strip currency text (e.g. "kr", "NOK"), keep digits/comma/dot/minus, then
+            // normalize the Norwegian decimal comma ("22,90") to a dot before parsing.
+            const cleaned = String(raw).replace(/[^\d,.\-]/g, '').replace(',', '.');
+            const n = parseFloat(cleaned);
+            return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+        },
+        normalizeCartItem(item) {
+            return {
+                cartKey: item.cartKey,
+                name: item.name,
+                subtitle: item.subtitle || '',
+                quantity: parseInt(item.quantity ?? item.qty ?? 1, 10) || 1,
+                price: this.parsePrice(item.price),
+                ean: item.ean || null,
+                id: item.id || null,
+                store_name: item.store_name || null,
+                store_code: item.store_code || null,
+                source: item.source || 'static',
+                image: item.image || null,
+            };
+        },
         async submitCheckout() {
             if (!this.cart.length) {
                 this.checkoutError = 'Handlekurven er tom.'; return;
@@ -122,9 +160,15 @@ window.deliveryCommercePage = function(page) {
                         'Accept': 'application/json'
                     },
                     body: JSON.stringify({
-                        cart: this.cart,
-                        customer_name: null,
-                        delivery_notes: this.deliveryNotes || null
+                        cart: this.cart.map(item => this.normalizeCartItem(item)),
+                        customer_name: this.customerName || null,
+                        customer_email: this.customerEmail || null,
+                        customer_phone: this.customerPhone || null,
+                        delivery_address: this.deliveryAddress || null,
+                        delivery_notes: this.deliveryNotes || null,
+                        delivery_for: this.deliveryFor || 'self',
+                        recipient_name: this.deliveryFor === 'other' ? (this.recipientName || null) : null,
+                        recipient_phone: this.deliveryFor === 'other' ? (this.recipientPhone || null) : null
                     })
                 });
                 const data = await res.json().catch(() => ({}));
@@ -133,6 +177,10 @@ window.deliveryCommercePage = function(page) {
                         ? '?cs=' + encodeURIComponent(data.payment.client_secret) : '';
                     const num = data.order && data.order.number ? data.order.number : '';
                     window.location.href = '/orders/' + num + '/payment' + secret;
+                } else if (res.status === 422 && data.errors) {
+                    const firstField = Object.keys(data.errors)[0];
+                    const firstMessage = firstField ? data.errors[firstField][0] : null;
+                    this.checkoutError = firstMessage || data.message || 'Valideringsfeil i handlekurven.';
                 } else {
                     this.checkoutError = data.error || data.message || 'Checkout feilet. Prøv igjen.';
                 }
@@ -891,7 +939,46 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         </div>
         <footer class="delivery-drawer__foot">
             <div class="delivery-cart-foot">
+                <div style="display:grid;gap:8px;margin:0 0 12px">
+                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                        Kontakt navn
+                        <input x-model="customerName" type="text" autocomplete="name" placeholder="Navn" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                    </label>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                            E-post
+                            <input x-model="customerEmail" type="email" autocomplete="email" placeholder="navn@example.no" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                        </label>
+                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                            Telefon
+                            <input x-model="customerPhone" type="tel" autocomplete="tel" placeholder="+47 ..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                        </label>
+                    </div>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                        Leveringsadresse
+                        <input x-model="deliveryAddress" type="text" autocomplete="street-address" placeholder="Gate, nummer, Narvik/Ballangen" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                    </label>
+                    <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:#cbd5e1;font-weight:800">
+                        <input type="checkbox" :checked="deliveryFor === 'other'" @change="deliveryFor = $event.target.checked ? 'other' : 'self'">
+                        Deliver to another person / another address
+                    </label>
+                    <div x-show="deliveryFor === 'other'" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                            Mottaker navn
+                            <input x-model="recipientName" type="text" placeholder="Mottaker" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                        </label>
+                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                            Mottaker telefon
+                            <input x-model="recipientPhone" type="tel" placeholder="+47 ..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
+                        </label>
+                    </div>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
+                        Leveringsnotat
+                        <textarea x-model="deliveryNotes" rows="2" placeholder="Etasje, dørkode, ring før levering..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px;resize:vertical"></textarea>
+                    </label>
+                </div>
                 <p style="font-size:13px;color:#94a3b8;margin:0 0 8px">{{ __('bikube.delivery.cart_note') }}</p>
+                <p x-show="checkoutError" x-text="checkoutError" style="font-size:13px;color:#f87171;font-weight:700;margin:0 0 8px"></p>
                 <div class="delivery-cart-actions">
                     <button type="button" class="clear-btn" @click="clearCart()">{{ __('bikube.delivery.cart_clear') }}</button>
                     <button type="button" class="checkout-btn"

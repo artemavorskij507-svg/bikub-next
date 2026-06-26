@@ -26,7 +26,18 @@ class GroceryCheckoutController
         try {
             return DB::transaction(function () use ($req, $kassal, $paymentMgr) {
                 $cart = $req->input('cart', []);
-                $userId = auth()->id();
+                $user = $req->user();
+                $userId = $user?->id;
+                $profileName = trim((string) ($user?->name ?? ''));
+                $profileEmail = trim((string) ($user?->email ?? ''));
+                $manualName = trim((string) $req->input('customer_name', ''));
+                $manualEmail = trim((string) $req->input('customer_email', ''));
+                $manualPhone = trim((string) $req->input('customer_phone', ''));
+                $deliveryFor = $req->input('delivery_for') === 'other' ? 'other' : 'self';
+                $customerName = $manualName !== '' ? $manualName : ($profileName !== '' ? $profileName : 'Guest');
+                $customerEmail = $manualEmail !== '' ? $manualEmail : ($profileEmail !== '' ? $profileEmail : null);
+                $customerPhone = $manualPhone !== '' ? $manualPhone : null;
+                $contactSource = $user ? (($manualEmail !== '' || $manualPhone !== '' || $manualName !== '') ? 'manual' : 'profile') : 'guest';
 
                 // E2.1: Price verification - for each item, check Kassal if EAN exists
                 $verifiedItems = [];
@@ -89,9 +100,9 @@ class GroceryCheckoutController
                     'customer_id' => $userId,
                     'service_scenario_id' => \App\Models\ServiceScenario::where('slug', 'delivery-groceries')->value('id') ?? 1,
                     'service_scenario_key' => 'delivery.groceries',
-                    'customer_name' => $req->input('customer_name') ?: (auth()->user()->name ?? 'Guest'),
-                    'customer_email' => $req->input('customer_email') ?: auth()->user()->email,
-                    'customer_phone' => $req->input('customer_phone') ?: null,
+                    'customer_name' => $customerName,
+                    'customer_email' => $customerEmail,
+                    'customer_phone' => $customerPhone,
                     'status' => 'submitted',
                     'payment_status' => 'pending',
                     'source' => 'e2_checkout',
@@ -108,6 +119,12 @@ class GroceryCheckoutController
                         'authorized_total' => $authorizedTotal,
                         'delivery_address' => $req->input('delivery_address'),
                         'delivery_notes' => $req->input('delivery_notes'),
+                        'delivery_for' => $deliveryFor,
+                        'delivery_recipient' => $deliveryFor === 'other' ? [
+                            'name' => $req->input('recipient_name'),
+                            'phone' => $req->input('recipient_phone'),
+                        ] : null,
+                        'contact_source' => $contactSource,
                         'price_verification_at' => now()->toIso8601String(),
                     ],
                 ]);
