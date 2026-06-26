@@ -11,9 +11,9 @@
 </header>
 
 @forelse($orders as $order)
-    <a href="{{ route('account.orders.show', $order) }}"
-       style="display:grid;grid-template-columns:1fr auto;gap:.85rem;align-items:center;text-decoration:none;color:inherit;margin-bottom:.65rem">
-        <article class="shell-card" style="display:grid;grid-template-columns:1fr auto;gap:.85rem;align-items:center">
+    <article class="shell-card" style="display:grid;grid-template-columns:1fr auto;gap:.85rem;align-items:center;margin-bottom:.65rem">
+        <a href="{{ route('account.orders.show', $order) }}"
+           style="display:block;text-decoration:none;color:inherit">
             <div>
                 <strong>{{ $order->order_number }}</strong>
                 @php
@@ -29,15 +29,21 @@
                 @endphp
                 <p style="margin:.2rem 0 0;color:var(--shell-muted);font-size:.85rem">
                     {{ $order->scenario?->title ?? $order->service_scenario_key }}
-                    · {{ $order->created_at?->format('d M Y') }}
+                    - {{ $order->created_at?->format('d M Y') }}
                 </p>
-                <p style="margin:.25rem 0 0;color:var(--shell-muted);font-size:.8rem">{{ $paymentCopy }} · {{ $opsCopy }}</p>
+                <p style="margin:.25rem 0 0;color:var(--shell-muted);font-size:.8rem">{{ $paymentCopy }} - {{ $opsCopy }}</p>
             </div>
+        </a>
+        <div style="display:grid;gap:.45rem;justify-items:end">
             <span style="display:inline-flex;border:1px solid rgba(37,220,145,.28);border-radius:999px;background:rgba(37,220,145,.08);padding:.22rem .6rem;color:var(--bkb-accent,#25dc91);font-size:.72rem;font-weight:900;text-transform:uppercase;white-space:nowrap">
                 {{ str($order->status->value)->replace('_', ' ')->title() }}
             </span>
-        </article>
-    </a>
+            <a href="{{ route('public.orders.status', $order->order_number) }}"
+               style="font-size:.78rem;color:var(--bkb-accent,#25dc91);text-decoration:none;white-space:nowrap">
+                Public status ->
+            </a>
+        </div>
+    </article>
 @empty
     <article class="shell-card" style="text-align:center;padding:3rem 1.5rem">
         <p style="margin:0;color:var(--shell-muted)">No orders are linked to this account.</p>

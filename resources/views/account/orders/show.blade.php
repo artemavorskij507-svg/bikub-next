@@ -20,6 +20,10 @@
         <span style="display:inline-flex;border:1px solid rgba(37,220,145,.28);border-radius:999px;background:rgba(37,220,145,.08);padding:.28rem .75rem;color:var(--bkb-accent,#25dc91);font-size:.72rem;font-weight:900;text-transform:uppercase">
             {{ $statusValue }}
         </span>
+        <a href="{{ route('public.orders.status', $order->order_number) }}"
+           style="padding:.55rem .85rem;border-radius:6px;border:1px solid rgba(37,220,145,.28);text-decoration:none;color:var(--bkb-accent,#25dc91);font-size:.85rem">
+            Public status
+        </a>
         <a href="{{ route('account.orders.index') }}"
            style="padding:.55rem .85rem;border-radius:6px;border:1px solid var(--shell-line);text-decoration:none;color:var(--shell-text);font-size:.85rem">
             ← Orders
