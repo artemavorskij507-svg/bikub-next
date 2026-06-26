@@ -3,6 +3,7 @@
 namespace App\Services\Dispatch;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Models\DispatchAssignment;
 use App\Models\DispatchEvent;
 use App\Models\Order;
@@ -17,8 +18,14 @@ class DispatchEngine
     public function listUnassignedOrders(): Collection
     {
         return Order::whereIn('status', [OrderStatus::Submitted->value, OrderStatus::Accepted->value])
+            ->where('payment_status', PaymentStatus::Reserved->value)
+            ->whereHas('paymentRecords', function ($query) {
+                $query->where('status', PaymentStatus::Reserved->value)
+                    ->whereNotNull('provider_reference')
+                    ->where('provider_reference', '!=', '');
+            })
             ->whereDoesntHave('dispatchAssignments', fn ($query) => $query->whereIn('status', ['assigned', 'accepted']))
-            ->with(['scenario', 'priceQuotes', 'dispatchEvents'])->latest('submitted_at')->get();
+            ->with(['scenario', 'priceQuotes', 'dispatchEvents', 'paymentRecords'])->latest('submitted_at')->get();
     }
 
     public function markReadyForDispatch(Order $order, ?string $note = null): DispatchEvent
@@ -74,6 +81,56 @@ class DispatchEngine
     {
         if (! in_array($order->status, [OrderStatus::Submitted, OrderStatus::Accepted], true)) {
             throw ValidationException::withMessages(['dispatch' => 'Only submitted or accepted orders can enter dispatch.']);
+        }
+
+        if ($order->payment_status === PaymentStatus::Refunded || $order->payment_status === PaymentStatus::Failed) {
+            throw ValidationException::withMessages(['dispatch' => 'Refunded or failed-payment orders cannot enter dispatch.']);
+        }
+
+        $this->assertPaymentReadyForDispatch($order);
+
+        if ($order->dispatchAssignments()->whereIn('status', ['assigned', 'accepted'])->exists()) {
+            throw ValidationException::withMessages(['dispatch' => 'Order already has an active assignment.']);
+        }
+
+        if (blank($order->customer_phone) && blank($order->customer_email)) {
+            throw ValidationException::withMessages(['dispatch' => 'Customer contact phone or email is required before dispatch.']);
+        }
+    }
+
+    /**
+     * E3.1 guard: dispatch (mark-ready or manual assignment) must never start
+     * before a real, provider-backed payment authorization exists. "Reserved"
+     * here means the Stripe manual-capture PaymentIntent is authorized
+     * (requires_capture) — not captured/paid. Capture happens after delivery,
+     * not before dispatch, so `PaymentStatus::Paid` does not satisfy this gate.
+     */
+    private function assertPaymentReadyForDispatch(Order $order): void
+    {
+        if ($order->payment_status !== PaymentStatus::Reserved) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Order payment is not reserved; dispatch is blocked until payment authorization is confirmed.',
+            ]);
+        }
+
+        $payment = $order->paymentRecords()->first();
+
+        if (! $payment || $payment->status !== 'reserved') {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Order payment is not reserved; dispatch is blocked until payment authorization is confirmed.',
+            ]);
+        }
+
+        if (blank($payment->provider_reference)) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Order payment has no provider authorization reference; dispatch is blocked.',
+            ]);
+        }
+
+        if (blank($order->metadata['delivery_address'] ?? null)) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Order has no delivery address on file; dispatch is blocked until delivery details are confirmed.',
+            ]);
         }
     }
 }
