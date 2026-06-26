@@ -1,10 +1,39 @@
+@php
+    $isGroceryOrder = \Illuminate\Support\Str::startsWith($order->service_scenario_key, 'delivery.groceries');
+    $shoppingSessionAvailable = $isGroceryOrder && $activeAssignment && in_array($activeAssignment->status, ['assigned', 'accepted'], true);
+    $nextActionRoute = $executionState['next_action']['route'] ?? null;
+    $nextActionAvailable = (bool) ($executionState['next_action']['available'] ?? false);
+    $nextActionLooksLikeProof = str($primaryLabel)->lower()->contains(['proof', 'complete', 'completion']);
+@endphp
 <section class="cjx-sheet cjx-glass" aria-label="Current job next action">
-  <div class="cjx-action-head"><div><p class="cjx-kicker">One next action</p><h1>{{ $primaryLabel }}</h1><p>No fake route, ETA, GPS movement or completion is generated.</p></div><span class="status-pill ok">{{ $executionLabel }}</span></div>
-  @if(($executionState['next_action']['available'] ?? false) && filled($executionState['next_action']['route'] ?? null))
-    <form method="post" action="{{ route($executionState['next_action']['route'], $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
+  <div class="cjx-action-head">
+    <div>
+      <p class="cjx-kicker">One next safe action</p>
+      <h1>{{ $shoppingSessionAvailable ? 'Open shopping list' : $primaryLabel }}</h1>
+      <p>{{ $shoppingSessionAvailable ? 'Handle real items, receipt and barcode checks before completion proof.' : 'No fake route, ETA, GPS movement or completion is generated.' }}</p>
+    </div>
+    <span class="status-pill ok">{{ $executionLabel }}</span>
+  </div>
+
+  @if($shoppingSessionAvailable)
+    <a class="worker-btn is-primary cjx-primary" href="{{ route('worker.shopping.session', $order) }}">Open shopping list</a>
+    @if($nextActionLooksLikeProof)
+      <button class="worker-btn cjx-primary" type="button" disabled title="Proof is available after shopping/receipt is ready.">Submit completion proof — later</button>
+      <p class="muted">Proof available after shopping/receipt is ready. Do not claim completion before real item handling.</p>
+    @elseif($nextActionAvailable && filled($nextActionRoute))
+      <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn cjx-secondary-action" type="submit">{{ $primaryLabel }}</button></form>
+    @endif
+  @elseif($isGroceryOrder)
+    <p class="muted">Shopping list opens once the dispatch assignment is active.</p>
+    @if($nextActionAvailable && filled($nextActionRoute))
+      <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
+    @endif
+  @elseif($nextActionAvailable && filled($nextActionRoute))
+    <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
   @else
     <p class="muted">{{ $executionState['next_action']['reason'] ?? 'Customer/admin confirmation may be required before lifecycle completion.' }}</p>
   @endif
+
   <div class="cjx-secondary">
     @if($navigationTarget)<a class="worker-btn" id="nav-primary" href="#" target="_blank" rel="noopener">Navigate</a><button class="worker-btn" id="copy-address" type="button">Copy address</button>@endif
     <button class="worker-btn" id="gps-share" type="button">Share GPS</button>
