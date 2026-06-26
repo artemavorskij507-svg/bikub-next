@@ -1,22 +1,26 @@
 @php
-    $isGroceryOrder = \Illuminate\Support\Str::startsWith($order->service_scenario_key, 'delivery.groceries');
-    $shoppingSessionAvailable = $isGroceryOrder && $activeAssignment && in_array($activeAssignment->status, ['assigned', 'accepted'], true);
-    $nextActionRoute = $executionState['next_action']['route'] ?? null;
-    $nextActionAvailable = (bool) ($executionState['next_action']['available'] ?? false);
-    $nextActionLooksLikeProof = str($primaryLabel)->lower()->contains(['proof', 'complete', 'completion']);
+    $isGroceryOrder = \Illuminate\Support\Str::startsWith($order->service_scenario_key, delivery.groceries);
+    $nextActionRoute = $executionState[next_action][route] ?? null;
+    $nextActionAvailable = (bool) ($executionState[next_action][available] ?? false);
+    $proofIsPrimary = ($executionState[next_action][key] ?? null) === completion-proof && $nextActionAvailable;
+    $shoppingSessionAvailable = $isGroceryOrder && ! $proofIsPrimary && $activeAssignment && in_array($activeAssignment->status, [accepted], true);
+    $nextActionLooksLikeProof = str($primaryLabel)->lower()->contains([proof, complete, completion]);
 @endphp
 <section class="cjx-sheet cjx-glass" aria-label="Current job next action">
   <div class="cjx-action-head">
     <div>
       <p class="cjx-kicker">One next safe action</p>
-      <h1>{{ $shoppingSessionAvailable ? 'Open shopping list' : $primaryLabel }}</h1>
-      <p>{{ $shoppingSessionAvailable ? 'Handle real items, receipt and barcode checks before completion proof.' : 'No fake route, ETA, GPS movement or completion is generated.' }}</p>
+      <h1>{{ $proofIsPrimary ? Submit completion proof : ($shoppingSessionAvailable ? Open shopping list : $primaryLabel) }}</h1>
+      <p>{{ $proofIsPrimary ? Shopping is complete. Submit real text proof only after handoff. : ($shoppingSessionAvailable ? Handle real items, receipt and barcode checks before completion proof. : No fake route, ETA, GPS movement or completion is generated.) }}</p>
     </div>
     <span class="status-pill ok">{{ $executionLabel }}</span>
   </div>
 
-  @if($shoppingSessionAvailable)
-    <a class="worker-btn is-primary cjx-primary" href="{{ route('worker.shopping.session', $order) }}">Open shopping list</a>
+  @if($proofIsPrimary && filled($nextActionRoute))
+    <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">Submit completion proof</button></form>
+    <a class="worker-btn cjx-secondary-action" href="{{ route(worker.shopping.session, $order) }}">Review shopping list</a>
+  @elseif($shoppingSessionAvailable)
+    <a class="worker-btn is-primary cjx-primary" href="{{ route(worker.shopping.session, $order) }}">Open shopping list</a>
     @if($nextActionLooksLikeProof)
       <button class="worker-btn cjx-primary" type="button" disabled title="Proof is available after shopping/receipt is ready.">Submit completion proof — later</button>
       <p class="muted">Proof available after shopping/receipt is ready. Do not claim completion before real item handling.</p>
@@ -24,14 +28,14 @@
       <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn cjx-secondary-action" type="submit">{{ $primaryLabel }}</button></form>
     @endif
   @elseif($isGroceryOrder)
-    <p class="muted">Shopping list opens once the dispatch assignment is active.</p>
+    <p class="muted">Shopping list opens once the dispatch assignment is accepted.</p>
     @if($nextActionAvailable && filled($nextActionRoute))
       <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
     @endif
   @elseif($nextActionAvailable && filled($nextActionRoute))
     <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
   @else
-    <p class="muted">{{ $executionState['next_action']['reason'] ?? 'Customer/admin confirmation may be required before lifecycle completion.' }}</p>
+    <p class="muted">{{ $executionState[next_action][reason] ?? Customer/admin confirmation may be required before lifecycle completion. }}</p>
   @endif
 
   <div class="cjx-secondary">
