@@ -128,7 +128,7 @@
 <script>
 (function() {
     var PK         = {{ Js::from($stripePublishableKey) }};
-    var CS=*** Js::from($clientSecret) }};
+    var CS = {{ Js::from($clientSecret) }};
     var ORDER_NUM  = {{ Js::from($order->order_number) }};
     var STATUS_URL = '/orders/' + ORDER_NUM + '/payment/status';
     var CSRF       = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
