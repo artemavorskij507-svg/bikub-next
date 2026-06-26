@@ -157,7 +157,7 @@ class GroceryCheckoutController
                 ]);
 
                 // E2.6: Create Stripe PaymentIntent (manual capture)
-                $stripeProvider = $paymentMgr->provider('stripe');
+                $stripeProvider = $paymentMgr->provider();
                 if (!$stripeProvider || !$stripeProvider->isConfigured()) {
                     return response()->json([
                         'error' => 'Payment provider not configured',

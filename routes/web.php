@@ -51,6 +51,8 @@ Route::get('/services/it', fn () => view('public.wash'))->name('public.wash');
 Route::get('/services/{serviceSlug}', [PublicCmsController::class, 'servicePage'])->name('public.cms.service-page');
 Route::get('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'create'])->name('public.orders.request');
 Route::post('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'store'])->name('public.orders.store');
+Route::get('/orders/{orderNumber}/payment', [App\Http\Controllers\Public\OrderPaymentController::class, 'show'])->name('public.orders.payment');
+Route::post('/orders/{orderNumber}/payment/status', [App\Http\Controllers\Public\OrderPaymentController::class, 'updateStatus'])->name('public.orders.payment.status');
 Route::get('/order-requests/{orderNumber}/received', [PublicOrderRequestController::class, 'confirmation'])->name('public.orders.confirmation');
 Route::get('/become-worker', [PublicWorkerApplicationController::class, 'create'])->name('public.workers.apply');
 Route::post('/become-worker', [PublicWorkerApplicationController::class, 'store'])->name('public.workers.store');

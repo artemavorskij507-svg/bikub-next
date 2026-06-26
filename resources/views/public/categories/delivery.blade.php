@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ __('bikube.delivery.page_title') }}</title>
 <script>
 window.deliveryCommercePage = function(page) {
@@ -13,7 +14,7 @@ window.deliveryCommercePage = function(page) {
         timer: null,
         touchStart: null,
         isCartDrawerOpen: false,
-        cart: [], isCheckoutLoading: false, deliveryNotes: null,
+        cart: [], isCheckoutLoading: false, deliveryNotes: null, checkoutError: null,
         searchQuery: '',
         searchResults: [],
         searchLoading: false,
@@ -105,22 +106,38 @@ window.deliveryCommercePage = function(page) {
             if (item.qty <= 0) this.removeItem(cartKey);
         },
         async submitCheckout() {
-            if (!this.cart.length) { alert('Handlekurven er tom'); return; }
+            if (!this.cart.length) {
+                this.checkoutError = 'Handlekurven er tom.'; return;
+            }
             this.isCheckoutLoading = true;
+            this.checkoutError = null;
             try {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                const csrf = csrfMeta ? csrfMeta.content : '';
                 const res = await fetch('/api/delivery/grocery/checkout', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content},
-                    body: JSON.stringify({cart: this.cart, customer_name: this.cart[0].store_name || 'Guest', delivery_notes: this.deliveryNotes || null})
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        cart: this.cart,
+                        customer_name: null,
+                        delivery_notes: this.deliveryNotes || null
+                    })
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (res.ok && data.success) {
-                    window.location.href = '/orders/' + data.order.number + '/payment?client_secret=' + encodeURIComponent(data.payment.client_secret || '');
+                    const secret = data.payment && data.payment.client_secret
+                        ? '?cs=' + encodeURIComponent(data.payment.client_secret) : '';
+                    const num = data.order && data.order.number ? data.order.number : '';
+                    window.location.href = '/orders/' + num + '/payment' + secret;
                 } else {
-                    alert('Checkout feilet: ' + (data.error || 'Ukjent feil'));
+                    this.checkoutError = data.error || data.message || 'Checkout feilet. Prøv igjen.';
                 }
             } catch(e) {
-                alert('Nettverk feilet: ' + e.message);
+                this.checkoutError = 'Nettverk feil: ' + e.message;
             } finally {
                 this.isCheckoutLoading = false;
             }
