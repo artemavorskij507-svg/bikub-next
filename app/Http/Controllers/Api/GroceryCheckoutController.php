@@ -219,7 +219,7 @@ class GroceryCheckoutController
                         'client_secret' => $payment->metadata['stripe_client_secret'] ?? null,
                     ],
                     'next_step' => 'confirm_payment', // E2.1: client-side Stripe confirmation
-                    'admin_url' => route('admin.orders.show', $order),
+                    'admin_url' => '/admin/orders/' . $order->id,
                 ], 201);
             });
         } catch (\Throwable $e) {
