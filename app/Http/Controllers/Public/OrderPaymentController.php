@@ -84,8 +84,8 @@ class OrderPaymentController
             'requires_confirmation'   => 'requires_confirmation',
             'requires_action'         => 'requires_action',
             'processing'              => 'processing',
-            'requires_capture'        => 'authorized',
-            'succeeded'               => 'authorized',
+            'requires_capture'        => 'reserved',
+            'succeeded'               => 'reserved',
             'canceled'                => 'failed',
         ];
         $newStatus = $statusMap[$stripeStatus] ?? 'unknown';
@@ -101,7 +101,7 @@ class OrderPaymentController
         ]);
 
         if ($newStatus === 'authorized') {
-            $order->update(['payment_status' => 'authorized']);
+            $order->update(['payment_status' => 'reserved']);
         } elseif ($newStatus === 'failed') {
             $order->update(['payment_status' => 'failed']);
         }

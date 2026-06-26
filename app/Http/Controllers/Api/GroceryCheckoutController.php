@@ -87,13 +87,13 @@ class GroceryCheckoutController
                 $order = Order::create([
                     'order_number' => 'ORD-' . time() . '-' . mt_rand(1000, 9999),
                     'customer_id' => $userId,
-                    'service_scenario_id' => null, // delivery.groceries is not scenario-based for E2
+                    'service_scenario_id' => \App\Models\ServiceScenario::where('slug', 'delivery-groceries')->value('id') ?? 1,
                     'service_scenario_key' => 'delivery.groceries',
                     'customer_name' => $req->input('customer_name') ?: (auth()->user()->name ?? 'Guest'),
                     'customer_email' => $req->input('customer_email') ?: auth()->user()->email,
                     'customer_phone' => $req->input('customer_phone') ?: null,
                     'status' => 'submitted',
-                    'payment_status' => 'pending_payment',
+                    'payment_status' => 'pending',
                     'source' => 'e2_checkout',
                     'locale' => app()->getLocale(),
                     'currency' => 'NOK',
@@ -171,10 +171,31 @@ class GroceryCheckoutController
                         'order_id' => $order->id,
                         'error' => $stripeResult->message,
                     ]);
+                    // Order + items created, but Stripe failed — return order with payment_unavailable
+                    // Customer can retry payment from order page. No fake success.
                     return response()->json([
-                        'error' => 'Failed to create payment intent: ' . $stripeResult->message,
-                        'order_id' => $order->id,
-                    ], 422);
+                        'success'           => true,
+                        'payment_available' => false,
+                        'payment_error'     => $stripeResult->message,
+                        'order' => [
+                            'id'               => $order->id,
+                            'number'           => $order->order_number,
+                            'status'           => 'submitted',
+                            'payment_status'   => 'pending',
+                            'authorized_total' => $payment->amount,
+                            'items_count'      => count($verifiedItems),
+                        ],
+                        'payment' => [
+                            'id'                 => $payment->id,
+                            'number'             => $payment->payment_number,
+                            'provider_reference' => null,
+                            'status'             => 'pending',
+                            'amount'             => $payment->amount,
+                            'currency'           => 'NOK',
+                            'client_secret'      => null,
+                        ],
+                        'next_step' => 'payment_failed',
+                    ], 201);
                 }
 
                 // Success: return order + payment details for frontend
