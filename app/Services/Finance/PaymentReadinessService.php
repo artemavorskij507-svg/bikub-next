@@ -128,8 +128,12 @@ class PaymentReadinessService
         $blockers = [];
         $quote = $order->latestPriceQuote();
 
+        $hasReservedStripePayment = $this->hasReservedStripePaymentRecord($order);
+
         if (! $quote) {
-            $blockers[] = $this->blocker('missing_quote', 'Quote missing', 'No real price quote exists for this order.');
+            $blockers[] = $hasReservedStripePayment
+                ? $this->blocker('legacy_missing_quote', 'Legacy quote missing', 'No legacy price quote exists; reserved amount is taken from the Stripe PaymentRecord/cart total.')
+                : $this->blocker('missing_quote', 'Quote missing', 'No real price quote exists for this order.');
         } elseif ((float) $quote->total <= 0) {
             $blockers[] = $this->blocker('invalid_quote_total', 'Quote total unavailable', 'The latest quote has no positive total.');
         }
@@ -139,7 +143,9 @@ class PaymentReadinessService
         }
 
         if (! $this->getProviderStatus()['connected']) {
-            $blockers[] = $this->blocker('provider_disabled', 'Payment provider not connected', 'Payment provider not connected yet.');
+            $blockers[] = $hasReservedStripePayment
+                ? $this->blocker('legacy_provider_config_incomplete', 'Legacy provider readiness config incomplete', 'This does not override the existing Stripe PaymentRecord for this order. Finance actions remain blocked until delivery/proof/completion.')
+                : $this->blocker('provider_disabled', 'Payment provider not connected', 'Payment provider not connected yet.');
         }
 
         if ($order->supportTickets()->where('category', 'payment_issue')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
@@ -175,6 +181,19 @@ class PaymentReadinessService
             'state' => $enabled ? 'Configuration incomplete' : 'Disabled',
             'reason' => 'No payment provider adapter or credential contract is configured.',
         ];
+    }
+
+
+    private function hasReservedStripePaymentRecord(Order $order): bool
+    {
+        $payment = $order->paymentRecords()->latest()->first();
+        $status = $payment?->status instanceof \BackedEnum ? $payment->status->value : $payment?->status;
+        $orderPaymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : $order->payment_status;
+
+        return $payment?->provider === 'stripe'
+            && filled($payment?->provider_reference)
+            && $status === 'reserved'
+            && $orderPaymentStatus === 'reserved';
     }
 
     private function decision(Order $order, User $actor, string $permission): array
