@@ -42,6 +42,29 @@
                 <div class="fc-actions"><a href="{{ $orderUrl }}">Open order</a><a href="{{ route('filament.admin.pages.orders-hub') }}">Open Orders Hub</a>
                     @if($supportUrl)<a href="{{ $supportUrl }}">Open payment ticket</a>@else<button wire:click="createPaymentSupportTicket({{ $selectedOrder->id }})">Create payment support ticket</button>@endif
                 </div>
+                @if($paymentReadModel)
+                <div class="fc-section fc-payment-truth"><span>REAL PAYMENT STATE</span>
+                    <h3>{{ $paymentReadModel['safe_payment_copy'] }}</h3>
+                    <dl>
+                        <div><dt>Order payment_status</dt><dd>{{ str($paymentReadModel['order_payment_status'])->replace('_',' ')->title() }}</dd></div>
+                        <div><dt>PaymentRecord status</dt><dd>{{ str($paymentReadModel['payment_record_status'] ?? 'missing')->replace('_',' ')->title() }}</dd></div>
+                        <div><dt>Provider</dt><dd>{{ $paymentReadModel['provider'] ?? 'missing' }}</dd></div>
+                        <div><dt>Provider reference</dt><dd>{{ $paymentReadModel['provider_reference_present'] ? 'Present · '.$paymentReadModel['provider_reference_label'] : 'Missing' }}</dd></div>
+                        <div><dt>Stripe PI status</dt><dd>{{ $paymentReadModel['stripe_status'] ?? 'unavailable' }}</dd></div>
+                        <div><dt>Capture method</dt><dd>{{ $paymentReadModel['capture_method'] ?? 'unavailable' }}</dd></div>
+                        <div><dt>Amount reserved</dt><dd>{{ $paymentReadModel['amount_reserved'] === null ? 'Unavailable' : number_format($paymentReadModel['amount_reserved'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
+                        <div><dt>Amount captured</dt><dd>{{ number_format($paymentReadModel['amount_captured'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
+                        <div><dt>Amount capturable</dt><dd>{{ $paymentReadModel['amount_capturable'] === null ? 'Unavailable' : number_format($paymentReadModel['amount_capturable'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
+                        <div><dt>Dispatch assignment</dt><dd>{{ str($paymentReadModel['dispatch_assignment_status'])->replace('_',' ')->title() }}</dd></div>
+                        <div><dt>Proof/completion</dt><dd>{{ $paymentReadModel['proof_count'] > 0 ? $paymentReadModel['proof_count'].' proof record(s)' : 'Missing' }}</dd></div>
+                        <div><dt>Settlement ledger</dt><dd>{{ $paymentReadModel['settlement_count'] > 0 ? $paymentReadModel['settlement_count'].' record(s)' : 'Missing' }}</dd></div>
+                    </dl>
+                    @if($paymentReadModel['legacy_provider_note'])<article class="fc-blocker fc-blocker--note"><strong>Config debt, not order contradiction</strong><p>{{ $paymentReadModel['legacy_provider_note'] }}</p></article>@endif
+                    <div class="fc-actions"><button disabled title="{{ implode(' ', $paymentReadModel['capture_blockers']) }}">Capture blocked</button><button disabled title="Refund action is not enabled in F1A.">Refund unavailable</button><button disabled title="{{ implode(' ', $paymentReadModel['payout_blockers']) }}">Payout blocked</button></div>
+                    @foreach($paymentReadModel['capture_blockers'] as $reason)<article class="fc-blocker"><strong>Capture blocked</strong><p>{{ $reason }}</p></article>@endforeach
+                    @foreach($paymentReadModel['payout_blockers'] as $reason)<article class="fc-blocker"><strong>Payout blocked</strong><p>{{ $reason }}</p></article>@endforeach
+                </div>
+                @endif
                 <div class="fc-section"><span>QUOTE & INVOICE ACTIONS</span><div class="fc-actions">
                     @if($quote)<button wire:click="recalculateQuote({{ $selectedOrder->id }})">Recalculate quote</button>@else<button wire:click="calculateQuote({{ $selectedOrder->id }})">Calculate quote</button>@endif
                     @if($quote && $quote->status === 'estimated' && (float)$quote->total > 0)<button wire:click="createDraftInvoice({{ $selectedOrder->id }})">Create draft invoice</button>@else<button disabled title="Create a real quote before invoice issuance.">Create draft invoice</button>@endif

@@ -122,6 +122,7 @@ class FinanceControl extends AdminOsModulePage
             'quotePreview' => $selected ? $quoteService->previewForOrder($selected) : null,
             'latestInvoice' => $selected?->billingDocuments()->latest()->first(),
             'readiness' => $selected ? $service->getOrderPaymentReadiness($selected) : null,
+            'paymentReadModel' => $selected ? $service->getOrderPaymentReadModel($selected) : null,
             'paymentTicket' => $paymentTicket,
             'completion' => $selected ? app(OrderCompletionService::class)->getCompletionState($selected) : null,
             'settlement' => $selected ? app(WorkerSettlementService::class)->getSettlementReadiness($selected) : null,

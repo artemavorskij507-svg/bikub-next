@@ -23,6 +23,90 @@ class PaymentReadinessService
         ];
     }
 
+
+    public function getOrderPaymentReadModel(Order $order): array
+    {
+        $payment = $order->paymentRecords()->latest()->first();
+        $metadata = $payment?->metadata ?? [];
+        $latestAssignment = $order->dispatchAssignments()->latest()->first();
+        $proofCount = method_exists($order, 'completionProofs') ? $order->completionProofs()->count() : 0;
+        $invoiceCount = method_exists($order, 'billingDocuments') ? $order->billingDocuments()->count() : 0;
+        $settlementCount = method_exists($order, 'workerSettlementEntries') ? $order->workerSettlementEntries()->count() : 0;
+
+        $amountReserved = $payment?->amount !== null ? (float) $payment->amount : null;
+        $amountReceivedOre = $metadata['amount_received'] ?? null;
+        $amountCapturableOre = $metadata['amount_capturable'] ?? null;
+        $amountCaptured = is_numeric($amountReceivedOre) ? ((float) $amountReceivedOre / 100) : 0.0;
+        $amountCapturable = is_numeric($amountCapturableOre) ? ((float) $amountCapturableOre / 100) : null;
+        $captureMethod = $metadata['capture_method'] ?? null;
+        $stripeStatus = $metadata['stripe_pi_status'] ?? $metadata['stripe_status'] ?? $metadata['payment_intent_status'] ?? null;
+        $paymentStatus = $payment?->status instanceof \BackedEnum ? $payment->status->value : $payment?->status;
+        $orderPaymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : $order->payment_status;
+        $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : $order->status;
+        $isReserved = $orderPaymentStatus === 'reserved' && $paymentStatus === 'reserved' && filled($payment?->provider_reference);
+
+        $captureBlockers = [];
+        if (! $isReserved) {
+            $captureBlockers[] = 'Payment is not in reserved state with a provider reference.';
+        }
+        if (! in_array($orderStatus, ['completed'], true)) {
+            $captureBlockers[] = 'Order is not completed.';
+        }
+        if ($proofCount < 1) {
+            $captureBlockers[] = 'Completion proof is missing.';
+        }
+        if ($amountCaptured > 0) {
+            $captureBlockers[] = 'Payment already has captured amount recorded.';
+        }
+
+        $payoutBlockers = [];
+        if ($amountCaptured <= 0) {
+            $payoutBlockers[] = 'Payment has not been captured.';
+        }
+        if ($proofCount < 1) {
+            $payoutBlockers[] = 'Completion proof is missing.';
+        }
+        if ($invoiceCount < 1) {
+            $payoutBlockers[] = 'Invoice/settlement accounting document is missing.';
+        }
+        if ($settlementCount < 1) {
+            $payoutBlockers[] = 'Worker settlement ledger is not created.';
+        }
+
+        return [
+            'order_number' => $order->order_number,
+            'order_status' => $orderStatus,
+            'order_payment_status' => $orderPaymentStatus,
+            'payment_record_status' => $paymentStatus,
+            'provider' => $payment?->provider,
+            'provider_reference_present' => filled($payment?->provider_reference),
+            'provider_reference_label' => filled($payment?->provider_reference) ? str($payment->provider_reference)->limit(18, '…')->toString() : 'missing',
+            'stripe_status' => $stripeStatus,
+            'capture_method' => $captureMethod,
+            'amount_reserved' => $amountReserved,
+            'amount_capturable' => $amountCapturable,
+            'amount_captured' => $amountCaptured,
+            'currency' => strtoupper((string) ($payment?->currency ?? 'NOK')),
+            'authorized_at' => $payment?->authorized_at,
+            'stripe_verified_at' => $metadata['stripe_verified_at'] ?? null,
+            'dispatch_assignment_status' => $latestAssignment?->status ?? 'none',
+            'proof_count' => $proofCount,
+            'invoice_count' => $invoiceCount,
+            'settlement_count' => $settlementCount,
+            'is_reserved_manual_capture' => $isReserved && $stripeStatus === 'requires_capture' && $captureMethod === 'manual',
+            'safe_payment_copy' => $isReserved
+                ? 'Payment reserved — capture not allowed until delivery/proof/completion'
+                : 'Payment is not ready for capture.',
+            'legacy_provider_note' => $this->getProviderStatus()['connected']
+                ? null
+                : 'Legacy provider readiness service is disabled, but this order has an existing '.($payment?->provider ?? 'unknown').' PaymentRecord. Finance actions remain blocked.',
+            'capture_allowed' => false,
+            'capture_blockers' => $captureBlockers,
+            'payout_allowed' => false,
+            'payout_blockers' => $payoutBlockers,
+        ];
+    }
+
     public function getFinanceMetrics(): array
     {
         $orders = Order::query();
