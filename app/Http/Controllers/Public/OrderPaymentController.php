@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class OrderPaymentController
 {
@@ -78,7 +79,58 @@ class OrderPaymentController
             return response()->json(['error' => 'Payment intent mismatch'], 422);
         }
 
-        $stripeStatus = $request->input('payment_intent_status');
+        // E2.1 safety: never trust browser-provided PI status. Verify from Stripe server-side.
+        $frontendStatus = $request->input('payment_intent_status');
+        $stripeStatus = $frontendStatus;
+        $stripeVerified = false;
+        $stripeAmountReceived = null;
+        $stripeAmountCapturable = null;
+        $stripeCaptureMethod = null;
+
+        try {
+            $secret = config('services.stripe.secret') ?: env('STRIPE_SECRET');
+            if ($secret) {
+                $ch = curl_init('https://api.stripe.com/v1/payment_intents/' . rawurlencode($intentId));
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_USERPWD => $secret . ':',
+                    CURLOPT_TIMEOUT => 15,
+                ]);
+                $body = curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                if ($body !== false && $httpCode >= 200 && $httpCode < 300) {
+                    $pi = json_decode($body, true) ?: [];
+                    $stripeStatus = $pi['status'] ?? $stripeStatus;
+                    $stripeAmountReceived = $pi['amount_received'] ?? null;
+                    $stripeAmountCapturable = $pi['amount_capturable'] ?? null;
+                    $stripeCaptureMethod = $pi['capture_method'] ?? null;
+                    $stripeVerified = true;
+                } else {
+                    Log::warning('E2.1 Stripe PI verification failed', [
+                        'order_id' => $order->id,
+                        'payment_id' => $payment->id,
+                        'http_code' => $httpCode,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('E2.1 Stripe PI verification exception', [
+                'order_id' => $order->id,
+                'payment_id' => $payment->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        if (! $stripeVerified) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Payment status could not be verified with Stripe',
+                'payment_status' => 'verification_failed',
+                'captured' => false,
+                'dispatched' => false,
+            ], 422);
+        }
+
         $statusMap = [
             'requires_payment_method' => 'requires_payment_method',
             'requires_confirmation'   => 'requires_confirmation',
@@ -94,9 +146,14 @@ class OrderPaymentController
             'status'        => $newStatus,
             'authorized_at' => $newStatus === 'reserved' ? now() : $payment->authorized_at,
             'metadata'      => array_merge($payment->metadata ?? [], [
-                'stripe_pi_status'  => $stripeStatus,
-                'stripe_pi_id'      => $intentId,
-                'status_updated_at' => now()->toIso8601String(),
+                'stripe_pi_status'       => $stripeStatus,
+                'stripe_frontend_status' => $frontendStatus,
+                'stripe_pi_id'           => $intentId,
+                'stripe_verified_at'     => now()->toIso8601String(),
+                'amount_received'        => $stripeAmountReceived,
+                'amount_capturable'      => $stripeAmountCapturable,
+                'capture_method'         => $stripeCaptureMethod,
+                'status_updated_at'      => now()->toIso8601String(),
             ]),
         ]);
 
@@ -111,6 +168,7 @@ class OrderPaymentController
             'payment_status' => $newStatus,
             'captured'       => false,
             'dispatched'     => false,
+            'stripe_verified' => $stripeVerified,
         ]);
     }
 }

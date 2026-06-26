@@ -163,6 +163,48 @@
         return;
     }
 
+
+    async function syncPaymentStatus(paymentIntentId, paymentIntentStatus) {
+        var res = await fetch(STATUS_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': CSRF,
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                payment_intent_id: paymentIntentId,
+                payment_intent_status: paymentIntentStatus || 'unknown'
+            })
+        });
+        return await res.json().catch(function(){ return {}; });
+    }
+
+    // Safe return-from-redirect handling. Do not fake success: backend verifies Stripe PI.
+    (async function handleStripeReturn() {
+        var params = new URLSearchParams(window.location.search);
+        var returnedPi = params.get('payment_intent');
+        var redirectStatus = params.get('redirect_status');
+        if (!returnedPi) return;
+
+        btn.disabled = true;
+        btn.textContent = 'Sjekker betaling...';
+        try {
+            var data = await syncPaymentStatus(returnedPi, redirectStatus || 'returned');
+            if (data && data.payment_status === 'reserved') {
+                formCard.style.display = 'none';
+                successEl.style.display = 'block';
+                return;
+            }
+            showError('Betalingen er ikke autorisert ennå. Status: ' + (data.payment_status || redirectStatus || 'ukjent'));
+        } catch(e) {
+            showError('Kunne ikke verifisere betaling etter retur: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Prøv igjen';
+        }
+    })();
+
     btn.addEventListener('click', async function() {
         btn.disabled    = true;
         btn.textContent = 'Behandler...';
@@ -170,12 +212,14 @@
 
         var result;
         try {
+            var returnUrl = new URL(window.location.href);
+            returnUrl.searchParams.set('stripe_return', '1');
             result = await stripe.confirmPayment({
-                elements,
-                redirect: 'if_required',
+                elements: elements,
                 confirmParams: {
-                    return_url: window.location.origin + '/orders/' + ORDER_NUM + '/payment'
-                }
+                    return_url: returnUrl.toString()
+                },
+                redirect: 'if_required'
             });
         } catch(e) {
             showError('Nettverksfeil: ' + e.message);
@@ -196,21 +240,20 @@
         if (result.paymentIntent) {
             console.log('[BiKuBe Pay] status:', result.paymentIntent.status);
             try {
-                var res = await fetch(STATUS_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': CSRF,
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        payment_intent_id:     result.paymentIntent.id,
-                        payment_intent_status: result.paymentIntent.status
-                    })
-                });
-                console.log('[BiKuBe Pay] backend update:', await res.json().catch(function(){return{};}));
+                var backendStatus = await syncPaymentStatus(result.paymentIntent.id, result.paymentIntent.status);
+                console.log('[BiKuBe Pay] backend update:', backendStatus);
+                if (!backendStatus || backendStatus.payment_status !== 'reserved') {
+                    showError('Betaling bekreftet hos Stripe, men venter på serververifisering. Status: ' + (backendStatus.payment_status || 'ukjent'));
+                    btn.disabled = false;
+                    btn.textContent = 'Sjekk igjen';
+                    return;
+                }
             } catch(e) {
+                showError('Betaling bekreftet hos Stripe, men serververifisering feilet: ' + e.message);
                 console.warn('[BiKuBe Pay] backend update failed:', e.message);
+                btn.disabled = false;
+                btn.textContent = 'Sjekk igjen';
+                return;
             }
         }
 
