@@ -34,6 +34,34 @@ class WorkerOrderWorkflowService
         $has = fn (string $event): bool => in_array($event, $events, true);
         $status = $order->status;
 
+        if (str_starts_with((string) $order->service_scenario_key, 'delivery.groceries')
+            && in_array($status, [OrderStatus::Accepted, OrderStatus::InProgress], true)
+            && $order->activeDispatchAssignment()?->status === 'accepted') {
+            $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
+            $allItemsHandled = $items->isNotEmpty() && $items->every(function ($item) {
+                return in_array($item->metadata['scan_status'] ?? 'pending', ['found', 'missing', 'substituted'], true);
+            });
+
+            $steps = [
+                ['key' => 'payment', 'label' => 'Payment reserved', 'complete' => in_array((string) ($order->payment_status?->value ?? $order->payment_status), ['reserved', 'paid'], true), 'available' => false],
+                ['key' => 'assigned', 'label' => 'Assigned', 'complete' => true, 'available' => false],
+                ['key' => 'accepted', 'label' => 'Accepted', 'complete' => true, 'available' => false],
+                ['key' => 'shopping', 'label' => 'Open shopping list', 'complete' => $allItemsHandled, 'available' => ! $allItemsHandled, 'route' => null, 'reason' => 'Open the shopping list and handle every real item first.'],
+                ['key' => 'completion-proof', 'label' => 'Submit completion proof', 'complete' => (bool) ($proofEligibility['submitted'] ?? false), 'available' => $allItemsHandled && (bool) ($proofEligibility['allowed'] ?? false), 'route' => 'worker.orders.completion-proof.submit', 'reason' => $allItemsHandled ? ($proofEligibility['reason'] ?? 'Submit proof after real completion.') : 'Handle shopping/receipt before proof.'],
+            ];
+
+            $next = collect($steps)->first(fn ($step) => $step['available'])
+                ?? collect($steps)->first(fn ($step) => ! $step['complete']);
+
+            return [
+                'state_label' => $allItemsHandled ? 'Awaiting proof' : 'Shopping in progress',
+                'steps' => $steps,
+                'next_action' => $next ?: ['key' => 'shopping', 'label' => 'Open shopping list', 'available' => true, 'route' => null],
+                'events' => $events,
+                'assignment' => $order->activeDispatchAssignment(),
+            ];
+        }
+
         $steps = [
             ['key' => 'accept', 'label' => 'Accept assignment', 'event' => 'worker.accepted', 'route' => 'worker.orders.accept', 'complete' => $status !== OrderStatus::Submitted, 'available' => $status === OrderStatus::Submitted, 'reason' => $status === OrderStatus::Submitted ? null : 'Assignment is already accepted or no longer awaiting acceptance.'],
             ['key' => 'start', 'label' => 'Start job', 'event' => 'worker.started', 'route' => 'worker.orders.start', 'complete' => $status === OrderStatus::InProgress || $has('worker.started'), 'available' => $status === OrderStatus::Accepted, 'reason' => $status === OrderStatus::Accepted ? null : 'Accept the assignment before starting the job.'],
@@ -56,6 +84,12 @@ class WorkerOrderWorkflowService
 
     public function nextAction(Order $order): ?array
     {
+        if (str_starts_with((string) $order->service_scenario_key, 'delivery.groceries')
+            && in_array($order->status, [OrderStatus::Accepted, OrderStatus::InProgress], true)
+            && $order->activeDispatchAssignment()?->status === 'accepted') {
+            return ['key' => 'shopping', 'label' => 'Open shopping list'];
+        }
+
         return match ($order->status) {
             OrderStatus::Submitted => ['key' => 'accept', 'label' => 'Accept assignment'],
             OrderStatus::Accepted => ['key' => 'start', 'label' => 'Start order'],
