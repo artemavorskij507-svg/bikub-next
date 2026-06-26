@@ -14,8 +14,11 @@ class OrderCompletionService
         $assigned = $order->dispatchAssignments()->where('assigned_user_id', $worker->id)->whereIn('status', ['assigned', 'accepted'])->exists();
         $duplicate = $order->completionProofs()->whereIn('status', ['submitted', 'accepted'])->exists();
         $arrivedDropoff = $order->events()->where('event_type', 'worker.arrived_dropoff')->exists();
+        $shoppingCompleted = $order->events()->where('event_type', 'worker.shopping_completed')->exists();
+        $isGrocery = str_starts_with((string) $order->service_scenario_key, 'delivery.groceries');
+        $proofPrerequisiteMet = $isGrocery ? $shoppingCompleted : $arrivedDropoff;
         $submitted = $order->completionProofs()->whereIn('status', ['submitted', 'accepted', 'disputed'])->exists();
-        $allowed = $assigned && $order->status->value === 'in_progress' && $arrivedDropoff && ! $duplicate;
+        $allowed = $assigned && $order->status->value === 'in_progress' && $proofPrerequisiteMet && ! $duplicate;
 
         return [
             'allowed' => $allowed,
@@ -24,8 +27,8 @@ class OrderCompletionService
                 ? 'Worker is not assigned to this order.'
                 : ($order->status->value !== 'in_progress'
                     ? 'Order is not in progress.'
-                    : (! $arrivedDropoff
-                        ? 'Arrive at drop-off before submitting completion proof.'
+                    : (! $proofPrerequisiteMet
+                        ? ($isGrocery ? 'Complete the grocery shopping checklist before submitting proof.' : 'Arrive at drop-off before submitting completion proof.')
                         : ($duplicate ? 'An active completion proof already exists.' : null))),
         ];
     }

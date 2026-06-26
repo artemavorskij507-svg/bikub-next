@@ -83,6 +83,7 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
     Route::get('/orders/{order}/shopping', [WorkerShoppingController::class, 'session'])->name('shopping.session');
     Route::post('/orders/{order}/shopping/scan', [WorkerShoppingController::class, 'scan'])->name('shopping.scan');
     Route::post('/orders/{order}/shopping/items/{item}', [WorkerShoppingController::class, 'updateItem'])->name('shopping.update-item');
+    Route::post('/orders/{order}/shopping/complete', [WorkerShoppingController::class, 'complete'])->name('shopping.complete');
 
     Route::post('/location-pings', [WorkerCockpitController::class, 'location'])->name('location-pings.store');
     Route::get('/payout-profile', [WorkerPayoutProfileController::class, 'show'])->name('payout-profile.show');

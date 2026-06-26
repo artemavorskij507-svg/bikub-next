@@ -157,6 +157,7 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
 <script>
 const SCAN_URL=@json(route('worker.shopping.scan',$order));
 const UPDATE_BASE=@json(route('worker.shopping.update-item',[$order,'__ID__']));
+const COMPLETE_URL=@json(route('worker.shopping.complete',$order));
 const CSRF=document.querySelector('meta[name=csrf-token]')?.content;
 let activeItemId=null;
 let cameraStream=null;
@@ -231,7 +232,16 @@ function checkAllDone(){
   const done=cards.every(c=>['found','missing','substituted'].includes(c.dataset.status));
   const btn=document.getElementById('done-btn');if(btn){btn.disabled=!done;btn.textContent=done?'All Done — Upload Receipt →':'Mark all items first';}
 }
-function finishShopping(){window.location.href=@json(route('worker.orders.show',$order));}
+function finishShopping(){
+  const form=document.createElement('form');
+  form.method='POST';
+  form.action=@json(route('worker.shopping.complete',$order));
+  const token=document.createElement('input');
+  token.type='hidden'; token.name='_token'; token.value=@json(csrf_token());
+  form.appendChild(token);
+  document.body.appendChild(form);
+  form.submit();
+}
 document.getElementById('ean-input')?.addEventListener('keydown',e=>{if(e.key==='Enter')doScan();});
 </script>
 @endpush

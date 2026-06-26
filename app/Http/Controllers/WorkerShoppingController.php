@@ -169,6 +169,55 @@ class WorkerShoppingController extends Controller
         ]);
     }
 
+
+    /**
+     * W1.2 — server-side shopping completion gate. Records shopping checklist
+     * completion only; no delivery completion, proof, capture, refund or payout.
+     */
+    public function complete(Request $request, Order $order)
+    {
+        $this->assertGroceryOrder($order, $request);
+        $order->load('items');
+
+        if ($order->items->isEmpty()) {
+            return back()->withErrors(['shopping' => 'No order items exist for this shopping session.']);
+        }
+
+        $incomplete = $order->items->first(fn ($item) => ! in_array($item->metadata['scan_status'] ?? 'pending', ['found', 'missing', 'substituted'], true));
+        if ($incomplete) {
+            return back()->withErrors(['shopping' => 'Handle every item before completing the shopping checklist.']);
+        }
+
+        $missingSubNote = $order->items->first(fn ($item) => ($item->metadata['scan_status'] ?? null) === 'substituted'
+            && trim((string) ($item->metadata['substitute_note'] ?? '')) === '');
+        if ($missingSubNote) {
+            return back()->withErrors(['shopping' => 'Substituted items require a substitute note before completion.']);
+        }
+
+        if (! $order->events()->where('event_type', 'worker.shopping_completed')->exists()) {
+            $status = $order->status?->value ?? (string) $order->status;
+            $order->events()->create([
+                'actor_type' => get_class($request->user()),
+                'actor_id' => $request->user()->id,
+                'event_type' => 'worker.shopping_completed',
+                'from_status' => $status,
+                'to_status' => $status,
+                'payload' => ['items_count' => $order->items->count()],
+                'created_at' => now(),
+            ]);
+
+            $order->dispatchEvents()->create([
+                'dispatch_assignment_id' => $order->activeDispatchAssignment()?->id,
+                'actor_type' => get_class($request->user()),
+                'actor_id' => $request->user()->id,
+                'event_type' => 'worker.shopping_completed',
+                'payload' => ['items_count' => $order->items->count()],
+            ]);
+        }
+
+        return redirect()->route('worker.orders.show', $order)->with('status', 'Shopping checklist completed. Submit proof only after delivery handoff.');
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private function assertGroceryOrder(Order $order, Request $request): void
