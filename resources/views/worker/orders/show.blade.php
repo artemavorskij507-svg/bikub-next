@@ -12,7 +12,21 @@
     $dropoffLat = $intake['dropoff_latitude'] ?? $intake['dropoff_lat'] ?? $intake['destination_latitude'] ?? null;
     $dropoffLng = $intake['dropoff_longitude'] ?? $intake['dropoff_lng'] ?? $intake['destination_longitude'] ?? null;
     $hasPickedUp = $order->events->contains('event_type', 'worker.picked_up');
-    $navigationTarget = $hasPickedUp ? ($dropoff ?: $pickup) : ($pickup ?: $dropoff);
+    $isGroceryOrder = \Illuminate\Support\Str::startsWith($order->service_scenario_key, 'delivery.groceries');
+    // Grocery orders store the single delivery destination under
+    // metadata.delivery_address (E2 checkout), not metadata.intake.* — fall
+    // back to it so the address drawer doesn't honestly-but-wrongly say
+    // "No real address captured" for an order that does have one.
+    $groceryAddress = $isGroceryOrder ? ($order->metadata['delivery_address'] ?? null) : null;
+    $navigationTarget = $groceryAddress ?: ($hasPickedUp ? ($dropoff ?: $pickup) : ($pickup ?: $dropoff));
+    $paymentStatusValue = $order->payment_status?->value ?? (string) $order->payment_status;
+    $paymentReservedNote = match ($paymentStatusValue) {
+        'reserved' => 'Payment reserved — charged after completed delivery.',
+        'paid' => 'Payment captured.',
+        'failed' => 'Payment failed — do not proceed without dispatcher/support review.',
+        'refunded' => 'Payment refunded.',
+        default => 'Payment not required or not yet reserved.',
+    };
     $gpsFresh = $lastPing?->captured_at?->gt(now()->subMinutes(10)) ?? false;
     $gpsState = $lastPing ? ($gpsFresh ? 'Fresh' : 'Stale') : 'No ping';
     $executionLabel = $executionState['state_label'] ?? $nextAction['state_label'] ?? ($executionState['next_action']['label'] ?? 'Current Job');

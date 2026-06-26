@@ -33,6 +33,8 @@ class DispatchCenter extends AdminOsModulePage
 
     public string $unassignReason = '';
 
+    public array $releaseReasons = [];
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
 
     protected static ?string $navigationLabel = 'Dispatch Center';
@@ -123,6 +125,52 @@ class DispatchCenter extends AdminOsModulePage
         }
     }
 
+    /**
+     * E3.2D: release a stale/extra active assignment from anywhere it is
+     * surfaced (not only the currently selected order). This is a thin
+     * wrapper around the existing, unchanged DispatchEngine::unassign() —
+     * no new lifecycle status is introduced. unassign() only ever sets
+     * DispatchAssignment.status = 'cancelled' and writes a dispatch event;
+     * it never touches Order completion, proof, payment capture, refund, or
+     * payout.
+     */
+    public function releaseAssignment(int $assignmentId): void
+    {
+        abort_unless(auth()->user()?->can('admin.dispatch.view'), 403);
+
+        $reason = trim($this->releaseReasons[$assignmentId] ?? '');
+
+        if ($reason === '') {
+            Notification::make()
+                ->title('Release reason required')
+                ->body('Explain why this assignment is being released before continuing.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $assignment = DispatchAssignment::with('order')->find($assignmentId);
+
+        if (! $assignment || ! $assignment->order) {
+            Notification::make()->title('Assignment not found')->warning()->send();
+
+            return;
+        }
+
+        try {
+            app(DispatchEngine::class)->unassign($assignment->order, auth()->user(), $reason);
+            unset($this->releaseReasons[$assignmentId]);
+            Notification::make()
+                ->title('Assignment released')
+                ->body('Assignment #'.$assignmentId.' on '.$assignment->order->order_number.' was cancelled. No delivery, proof, capture, refund, or payout was recorded.')
+                ->success()
+                ->send();
+        } catch (ValidationException $exception) {
+            $this->validationWarning($exception);
+        }
+    }
+
     public function addDispatchNote(int $orderId): void
     {
         abort_unless(auth()->user()?->can('admin.dispatch.view'), 403);
@@ -200,6 +248,8 @@ class DispatchCenter extends AdminOsModulePage
             'queue' => $this->dispatchQueue()->get(),
             'selectedOrder' => $selectedOrder,
             'assignment' => $selectedOrder?->activeDispatchAssignment(),
+            'dispatchBlocker' => $selectedOrder ? $this->dispatchBlockerMessage($selectedOrder) : null,
+            'selectedPayment' => $selectedOrder?->paymentRecords->first(),
             'workerCandidates' => $selectedOrder ? $this->workerCandidates($selectedOrder) : collect(),
             'latestSupportTicket' => $selectedOrder?->supportTickets->first(),
             'openSupportTickets' => $selectedOrder?->supportTickets->whereNotIn('status', ['resolved', 'closed']) ?? collect(),
@@ -260,8 +310,31 @@ class DispatchCenter extends AdminOsModulePage
                 'supportTickets.assignee',
                 'workerLocationPings',
                 'events',
+                'items',
+                'paymentRecords',
             ])
             ->find($this->selectedOrderId ?? $this->dispatchQueue()->value('id'));
+    }
+
+    /**
+     * E3.2A: surface the *real* DispatchEngine::assertDispatchable() outcome
+     * to the dispatcher before they attempt an assignment, instead of letting
+     * them discover the blocker only after clicking "Assign worker". This
+     * calls the engine's own (private) guard via reflection — read-only,
+     * no side effects: the guard methods only throw or return void, they
+     * never write to the database on any branch.
+     */
+    private function dispatchBlockerMessage(Order $order): ?string
+    {
+        try {
+            $method = new \ReflectionMethod(DispatchEngine::class, 'assertDispatchable');
+            $method->setAccessible(true);
+            $method->invoke(app(DispatchEngine::class), $order);
+
+            return null;
+        } catch (ValidationException $exception) {
+            return (string) collect($exception->errors())->flatten()->first();
+        }
     }
 
     private function workerCandidates(Order $order): Collection
@@ -273,11 +346,18 @@ class DispatchCenter extends AdminOsModulePage
             ->get()
             ->map(function (WorkerProfile $profile) use ($order, $eligibility): array {
                 $user = $profile->user;
+                $activeAssignmentsQuery = $user
+                    ? DispatchAssignment::query()->where('assigned_user_id', $user->id)->whereIn('status', ['assigned', 'accepted'])
+                    : null;
+                $activeAssignmentList = $activeAssignmentsQuery ? (clone $activeAssignmentsQuery)->with('order')->oldest('assigned_at')->get() : collect();
+                $activeAssignment = $activeAssignmentList->first();
+                $hasActiveJob = $activeAssignment !== null;
                 $eligible = $user ? $eligibility->userIsEligible($user, $order) : false;
                 $reason = match (true) {
                     ! $user => 'No linked user account.',
                     $profile->status !== 'approved' => 'Worker profile is not approved.',
                     ! in_array($user->workerAvailability?->status, ['online', 'available'], true) => 'Worker is not online or available.',
+                    $hasActiveJob => 'Worker already has an active job ('.($activeAssignment->order?->order_number ?? 'unknown order').').',
                     ! $order->scenario => 'Order has no service scenario for capability matching.',
                     ! $eligible => 'Worker capability does not match this service scenario.',
                     default => 'Approved, online and capability-matched.',
@@ -289,7 +369,16 @@ class DispatchCenter extends AdminOsModulePage
                     'eligible' => $eligible,
                     'reason' => $reason,
                     'availability' => $user?->workerAvailability?->status ?? 'offline',
-                    'active_assignments' => $user ? DispatchAssignment::query()->where('assigned_user_id', $user->id)->whereIn('status', ['assigned', 'accepted'])->count() : 0,
+                    'active_assignments' => $activeAssignmentList->count(),
+                    'active_order_number' => $activeAssignment?->order?->order_number,
+                    'active_assignment_list' => $activeAssignmentList->map(fn (DispatchAssignment $a) => [
+                        'id' => $a->id,
+                        'order' => $a->order,
+                        'status' => $a->status,
+                        'order_status' => $a->order?->status?->value ?? (string) $a->order?->status,
+                        'assigned_at' => $a->assigned_at,
+                        'is_stale' => $a->assigned_at && $a->assigned_at->lt(now()->subHours(12)),
+                    ]),
                     'latest_ping' => $user?->locationPings->sortByDesc('captured_at')->first(),
                 ];
             })
