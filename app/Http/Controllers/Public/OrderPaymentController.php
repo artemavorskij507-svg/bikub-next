@@ -92,7 +92,7 @@ class OrderPaymentController
 
         $payment->update([
             'status'        => $newStatus,
-            'authorized_at' => $newStatus === 'authorized' ? now() : $payment->authorized_at,
+            'authorized_at' => $newStatus === 'reserved' ? now() : $payment->authorized_at,
             'metadata'      => array_merge($payment->metadata ?? [], [
                 'stripe_pi_status'  => $stripeStatus,
                 'stripe_pi_id'      => $intentId,
@@ -100,7 +100,7 @@ class OrderPaymentController
             ]),
         ]);
 
-        if ($newStatus === 'authorized') {
+        if ($newStatus === 'reserved') {
             $order->update(['payment_status' => 'reserved']);
         } elseif ($newStatus === 'failed') {
             $order->update(['payment_status' => 'failed']);
