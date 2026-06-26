@@ -68,16 +68,33 @@ class WorkerShoppingController extends Controller
                 ->firstOrFail();
 
             $meta = $item->metadata ?? [];
-            $expectedEan = $meta['ean'] ?? null;
-            $eanMatch    = $expectedEan ? ($expectedEan === $ean) : true; // no expected EAN = accept any
+            $expectedEan = trim((string) ($meta['ean'] ?? ''));
+            $eanMatch    = $expectedEan !== '' && hash_equals($expectedEan, $ean);
+
+            if (!$eanMatch) {
+                return response()->json([
+                    'found'        => true,
+                    'ean'          => $ean,
+                    'name'         => $product['name'] ?? 'Unknown',
+                    'price'        => $this->extractPrice($product['current_price'] ?? null),
+                    'image'        => $product['image'] ?? null,
+                    'store'        => $product['store']['name'] ?? null,
+                    'ean_match'    => false,
+                    'expected_ean' => $expectedEan ?: null,
+                    'message'      => $expectedEan === ''
+                        ? 'This order item has no expected EAN. Dispatcher/support must verify manually.'
+                        : 'Wrong barcode for this item. Scan the barcode printed on the selected product.',
+                ], 422);
+            }
 
             $item->update([
                 'metadata' => array_merge($meta, [
                     'scan_status'   => 'found',
                     'scanned_ean'   => $ean,
-                    'scanned_price' => $product['current_price'] ?? null,
+                    'scanned_price' => $this->extractPrice($product['current_price'] ?? null),
                     'scanned_name'  => $product['name'] ?? null,
-                    'ean_match'     => $eanMatch,
+                    'ean_match'     => true,
+                    'scan_source'   => $request->input('scan_source', 'camera'),
                     'scanned_at'    => now()->toIso8601String(),
                 ]),
             ]);
@@ -94,12 +111,26 @@ class WorkerShoppingController extends Controller
             'found'         => true,
             'ean'           => $ean,
             'name'          => $product['name'] ?? 'Unknown',
-            'price'         => $product['current_price'] ?? null,
+            'price'         => $this->extractPrice($product['current_price'] ?? null),
             'image'         => $product['image'] ?? null,
             'store'         => $product['store']['name'] ?? null,
             'ean_match'     => $eanMatch ?? null,
             'message'       => 'Product found.',
         ]);
+    }
+
+    /**
+     * Kassal's `current_price` field is documented as an object
+     * ({price, unit_price, date}), not a flat number — normalize it here so
+     * stored metadata and JSON responses always carry a plain numeric price.
+     */
+    private function extractPrice(mixed $currentPrice): ?float
+    {
+        if (is_array($currentPrice)) {
+            return isset($currentPrice['price']) ? (float) $currentPrice['price'] : null;
+        }
+
+        return is_numeric($currentPrice) ? (float) $currentPrice : null;
     }
 
     /**
@@ -115,6 +146,13 @@ class WorkerShoppingController extends Controller
             'scanned_price'     => 'nullable|numeric|min:0',
             'substitute_note'   => 'nullable|string|max:200',
         ]);
+
+        if ($data['status'] === 'found' && ($item->metadata['ean_match'] ?? false) !== true) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Item can only be marked found after a matching barcode scan.',
+            ], 422);
+        }
 
         $item->update([
             'metadata' => array_merge($item->metadata ?? [], [
@@ -150,8 +188,8 @@ class WorkerShoppingController extends Controller
     private function spentSoFar(Order $order): float
     {
         return $order->items->sum(function ($item) {
-            $price = $item->metadata['scanned_price'] ?? $item->unit_price ?? 0;
-            return (float) $price * (float) $item->quantity;
+            $price = $this->extractPrice($item->metadata['scanned_price'] ?? null) ?? (float) ($item->unit_price ?? 0);
+            return $price * (float) $item->quantity;
         });
     }
 

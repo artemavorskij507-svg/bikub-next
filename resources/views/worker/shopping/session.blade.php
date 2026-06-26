@@ -22,6 +22,7 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
 .scan-btn{background:var(--shop-green);color:#030e06;border:none;border-radius:12px;padding:.65rem 1.1rem;font-weight:900;font-size:.88rem;cursor:pointer}
 .scan-btn:disabled{opacity:.45;cursor:not-allowed}
 .scan-result{margin-top:.65rem;padding:.6rem .85rem;border-radius:12px;font-size:.8rem;display:none}
+.camera-panel{display:none;margin-top:.7rem;border:1px solid rgba(34,197,94,.24);border-radius:16px;overflow:hidden;background:#020817}.camera-panel.active{display:block}.camera-video{width:100%;max-height:320px;object-fit:cover;background:#000}.camera-hint{padding:.55rem .75rem;color:#86efac;font-size:.76rem}.scan-btn.secondary{background:transparent;color:#86efac;border:1px solid rgba(34,197,94,.35)}
 .scan-result.ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);color:#86efac}
 .scan-result.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:#fca5a5}
 .items-list{display:grid;gap:.55rem}
@@ -60,8 +61,8 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
 @section('content')
 <div class="shop-wrap">
   <div class="phase-note">
-    <strong>Phase 1 — Manual EAN input</strong>
-    Type the barcode from the product label. Camera scanner coming in Phase 2.
+    <strong>Camera barcode scan required</strong>
+    Open the camera, scan the product barcode, and BiKuBe confirms only if it matches the ordered item.
   </div>
   <div class="shop-header">
     <p class="shop-order-num">Order #{{ $order->order_number }}</p>
@@ -80,11 +81,22 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
     </div>
   </div>
   <div class="scan-box">
-    <p class="scan-box-title">📦 Enter EAN Barcode</p>
+    <p class="scan-box-title">📷 Scan product barcode</p>
     <div class="scan-row">
-      <input type="text" id="ean-input" class="scan-input" placeholder="e.g. 7038010001833" inputmode="numeric" maxlength="14" autocomplete="off">
-      <button class="scan-btn" id="scan-btn" onclick="doScan()">Lookup</button>
+      <button class="scan-btn" id="camera-btn" onclick="startCameraScanner()" style="flex:1">Open camera scanner</button>
+      <button class="scan-btn secondary" id="stop-camera-btn" onclick="stopCameraScanner()" style="display:none">Stop</button>
     </div>
+    <div class="camera-panel" id="camera-panel">
+      <video id="barcode-video" class="camera-video" playsinline muted></video>
+      <div class="camera-hint" id="camera-hint">Choose item, then point camera at the barcode.</div>
+    </div>
+    <details style="margin-top:.65rem">
+      <summary style="font-size:.76rem;color:var(--shop-muted);cursor:pointer">Manual fallback if camera is blocked</summary>
+      <div class="scan-row" style="margin-top:.5rem">
+        <input type="text" id="ean-input" class="scan-input" placeholder="EAN from barcode" inputmode="numeric" maxlength="14" autocomplete="off">
+        <button class="scan-btn secondary" id="scan-btn" onclick="doScan('manual-fallback')">Check</button>
+      </div>
+    </details>
     <div id="scan-result" class="scan-result"></div>
   </div>
   @if($items->isEmpty())
@@ -99,7 +111,12 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
           $meta = $item->metadata ?? [];
           $status = $meta['scan_status'] ?? 'pending';
           $ean = $meta['ean'] ?? null;
-          $scannedPrice = $meta['scanned_price'] ?? null;
+          $rawScannedPrice = $meta['scanned_price'] ?? null;
+          // Defensive: Kassal's current_price is an object ({price, unit_price, date}).
+          // Older records may still hold the raw object — unwrap it here so
+          // number_format() never receives a non-numeric value.
+          $scannedPrice = is_array($rawScannedPrice) ? ($rawScannedPrice['price'] ?? null) : $rawScannedPrice;
+          $scannedPrice = is_numeric($scannedPrice) ? (float) $scannedPrice : null;
           $scannedName  = $meta['scanned_name'] ?? null;
         @endphp
         <div class="item-card status-{{ $status }}" id="item-{{ $item->id }}"
@@ -118,10 +135,9 @@ body.shopping-session{background:var(--shop-bg);color:var(--shop-text)}
             </div>
           </div>
           <div class="item-actions">
-            <button class="ia-btn {{ $status==='found'?'active-found':'' }}" onclick="setStatus({{ $item->id }},'found',this)">✓ Found</button>
+            <button class="ia-btn {{ $status==='found'?'active-found':'' }}" onclick="scanForItem({{ $item->id }},'{{ $ean }}')">📷 Scan to confirm</button>
             <button class="ia-btn {{ $status==='missing'?'active-missing':'' }}" onclick="setStatus({{ $item->id }},'missing',this)">✕ Missing</button>
             <button class="ia-btn {{ $status==='substituted'?'active-sub':'' }}" onclick="setStatus({{ $item->id }},'substituted',this)">↔ Sub</button>
-            <button class="ia-btn" onclick="scanForItem({{ $item->id }},'{{ $ean }}')">🔍 Scan</button>
           </div>
         </div>
       @endforeach
@@ -143,22 +159,25 @@ const SCAN_URL=@json(route('worker.shopping.scan',$order));
 const UPDATE_BASE=@json(route('worker.shopping.update-item',[$order,'__ID__']));
 const CSRF=document.querySelector('meta[name=csrf-token]')?.content;
 let activeItemId=null;
-async function doScan(){
+let cameraStream=null;
+let detector=null;
+let scanLoop=false;
+async function doScan(source='camera'){
   const inp=document.getElementById('ean-input'),res=document.getElementById('scan-result'),btn=document.getElementById('scan-btn');
   const ean=inp.value.trim(); if(!ean)return;
   btn.disabled=true;btn.textContent='...';res.style.display='none';
   try{
-    const body={ean};if(activeItemId)body.item_id=activeItemId;
+    const body={ean, scan_source: source};if(activeItemId)body.item_id=activeItemId;
     const r=await fetch(SCAN_URL,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json'},body:JSON.stringify(body)});
     const d=await r.json();
     res.style.display='block';
-    if(d.found){res.className='scan-result ok';res.innerHTML=`<b>✓ ${d.name}</b> — ${d.price?d.price+' NOK':'price N/A'}${d.store?' · '+d.store:''}`;
-      if(activeItemId){updateCardUI(activeItemId,'found',d.price,d.name);activeItemId=null;}
-    }else{res.className='scan-result err';res.textContent=d.message||'Not found';}
+    if(r.ok && d.found && d.ean_match !== false){res.className='scan-result ok';res.innerHTML=`<b>✓ Correct barcode</b><br>${d.name} — ${d.price?d.price+' NOK':'price N/A'}${d.store?' · '+d.store:''}`;
+      if(activeItemId){updateCardUI(activeItemId,'found',d.price,d.name);activeItemId=null;stopCameraScanner();}
+    }else{res.className='scan-result err';res.textContent=d.message||'Wrong barcode or product not found';}
   }catch(e){res.style.display='block';res.className='scan-result err';res.textContent='Request failed.';}
   btn.disabled=false;btn.textContent='Lookup';inp.value='';inp.focus();
 }
-function scanForItem(id,ean){activeItemId=id;const inp=document.getElementById('ean-input');if(ean)inp.value=ean;inp.focus();inp.scrollIntoView({behavior:'smooth',block:'center'});}
+function scanForItem(id,ean){activeItemId=id;const inp=document.getElementById('ean-input');if(inp)inp.value='';document.getElementById('camera-hint').textContent='Scanning item #'+id+'. Expected EAN: '+(ean||'not configured');startCameraScanner();document.getElementById('camera-panel').scrollIntoView({behavior:'smooth',block:'center'});}
 async function setStatus(id,status){
   const url=UPDATE_BASE.replace('__ID__',id);
   try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json'},body:JSON.stringify({status})});if(r.ok)updateCardUI(id,status);}catch(e){}
@@ -174,6 +193,39 @@ function updateCardUI(id,status,price,name){
   if(idx!==undefined&&map[status])card.querySelectorAll('.ia-btn')[idx]?.classList.add(map[status]);
   checkAllDone();
 }
+
+async function startCameraScanner(){
+  const res=document.getElementById('scan-result');
+  if(!activeItemId){res.style.display='block';res.className='scan-result err';res.textContent='Choose an item first, then scan its barcode.';return;}
+  if(!('BarcodeDetector' in window)){res.style.display='block';res.className='scan-result err';res.textContent='Camera barcode detector is not available in this browser. Use manual fallback.';return;}
+  try{
+    detector = detector || new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+    cameraStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    const video=document.getElementById('barcode-video');
+    video.srcObject=cameraStream; await video.play();
+    document.getElementById('camera-panel').classList.add('active');
+    document.getElementById('camera-btn').disabled=true;
+    document.getElementById('stop-camera-btn').style.display='inline-block';
+    scanLoop=true; scanFrame();
+  }catch(e){res.style.display='block';res.className='scan-result err';res.textContent='Camera blocked or unavailable: '+e.message;}
+}
+async function scanFrame(){
+  if(!scanLoop||!detector)return;
+  const video=document.getElementById('barcode-video');
+  try{
+    const codes=await detector.detect(video);
+    if(codes.length){document.getElementById('ean-input').value=codes[0].rawValue;await doScan('camera');return;}
+  }catch(e){}
+  requestAnimationFrame(scanFrame);
+}
+function stopCameraScanner(){
+  scanLoop=false;
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+  document.getElementById('camera-panel')?.classList.remove('active');
+  const b=document.getElementById('camera-btn'); if(b)b.disabled=false;
+  const s=document.getElementById('stop-camera-btn'); if(s)s.style.display='none';
+}
+
 function checkAllDone(){
   const cards=[...document.querySelectorAll('.item-card[data-status]')];
   const done=cards.every(c=>['found','missing','substituted'].includes(c.dataset.status));
