@@ -44,6 +44,8 @@ class PaymentReadinessService
         $orderPaymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : $order->payment_status;
         $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : $order->status;
         $isReserved = $orderPaymentStatus === 'reserved' && $paymentStatus === 'reserved' && filled($payment?->provider_reference);
+        $isPendingIntent = in_array($orderPaymentStatus, ['pending'], true)
+            || in_array($paymentStatus, ['intent_created', 'pending'], true);
 
         $captureBlockers = [];
         if (! $isReserved) {
@@ -95,8 +97,12 @@ class PaymentReadinessService
             'settlement_count' => $settlementCount,
             'is_reserved_manual_capture' => $isReserved && $stripeStatus === 'requires_capture' && $captureMethod === 'manual',
             'safe_payment_copy' => $isReserved
-                ? 'Payment reserved — capture not allowed until delivery/proof/completion'
-                : 'Payment is not ready for capture.',
+                ? 'Payment reserved — capture blocked until delivery/proof/completion'
+                : ($isPendingIntent
+                    ? 'Payment not ready — customer has not authorized payment yet'
+                    : 'Payment is not ready for capture.'),
+            'payment_truth_tone' => $isReserved ? 'reserved' : ($isPendingIntent ? 'pending' : 'review'),
+            'queue_payment_label' => $isReserved ? 'Reserved' : ($isPendingIntent ? 'Pending authorization' : str((string) ($paymentStatus ?? $orderPaymentStatus ?? 'unknown'))->replace('_', ' ')->title()->toString()),
             'legacy_provider_note' => $this->getProviderStatus()['connected']
                 ? null
                 : 'Legacy provider readiness service is disabled, but this order has an existing '.($payment?->provider ?? 'unknown').' PaymentRecord. Finance actions remain blocked.',
