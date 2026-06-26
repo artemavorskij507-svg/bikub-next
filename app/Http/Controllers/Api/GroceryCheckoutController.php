@@ -34,7 +34,7 @@ class GroceryCheckoutController
                 $manualEmail = trim((string) $req->input('customer_email', ''));
                 $manualPhone = trim((string) $req->input('customer_phone', ''));
                 $deliveryFor = $req->input('delivery_for') === 'other' ? 'other' : 'self';
-                $customerName = $manualName !== '' ? $manualName : ($profileName !== '' ? $profileName : 'Guest');
+                $customerName = $manualName !== '' ? $manualName : ($profileName !== '' ? $profileName : null);
                 $customerEmail = $manualEmail !== '' ? $manualEmail : ($profileEmail !== '' ? $profileEmail : null);
                 $customerPhone = $manualPhone !== '' ? $manualPhone : null;
                 $contactSource = $user ? (($manualEmail !== '' || $manualPhone !== '' || $manualName !== '') ? 'manual' : 'profile') : 'guest';

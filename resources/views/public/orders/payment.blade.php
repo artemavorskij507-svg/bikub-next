@@ -34,6 +34,7 @@
 .bkb-pay-note{font-size:.75rem;color:#64748b;text-align:center;margin-top:.75rem}
 .bkb-verified-dot{display:inline-block;width:6px;height:6px;background:#22c55e;border-radius:50%;margin-right:4px;vertical-align:middle}
 .bkb-guest-notice{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:10px;padding:.75rem 1rem;font-size:.8rem;color:#fbbf24;margin-bottom:1rem}
+.bkb-field-grid{display:grid;gap:.75rem}.bkb-field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}.bkb-field{display:grid;gap:.35rem;color:#cbd5e1;font-size:.78rem;font-weight:800}.bkb-field input,.bkb-field textarea{width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#060f1a;color:#f8fafc;padding:.75rem;font:inherit}.bkb-field textarea{resize:vertical}.bkb-contact-ok{display:none;color:#84cc16;font-size:.8rem;margin:.5rem 0 0}.bkb-contact-ok.visible{display:block}.bkb-geo-btn{border:1px solid rgba(132,204,22,.35);background:rgba(132,204,22,.08);color:#bef264;border-radius:10px;padding:.65rem .75rem;font-weight:800;cursor:pointer}
 </style>
 
 <div class="bkb-pay-header">
@@ -90,6 +91,44 @@
     @endif
 </div>
 
+<div class="bkb-pay-card" id="bkb-contact-card">
+    <h2>Levering og kontakt</h2>
+    <div class="bkb-field-grid">
+        <label class="bkb-field">Kontakt navn
+            <input id="bkb-customer-name" type="text" autocomplete="name">
+        </label>
+        <div class="bkb-field-row">
+            <label class="bkb-field">E-post
+                <input id="bkb-customer-email" type="email" autocomplete="email">
+            </label>
+            <label class="bkb-field">Telefon
+                <input id="bkb-customer-phone" type="tel" autocomplete="tel">
+            </label>
+        </div>
+        <label class="bkb-field">Leveringsadresse
+            <input id="bkb-delivery-address" type="text" autocomplete="street-address" placeholder="Gate, nummer, Narvik/Ballangen">
+        </label>
+        <button type="button" class="bkb-geo-btn" id="bkb-geo-btn">Use my current location</button>
+        <label class="bkb-field">Leveringsnotat
+            <textarea id="bkb-delivery-notes" rows="2" placeholder="Etasje, dørkode, ring før levering..."></textarea>
+        </label>
+        <label style="display:flex;gap:.5rem;align-items:center;color:#cbd5e1;font-size:.82rem;font-weight:800">
+            <input id="bkb-delivery-other" type="checkbox">
+            Deliver to another person / another address
+        </label>
+        <div id="bkb-recipient-fields" class="bkb-field-row" style="display:none">
+            <label class="bkb-field">Mottaker navn
+                <input id="bkb-recipient-name" type="text">
+            </label>
+            <label class="bkb-field">Mottaker telefon
+                <input id="bkb-recipient-phone" type="tel">
+            </label>
+        </div>
+    </div>
+    <div class="bkb-pay-error" id="bkb-contact-error"></div>
+    <p class="bkb-contact-ok" id="bkb-contact-ok">Kontakt og leveringsdetaljer er lagret.</p>
+</div>
+
 @if($clientSecret && $stripePublishableKey)
 <div class="bkb-pay-card" id="bkb-form-card">
     <h2>Kortbetaling</h2>
@@ -131,17 +170,92 @@
     var CS = {{ Js::from($clientSecret) }};
     var ORDER_NUM  = {{ Js::from($order->order_number) }};
     var STATUS_URL = '/orders/' + ORDER_NUM + '/payment/status';
+    var CONTACT_URL = '/orders/' + ORDER_NUM + '/payment/contact';
+    var CONTACT = {{ Js::from($checkoutContact) }};
     var CSRF       = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
 
     var errEl     = document.getElementById('bkb-error');
     var btn       = document.getElementById('bkb-pay-btn');
     var successEl = document.getElementById('bkb-success');
     var formCard  = document.getElementById('bkb-form-card');
+    var contactErrorEl = document.getElementById('bkb-contact-error');
+    var contactOkEl = document.getElementById('bkb-contact-ok');
+    var fields = {
+        name: document.getElementById('bkb-customer-name'),
+        email: document.getElementById('bkb-customer-email'),
+        phone: document.getElementById('bkb-customer-phone'),
+        address: document.getElementById('bkb-delivery-address'),
+        notes: document.getElementById('bkb-delivery-notes'),
+        other: document.getElementById('bkb-delivery-other'),
+        recipientName: document.getElementById('bkb-recipient-name'),
+        recipientPhone: document.getElementById('bkb-recipient-phone'),
+        recipientBox: document.getElementById('bkb-recipient-fields'),
+        geoBtn: document.getElementById('bkb-geo-btn')
+    };
+    var deliveryGeo = CONTACT.delivery_geo || null;
+    var contactSaved = false;
 
     function showError(msg) {
         errEl.textContent = msg;
         errEl.classList.add('visible');
     }
+    function showContactError(msg) {
+        contactErrorEl.textContent = msg;
+        contactErrorEl.classList.add('visible');
+        contactOkEl.classList.remove('visible');
+    }
+    function clearContactError() { contactErrorEl.classList.remove('visible'); }
+    function fillContact() {
+        fields.name.value = CONTACT.customer_name || '';
+        fields.email.value = CONTACT.customer_email || '';
+        fields.phone.value = CONTACT.customer_phone || '';
+        fields.address.value = CONTACT.delivery_address || '';
+        fields.notes.value = CONTACT.delivery_notes || '';
+        fields.other.checked = (CONTACT.delivery_for || 'self') === 'other';
+        fields.recipientName.value = CONTACT.recipient_name || '';
+        fields.recipientPhone.value = CONTACT.recipient_phone || '';
+        fields.recipientBox.style.display = fields.other.checked ? 'grid' : 'none';
+    }
+    function contactPayload() {
+        return {customer_name: fields.name.value.trim(), customer_email: fields.email.value.trim() || null, customer_phone: fields.phone.value.trim() || null, delivery_address: fields.address.value.trim(), delivery_notes: fields.notes.value.trim() || null, delivery_for: fields.other.checked ? 'other' : 'self', recipient_name: fields.other.checked ? fields.recipientName.value.trim() : null, recipient_phone: fields.other.checked ? fields.recipientPhone.value.trim() : null, delivery_geo: deliveryGeo};
+    }
+    function validateContactLocal() {
+        var p = contactPayload();
+        if (!p.customer_name) return 'Kontakt navn er påkrevd.';
+        if (!p.customer_email && !p.customer_phone) return 'E-post eller telefon er påkrevd.';
+        if (!p.delivery_address) return 'Leveringsadresse er påkrevd.';
+        if (p.delivery_for === 'other' && !p.recipient_name) return 'Mottaker navn er påkrevd.';
+        if (p.delivery_for === 'other' && !p.recipient_phone) return 'Mottaker telefon er påkrevd.';
+        return null;
+    }
+    function refreshPayButton() {
+        var error = validateContactLocal();
+        if (error) { btn.disabled = true; btn.textContent = 'Fyll inn levering først'; contactSaved = false; return; }
+        btn.disabled = false; btn.textContent = 'Betal {{ number_format($summary['authorized_total'] ?? $order->estimated_total, 2) }} NOK';
+    }
+    async function saveContactDetails() {
+        clearContactError();
+        var localError = validateContactLocal();
+        if (localError) { showContactError(localError); throw new Error(localError); }
+        var res = await fetch(CONTACT_URL, {method: 'POST', headers: {'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json'}, body: JSON.stringify(contactPayload())});
+        var data = await res.json().catch(function(){ return {}; });
+        if (!res.ok || !data.success) {
+            var msg = data.message || data.error || 'Kunne ikke lagre kontaktinformasjon.';
+            if (data.errors) { var first = Object.keys(data.errors)[0]; msg = first ? data.errors[first][0] : msg; }
+            showContactError(msg); throw new Error(msg);
+        }
+        contactSaved = true; contactOkEl.classList.add('visible'); return data;
+    }
+
+    fillContact();
+    fields.other.addEventListener('change', function(){ fields.recipientBox.style.display = fields.other.checked ? 'grid' : 'none'; refreshPayButton(); });
+    [fields.name, fields.email, fields.phone, fields.address, fields.notes, fields.recipientName, fields.recipientPhone].forEach(function(el){ el.addEventListener('input', refreshPayButton); });
+    fields.geoBtn.addEventListener('click', function(){
+        if (!navigator.geolocation) { showContactError('Geolokasjon støttes ikke i denne nettleseren.'); return; }
+        fields.geoBtn.disabled = true; fields.geoBtn.textContent = 'Henter posisjon...';
+        navigator.geolocation.getCurrentPosition(function(pos){ deliveryGeo = {lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy}; fields.geoBtn.textContent = 'Posisjon lagt til — bekreft adressen manuelt'; refreshPayButton(); }, function(err){ fields.geoBtn.disabled = false; fields.geoBtn.textContent = 'Use my current location'; showContactError('Kunne ikke hente posisjon: ' + err.message); }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+    });
+    refreshPayButton();
 
     console.log('[BiKuBe Pay] pk prefix:', PK ? PK.slice(0, 12) + '...' : '(missing)');
     console.log('[BiKuBe Pay] client_secret present:', !!CS);
@@ -212,6 +326,9 @@
 
         var result;
         try {
+            btn.textContent = 'Lagrer levering...';
+            await saveContactDetails();
+            btn.textContent = 'Behandler betaling...';
             var returnUrl = new URL(window.location.href);
             returnUrl.searchParams.set('stripe_return', '1');
             result = await stripe.confirmPayment({

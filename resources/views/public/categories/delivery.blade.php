@@ -6,12 +6,6 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ __('bikube.delivery.page_title') }}</title>
 <script>
-window.__bkbCheckoutProfile = {!! json_encode([
-    'name' => auth()->user()?->name,
-    'email' => auth()->user()?->email,
-    'phone' => auth()->user()?->phone ?? null,
-    'address' => auth()->user()?->metadata['default_address'] ?? null,
-], JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES) !!};
 window.deliveryCommercePage = function(page) {
     return {
         page: page || {},
@@ -21,14 +15,6 @@ window.deliveryCommercePage = function(page) {
         touchStart: null,
         isCartDrawerOpen: false,
         cart: [], isCheckoutLoading: false, checkoutError: null,
-        customerName: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.name) || '',
-        customerEmail: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.email) || '',
-        customerPhone: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.phone) || '',
-        deliveryAddress: (window.__bkbCheckoutProfile && window.__bkbCheckoutProfile.address) || '',
-        deliveryNotes: '',
-        deliveryFor: 'self',
-        recipientName: '',
-        recipientPhone: '',
         searchQuery: '',
         searchResults: [],
         searchLoading: false,
@@ -51,6 +37,11 @@ window.deliveryCommercePage = function(page) {
         get activeStores() { return this.activeSegmentData.stores || []; },
         get marqueeStores() { return [...this.activeStores, ...this.activeStores]; },
         get cartCount() { return this.cart.reduce((s, i) => s + i.qty, 0); },
+        get cartSubtotal() { return Math.round(this.cart.reduce((s, i) => s + (this.parsePrice(i.price) * i.qty), 0) * 100) / 100; },
+        get cartBuffer() { return Math.round(this.cartSubtotal * 0.05 * 100) / 100; },
+        get cartDeliveryFee() { return this.cart.length ? 39 : 0; },
+        get cartTotal() { return Math.round((this.cartSubtotal + this.cartBuffer + this.cartDeliveryFee) * 100) / 100; },
+        formatNok(v) { return (Number(v) || 0).toFixed(2) + ' NOK'; },
 
         init() {
             if (!(this.page.segments || {})[this.activeSegment] && this.segmentList[0]) {
@@ -160,15 +151,7 @@ window.deliveryCommercePage = function(page) {
                         'Accept': 'application/json'
                     },
                     body: JSON.stringify({
-                        cart: this.cart.map(item => this.normalizeCartItem(item)),
-                        customer_name: this.customerName || null,
-                        customer_email: this.customerEmail || null,
-                        customer_phone: this.customerPhone || null,
-                        delivery_address: this.deliveryAddress || null,
-                        delivery_notes: this.deliveryNotes || null,
-                        delivery_for: this.deliveryFor || 'self',
-                        recipient_name: this.deliveryFor === 'other' ? (this.recipientName || null) : null,
-                        recipient_phone: this.deliveryFor === 'other' ? (this.recipientPhone || null) : null
+                        cart: this.cart.map(item => this.normalizeCartItem(item))
                     })
                 });
                 const data = await res.json().catch(() => ({}));
@@ -939,43 +922,11 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         </div>
         <footer class="delivery-drawer__foot">
             <div class="delivery-cart-foot">
-                <div style="display:grid;gap:8px;margin:0 0 12px">
-                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                        Kontakt navn
-                        <input x-model="customerName" type="text" autocomplete="name" placeholder="Navn" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                    </label>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                            E-post
-                            <input x-model="customerEmail" type="email" autocomplete="email" placeholder="navn@example.no" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                        </label>
-                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                            Telefon
-                            <input x-model="customerPhone" type="tel" autocomplete="tel" placeholder="+47 ..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                        </label>
-                    </div>
-                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                        Leveringsadresse
-                        <input x-model="deliveryAddress" type="text" autocomplete="street-address" placeholder="Gate, nummer, Narvik/Ballangen" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                    </label>
-                    <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:#cbd5e1;font-weight:800">
-                        <input type="checkbox" :checked="deliveryFor === 'other'" @change="deliveryFor = $event.target.checked ? 'other' : 'self'">
-                        Deliver to another person / another address
-                    </label>
-                    <div x-show="deliveryFor === 'other'" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                            Mottaker navn
-                            <input x-model="recipientName" type="text" placeholder="Mottaker" style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                        </label>
-                        <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                            Mottaker telefon
-                            <input x-model="recipientPhone" type="tel" placeholder="+47 ..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px">
-                        </label>
-                    </div>
-                    <label style="display:grid;gap:4px;font-size:12px;color:#cbd5e1;font-weight:800">
-                        Leveringsnotat
-                        <textarea x-model="deliveryNotes" rows="2" placeholder="Etasje, dørkode, ring før levering..." style="width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#07151f;color:#f8fafc;padding:10px;resize:vertical"></textarea>
-                    </label>
+                <div style="display:grid;gap:6px;margin:0 0 12px;font-size:13px;color:#cbd5e1">
+                    <div style="display:flex;justify-content:space-between"><span>Subtotal</span><strong x-text="formatNok(cartSubtotal)"></strong></div>
+                    <div style="display:flex;justify-content:space-between;color:#94a3b8"><span>Sikkerhetsbuffer 5%</span><span x-text="formatNok(cartBuffer)"></span></div>
+                    <div style="display:flex;justify-content:space-between;color:#94a3b8"><span>Levering</span><span x-text="formatNok(cartDeliveryFee)"></span></div>
+                    <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(148,163,184,.2);padding-top:8px;font-size:15px"><span>Total reservasjon</span><strong style="color:#bef264" x-text="formatNok(cartTotal)"></strong></div>
                 </div>
                 <p style="font-size:13px;color:#94a3b8;margin:0 0 8px">{{ __('bikube.delivery.cart_note') }}</p>
                 <p x-show="checkoutError" x-text="checkoutError" style="font-size:13px;color:#f87171;font-weight:700;margin:0 0 8px"></p>
@@ -985,7 +936,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                             @click="submitCheckout()"
                             x-bind:disabled="isCheckoutLoading"
                             :class="{'opacity-50 cursor-not-allowed': isCheckoutLoading}">
-                        <span x-show="!isCheckoutLoading">{{ __('bikube.delivery.cart_checkout') }} →</span>
+                        <span x-show="!isCheckoutLoading">Fortsett til levering og betaling →</span>
                         <span x-show="isCheckoutLoading">Behandler...</span>
                     </button>
                 </div>

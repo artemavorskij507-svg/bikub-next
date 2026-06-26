@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
 
 class GroceryCheckoutRequest extends FormRequest
 {
@@ -74,7 +73,7 @@ class GroceryCheckoutRequest extends FormRequest
             'cart.*.store_name' => ['nullable', 'string', 'max:255'],
             'cart.*.store_code' => ['nullable', 'string', 'max:50'],
             'cart.*.source' => ['required', 'string', 'in:kassal,static'],
-            'delivery_address' => ['required', 'string', 'max:500'],
+            'delivery_address' => ['nullable', 'string', 'max:500'],
             'delivery_notes' => ['nullable', 'string', 'max:1000'],
             'delivery_for' => ['nullable', 'string', 'in:self,other'],
             'recipient_name' => ['nullable', 'string', 'max:255'],
@@ -85,33 +84,4 @@ class GroceryCheckoutRequest extends FormRequest
         ];
     }
 
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            $user = $this->user();
-            $profileName = trim((string) ($user?->name ?? ''));
-            $profileEmail = trim((string) ($user?->email ?? ''));
-            $manualName = trim((string) $this->input('customer_name', ''));
-            $manualEmail = trim((string) $this->input('customer_email', ''));
-            $manualPhone = trim((string) $this->input('customer_phone', ''));
-
-            if ($profileName === '' && $manualName === '') {
-                $validator->errors()->add('customer_name', 'Contact name is required.');
-            }
-
-            if ($profileEmail === '' && $manualEmail === '' && $manualPhone === '') {
-                $validator->errors()->add('customer_contact', 'Email or phone is required before checkout.');
-            }
-
-            if (($this->input('delivery_for') ?: 'self') === 'other') {
-                if (trim((string) $this->input('recipient_name', '')) === '') {
-                    $validator->errors()->add('recipient_name', 'Recipient name is required when delivering to another person.');
-                }
-
-                if (trim((string) $this->input('recipient_phone', '')) === '') {
-                    $validator->errors()->add('recipient_phone', 'Recipient phone is required when delivering to another person.');
-                }
-            }
-        });
-    }
 }
