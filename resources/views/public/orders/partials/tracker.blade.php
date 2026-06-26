@@ -47,6 +47,9 @@
     $dispatchLabel = $activeAssignment
         ? str($activeAssignment->status)->title()
         : ($hasReleasedAssignment ? 'No active assignment — waiting for redispatch' : 'Not assigned');
+    $statusBadge = $hasReleasedAssignment
+        ? 'Redispatch pending'
+        : ($activeAssignment ? str($activeAssignment->status)->replace('_',' ')->title()->toString() : str($order->status?->value ?? $order->status)->replace('_',' ')->title()->toString());
     $assignedStepDone = (bool) $activeAssignment;
     $acceptedStepDone = $activeAssignment && $activeAssignment->status === 'accepted';
     $shoppingCurrent = $canShowActiveShopping;
@@ -56,9 +59,9 @@
     $address = $order->metadata['delivery_address'] ?? null;
     $recipient = $order->metadata['delivery_recipient'] ?? null;
     $deliveryFor = $order->metadata['delivery_for'] ?? 'self';
-@endphpp
+@endphp
 <section class="bkb-tracker-card is-{{ $opsTone }}">
-    <div class="bkb-tracker-head"><div><span class="bkb-tracker-eyebrow">Order tracker</span><h2>{{ $opsTitle }}</h2><p>{{ $opsBody }}</p></div><span class="bkb-tracker-pill">{{ str($order->status?->value ?? $order->status)->replace('_',' ')->title() }}</span></div>
+    <div class="bkb-tracker-head"><div><span class="bkb-tracker-eyebrow">Order tracker</span><h2>{{ $opsTitle }}</h2><p>{{ $opsBody }}</p></div><span class="bkb-tracker-pill">{{ $statusBadge }}</span></div>
     <div class="bkb-tracker-grid">
         <div><span>Order</span><strong>{{ $order->order_number }}</strong></div>
         <div><span>Payment</span><strong>{{ $paymentCopy }}</strong></div>
