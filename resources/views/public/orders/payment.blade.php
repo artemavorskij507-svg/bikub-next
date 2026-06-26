@@ -1,12 +1,13 @@
 @extends('public.layouts.app')
 
-@section('title', 'Betal bestilling ' . $order->order_number)
-
-@push('head')
-<script src="https://js.stripe.com/v3/"></script>
-@endpush
+@php $seo = ['title' => 'Betal bestilling ' . $order->order_number]; @endphp
 
 @section('content')
+{{-- Stripe.js loaded directly here — layout has no @stack('head') --}}
+@if($clientSecret && $stripePublishableKey)
+<script src="https://js.stripe.com/v3/"></script>
+@endif
+
 <div class="bkb-payment-page">
 <style>
 .bkb-payment-page{max-width:540px;margin:2rem auto;padding:0 1rem 4rem}
@@ -18,29 +19,42 @@
 .bkb-pay-item{display:flex;justify-content:space-between;align-items:baseline;padding:.35rem 0;border-bottom:1px solid rgba(148,163,184,.1);font-size:.875rem;color:#cbd5e1}
 .bkb-pay-item:last-child{border:none}
 .bkb-pay-item span{color:#94a3b8;font-size:.75rem;margin-left:.5rem}
-.bkb-pay-total-row{display:flex;justify-content:space-between;align-items:baseline;padding:.5rem 0;font-size:1rem;font-weight:700;color:#f8fafc;border-top:1px solid rgba(148,163,184,.2);margin-top:.5rem}
+.bkb-pay-total-row{display:flex;justify-content:space-between;padding:.5rem 0;font-size:1rem;font-weight:700;color:#f8fafc;border-top:1px solid rgba(148,163,184,.2);margin-top:.5rem}
 .bkb-pay-total-row strong{color:#bef264;font-size:1.2rem}
-#bkb-stripe-element{background:#060f1a;border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:1rem;margin-bottom:1rem;min-height:48px}
+#bkb-stripe-element{background:#060f1a;border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:1rem;margin-bottom:1rem;min-height:56px}
 .bkb-pay-btn{width:100%;padding:.875rem;background:linear-gradient(135deg,#84cc16,#65a30d);color:#07110a;font-size:1rem;font-weight:800;border:none;border-radius:12px;cursor:pointer;transition:opacity .15s}
 .bkb-pay-btn:hover{opacity:.88}
 .bkb-pay-btn:disabled{opacity:.5;cursor:not-allowed}
 .bkb-pay-error{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:10px;padding:.75rem 1rem;color:#f87171;font-size:.875rem;margin-bottom:1rem;display:none}
 .bkb-pay-error.visible{display:block}
-.bkb-pay-success{background:rgba(132,204,22,.1);border:1px solid rgba(132,204,22,.3);border-radius:10px;padding:1rem;color:#bef264;font-size:.9rem;text-align:center;display:none}
-.bkb-pay-success.visible{display:block}
+.bkb-pay-success{background:rgba(132,204,22,.1);border:1px solid rgba(132,204,22,.3);border-radius:16px;padding:1.5rem;text-align:center}
+.bkb-pay-success h3{color:#bef264;font-size:1.1rem;font-weight:800;margin:0 0 .5rem}
+.bkb-pay-success p{color:#94a3b8;font-size:.875rem;margin:0 0 .5rem}
+.bkb-pay-success a{color:#84cc16;font-size:.875rem}
 .bkb-pay-note{font-size:.75rem;color:#64748b;text-align:center;margin-top:.75rem}
 .bkb-verified-dot{display:inline-block;width:6px;height:6px;background:#22c55e;border-radius:50%;margin-right:4px;vertical-align:middle}
+.bkb-guest-notice{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:10px;padding:.75rem 1rem;font-size:.8rem;color:#fbbf24;margin-bottom:1rem}
 </style>
 
 <div class="bkb-pay-header">
-    <h1>💳 Betal bestilling</h1>
+    <h1>&#128179; Betal bestilling</h1>
     <p>Bestilling <strong style="color:#f8fafc">{{ $order->order_number }}</strong></p>
 </div>
 
-{{-- Order summary --}}
+@guest
+<div class="bkb-guest-notice">
+    Du er ikke innlogget. Bestillingen er registrert, men vises ikke i en kundekonto.
+    <a href="{{ route('login') }}" style="color:#fbbf24;text-decoration:underline">Logg inn</a> for fremtidige bestillinger.
+</div>
+@else
+<div style="font-size:.8rem;color:#64748b;margin-bottom:.75rem">
+    Bestillingen er koblet til din konto &mdash;
+    <a href="/account/orders" style="color:#84cc16">Mine bestillinger</a>.
+</div>
+@endguest
+
 <div class="bkb-pay-card">
     <h2>Bestillingsoversikt</h2>
-
     @foreach($items as $item)
     <div class="bkb-pay-item">
         <div>
@@ -48,18 +62,17 @@
             {{ $item['name'] }}
             @if($item['store']) <span>{{ $item['store'] }}</span>@endif
         </div>
-        <div>{{ $item['quantity'] }} × {{ number_format($item['unit_price'], 2) }} NOK</div>
+        <div>{{ $item['quantity'] }} x {{ number_format($item['unit_price'], 2) }} NOK</div>
     </div>
     @endforeach
-
     @if($items)
     <div class="bkb-pay-item" style="color:#64748b;font-size:.8rem">
         <div>Dagligvarer subtotal</div>
         <div>{{ number_format($summary['products_subtotal'] ?? 0, 2) }} NOK</div>
     </div>
-    @if($summary['buffer_amount'])
+    @if(!empty($summary['buffer_amount']))
     <div class="bkb-pay-item" style="color:#64748b;font-size:.8rem">
-        <div>Sikkerhetsbuffer (variasjon ±5%)</div>
+        <div>Sikkerhetsbuffer (+/- 5%)</div>
         <div>{{ number_format($summary['buffer_amount'], 2) }} NOK</div>
     </div>
     @endif
@@ -68,47 +81,43 @@
         <div>{{ number_format($summary['delivery_fee'] ?? 39, 2) }} NOK</div>
     </div>
     <div class="bkb-pay-total-row">
-        <div>Autorisert totalbeløp</div>
+        <div>Autorisert totalbelop</div>
         <strong>{{ number_format($summary['authorized_total'] ?? $order->estimated_total, 2) }} NOK</strong>
     </div>
     @endif
-
-    @if($summary['delivery_address'])
-    <p style="font-size:.75rem;color:#64748b;margin:.75rem 0 0">
-        📍 {{ $summary['delivery_address'] }}
-    </p>
+    @if(!empty($summary['delivery_address']))
+    <p style="font-size:.75rem;color:#64748b;margin:.75rem 0 0">{{ $summary['delivery_address'] }}</p>
     @endif
 </div>
 
-{{-- Payment form --}}
-<div class="bkb-pay-card">
+@if($clientSecret && $stripePublishableKey)
+<div class="bkb-pay-card" id="bkb-form-card">
     <h2>Kortbetaling</h2>
-
     <div id="bkb-stripe-element">
-        {{-- Stripe mounts here --}}
+        <p style="color:#4b6a8a;font-size:.85rem;text-align:center">Laster betalingsmodul...</p>
     </div>
-
     <div class="bkb-pay-error" id="bkb-error"></div>
-
     <button class="bkb-pay-btn" id="bkb-pay-btn" type="button">
         Betal {{ number_format($summary['authorized_total'] ?? $order->estimated_total, 2) }} NOK
     </button>
-
-    <div class="bkb-pay-success" id="bkb-success">
-        ✅ Betaling autorisert! Bestillingen din er bekreftet. Du videresendes...
-    </div>
-
     <p class="bkb-pay-note">
-        Betalingen <strong>reserveres</strong> nå og trekkes kun etter levering.<br>
-        Ingen fakturering uten fullført levering.
+        Betalingen <strong>reserveres</strong> og trekkes kun etter levering.
     </p>
 </div>
+<div class="bkb-pay-success" id="bkb-success" style="display:none">
+    <h3>Betaling autorisert!</h3>
+    <p>Bestilling <strong>{{ $order->order_number }}</strong> er bekreftet.</p>
+    <p style="color:#84cc16;font-weight:700">Belop reservert &mdash; trekkes etter fullfort levering.</p>
+    @auth
+    <p><a href="/account/orders">Se dine bestillinger</a></p>
+    @endauth
+</div>
 
-@if(!$clientSecret || !$stripePublishableKey)
+@else
 <div class="bkb-pay-card" style="border-color:rgba(251,191,36,.3)">
     <p style="color:#fbbf24;font-size:.875rem;margin:0">
-        ⚠️ Betalingskonfigurasjon ikke fullstendig.
-        Bestilling <strong>{{ $order->order_number }}</strong> er opprettet og venter på betalingsoppsett.
+        Betalingsintegrasjon under oppsett for bestilling <strong>{{ $order->order_number }}</strong>.
+        Bestillingen er mottatt og behandles manuelt.
     </p>
 </div>
 @endif
@@ -118,76 +127,96 @@
 @if($clientSecret && $stripePublishableKey)
 <script>
 (function() {
-    const PUBLISHABLE_KEY = {{ Js::from($stripePublishableKey) }};
-    const CLIENT_SECRET   = {{ Js::from($clientSecret) }};
-    const ORDER_NUMBER    = {{ Js::from($order->order_number) }};
-    const STATUS_URL      = '/orders/' + ORDER_NUMBER + '/payment/status';
-    const CSRF            = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    var PK         = {{ Js::from($stripePublishableKey) }};
+    var CS=*** Js::from($clientSecret) }};
+    var ORDER_NUM  = {{ Js::from($order->order_number) }};
+    var STATUS_URL = '/orders/' + ORDER_NUM + '/payment/status';
+    var CSRF       = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
 
-    if (!PUBLISHABLE_KEY || !CLIENT_SECRET) {
-        document.getElementById('bkb-error').textContent = 'Stripe konfigurasjon mangler.';
-        document.getElementById('bkb-error').classList.add('visible');
+    var errEl     = document.getElementById('bkb-error');
+    var btn       = document.getElementById('bkb-pay-btn');
+    var successEl = document.getElementById('bkb-success');
+    var formCard  = document.getElementById('bkb-form-card');
+
+    function showError(msg) {
+        errEl.textContent = msg;
+        errEl.classList.add('visible');
+    }
+
+    console.log('[BiKuBe Pay] pk prefix:', PK ? PK.slice(0, 12) + '...' : '(missing)');
+    console.log('[BiKuBe Pay] client_secret present:', !!CS);
+
+    if (!PK || !CS) { showError('Betalingskonfigurasjon mangler.'); return; }
+    if (typeof Stripe === 'undefined') {
+        showError('Betalingsmodul kunne ikke lastes. Last siden pa nytt.');
+        console.error('[BiKuBe Pay] Stripe.js not loaded');
         return;
     }
 
-    const stripe = Stripe(PUBLISHABLE_KEY);
-    const elements = stripe.elements({ clientSecret: CLIENT_SECRET });
-    const paymentElement = elements.create('payment');
-    paymentElement.mount('#bkb-stripe-element');
+    var stripe, elements;
+    try {
+        stripe   = Stripe(PK);
+        elements = stripe.elements({ clientSecret: CS });
+        elements.create('payment').mount('#bkb-stripe-element');
+    } catch(e) {
+        showError('Betalingsmodul feilet: ' + e.message);
+        return;
+    }
 
-    const btn = document.getElementById('bkb-pay-btn');
-    const errEl = document.getElementById('bkb-error');
-    const successEl = document.getElementById('bkb-success');
-
-    btn.addEventListener('click', async () => {
-        btn.disabled = true;
+    btn.addEventListener('click', async function() {
+        btn.disabled    = true;
         btn.textContent = 'Behandler...';
         errEl.classList.remove('visible');
 
-        const { error, paymentIntent } = await stripe.confirmPayment({
-            elements,
-            redirect: 'if_required',
-            confirmParams: {
-                return_url: window.location.origin + '/orders/' + ORDER_NUMBER + '/payment',
-            }
-        });
-
-        if (error) {
-            errEl.textContent = error.message || 'Betalingsfeil. Prøv igjen.';
-            errEl.classList.add('visible');
+        var result;
+        try {
+            result = await stripe.confirmPayment({
+                elements,
+                redirect: 'if_required',
+                confirmParams: {
+                    return_url: window.location.origin + '/orders/' + ORDER_NUM + '/payment'
+                }
+            });
+        } catch(e) {
+            showError('Nettverksfeil: ' + e.message);
             btn.disabled = false;
             btn.textContent = 'Prøv igjen';
             return;
         }
 
-        // Success — update backend (no capture, no dispatch)
-        if (paymentIntent) {
+        if (result.error) {
+            showError(result.error.message || 'Betalingsfeil. Prøv igjen.');
+            btn.disabled = false;
+            btn.textContent = 'Prøv igjen';
+            console.warn('[BiKuBe Pay] error:', result.error.code, result.error.message);
+            return;
+        }
+
+        // Confirmed — update backend, no capture/dispatch
+        if (result.paymentIntent) {
+            console.log('[BiKuBe Pay] status:', result.paymentIntent.status);
             try {
-                const res = await fetch(STATUS_URL, {
+                var res = await fetch(STATUS_URL, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': CSRF,
-                        'Accept': 'application/json',
+                        'Accept': 'application/json'
                     },
                     body: JSON.stringify({
-                        payment_intent_id: paymentIntent.id,
-                        payment_intent_status: paymentIntent.status,
+                        payment_intent_id:     result.paymentIntent.id,
+                        payment_intent_status: result.paymentIntent.status
                     })
                 });
-                await res.json();
+                console.log('[BiKuBe Pay] backend update:', await res.json().catch(function(){return{};}));
             } catch(e) {
-                // Non-critical — backend also receives Stripe webhook
-                console.warn('Status update failed:', e.message);
+                console.warn('[BiKuBe Pay] backend update failed:', e.message);
             }
         }
 
-        btn.style.display = 'none';
-        successEl.classList.add('visible');
-        // Redirect after short delay
-        setTimeout(() => {
-            window.location.href = '/order-requests/' + ORDER_NUMBER + '/received';
-        }, 2000);
+        // Show success IN-PAGE — no redirect to /order-requests
+        formCard.style.display  = 'none';
+        successEl.style.display = 'block';
     });
 })();
 </script>
