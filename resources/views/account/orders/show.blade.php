@@ -139,7 +139,7 @@
         @if($completionProof->status === 'submitted')
             <p style="margin:0 0 1rem;color:var(--shell-muted);font-size:.85rem">
                 Review the worker's note and confirm or dispute completion.
-                Confirmation records your review. Payment remains unavailable until the payment provider is ready.
+                Confirmation records your review only. Payment remains reserved; capture is a separate finance action later.
             </p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.85rem">
                 <form method="post" action="{{ route('account.completion-proofs.accept', $completionProof) }}" class="shell-form" style="margin:0">
@@ -148,7 +148,7 @@
                         Confirmation note (optional)
                         <textarea name="note" maxlength="2000" rows="3" placeholder="Describe what was delivered…"></textarea>
                     </label>
-                    <button type="submit" class="shell-primary" style="width:100%;margin-top:.5rem">Confirm completed</button>
+                    <button type="submit" class="shell-primary" style="width:100%;margin-top:.5rem">Confirm delivery</button>
                 </form>
                 <form method="post" action="{{ route('account.completion-proofs.dispute', $completionProof) }}" class="shell-form" style="margin:0">
                     @csrf
@@ -167,14 +167,14 @@
             <div style="padding:.85rem;border-radius:6px;border:1px solid rgba(37,220,145,.24);background:rgba(10,50,35,.6)">
                 <p style="margin:0;font-size:.85rem;color:#d0ffe8">
                     You confirmed this completion.
-                    Payment remains unavailable until the payment provider is ready.
+                    Payment remains reserved. Capture is a separate finance action and is not automatic.
                 </p>
             </div>
 
         @elseif($completionProof->status === 'disputed')
             <div style="padding:.85rem;border-radius:6px;border:1px solid rgba(252,165,165,.28);background:rgba(72,22,34,.6)">
                 <p style="margin:0;font-size:.85rem;color:#ffd9df">
-                    Your dispute was recorded.
+                    Your dispute was recorded. Payment remains reserved while support reviews the case.
                     <a href="{{ route('account.support.create', ['order_id' => $order->id]) }}" style="color:inherit">Continue in Support →</a>
                 </p>
             </div>
