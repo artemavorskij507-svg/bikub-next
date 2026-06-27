@@ -41,6 +41,15 @@ class ViewOrder extends ViewRecord
                     if (! $proof || $proof->status !== 'accepted') {
                         throw ValidationException::withMessages(['proof' => 'Accepted customer proof is required before lifecycle completion.']);
                     }
+                    if (! $proof->reviewed_by_customer_id) {
+                        throw ValidationException::withMessages(['proof' => 'Customer proof reviewer is missing.']);
+                    }
+                    if ($proof->worker_id === $proof->reviewed_by_customer_id) {
+                        throw ValidationException::withMessages(['proof' => 'Self-confirmed proof cannot close the order lifecycle. Use an independent customer review.']);
+                    }
+                    if ($this->record->dispatchAssignments()->where('assigned_user_id', $proof->reviewed_by_customer_id)->exists()) {
+                        throw ValidationException::withMessages(['proof' => 'Proof reviewer is or was assigned as worker for this order.']);
+                    }
                     if ($this->record->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
                         throw ValidationException::withMessages(['support' => 'Open completion dispute blocks lifecycle completion.']);
                     }

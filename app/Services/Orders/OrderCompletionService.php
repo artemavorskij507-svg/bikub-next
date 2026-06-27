@@ -45,6 +45,7 @@ class OrderCompletionService
     public function acceptByCustomer(OrderCompletionProof $proof, User $customer, ?string $note): OrderCompletionProof
     {
         $this->assertCustomer($proof, $customer);
+        $this->assertIndependentCustomerReviewer($proof, $customer);
         throw_unless($proof->status === 'submitted', ValidationException::withMessages(['proof' => 'Only submitted proof can be accepted.']));
         $proof->update(['status' => 'accepted', 'customer_note' => $note, 'accepted_at' => now(), 'reviewed_by_customer_id' => $customer->id]);
         $this->event($proof, $customer, 'accepted_by_customer', 'Customer accepted completion proof.');
@@ -54,6 +55,7 @@ class OrderCompletionService
     public function disputeByCustomer(OrderCompletionProof $proof, User $customer, string $reason): OrderCompletionProof
     {
         $this->assertCustomer($proof, $customer);
+        $this->assertIndependentCustomerReviewer($proof, $customer);
         throw_unless($proof->status === 'submitted', ValidationException::withMessages(['proof' => 'Only submitted proof can be disputed.']));
         return DB::transaction(function () use ($proof, $customer, $reason) {
             $proof->update(['status' => 'disputed', 'customer_note' => $reason, 'disputed_at' => now(), 'reviewed_by_customer_id' => $customer->id]);
@@ -93,6 +95,16 @@ class OrderCompletionService
     private function assertCustomer(OrderCompletionProof $proof, User $customer): void
     {
         abort_unless($proof->order()->where('customer_id', $customer->id)->exists(), 404);
+    }
+
+    private function assertIndependentCustomerReviewer(OrderCompletionProof $proof, User $customer): void
+    {
+        if ($proof->worker_id === $customer->id) {
+            throw ValidationException::withMessages(['customer' => 'Worker/proof submitter cannot accept or dispute their own completion proof as customer.']);
+        }
+        if ($proof->order->dispatchAssignments()->where('assigned_user_id', $customer->id)->exists()) {
+            throw ValidationException::withMessages(['customer' => 'Assigned worker cannot accept or dispute this order as customer.']);
+        }
     }
 
     private function event(OrderCompletionProof $proof, User $actor, string $type, string $description): void

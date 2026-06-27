@@ -60,6 +60,12 @@ class PaymentReadinessService
         } elseif (($latestProof?->status ?? null) !== 'accepted') {
             $captureBlockers[] = 'Customer has not accepted completion proof.';
         }
+        if ($latestProof && $latestProof->reviewed_by_customer_id && $latestProof->worker_id === $latestProof->reviewed_by_customer_id) {
+            $captureBlockers[] = 'Completion proof was self-confirmed by the worker/proof submitter.';
+        }
+        if ($latestProof && $latestProof->reviewed_by_customer_id && $order->dispatchAssignments()->where('assigned_user_id', $latestProof->reviewed_by_customer_id)->exists()) {
+            $captureBlockers[] = 'Completion proof reviewer is or was assigned as worker for this order.';
+        }
         if ($order->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
             $captureBlockers[] = 'Open completion dispute blocks capture.';
         }
