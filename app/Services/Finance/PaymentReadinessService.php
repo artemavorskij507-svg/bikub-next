@@ -29,6 +29,7 @@ class PaymentReadinessService
         $payment = $order->paymentRecords()->latest()->first();
         $metadata = $payment?->metadata ?? [];
         $latestAssignment = $order->dispatchAssignments()->latest()->first();
+        $latestProof = method_exists($order, 'completionProofs') ? $order->completionProofs()->latest()->first() : null;
         $proofCount = method_exists($order, 'completionProofs') ? $order->completionProofs()->count() : 0;
         $invoiceCount = method_exists($order, 'billingDocuments') ? $order->billingDocuments()->count() : 0;
         $settlementCount = method_exists($order, 'workerSettlementEntries') ? $order->workerSettlementEntries()->count() : 0;
@@ -56,10 +57,16 @@ class PaymentReadinessService
         }
         if ($proofCount < 1) {
             $captureBlockers[] = 'Completion proof is missing.';
+        } elseif (($latestProof?->status ?? null) !== 'accepted') {
+            $captureBlockers[] = 'Customer has not accepted completion proof.';
+        }
+        if ($order->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
+            $captureBlockers[] = 'Open completion dispute blocks capture.';
         }
         if ($amountCaptured > 0) {
             $captureBlockers[] = 'Payment already has captured amount recorded.';
         }
+        $captureBlockers[] = 'Manual finance capture approval is required in a separate F2 capture task.';
 
         $payoutBlockers = [];
         if ($amountCaptured <= 0) {
@@ -97,7 +104,9 @@ class PaymentReadinessService
             'settlement_count' => $settlementCount,
             'is_reserved_manual_capture' => $isReserved && $stripeStatus === 'requires_capture' && $captureMethod === 'manual',
             'safe_payment_copy' => $isReserved
-                ? 'Payment reserved — capture blocked until delivery/proof/completion'
+                ? ($orderStatus === 'completed' && ($latestProof?->status ?? null) === 'accepted'
+                    ? 'Payment reserved — manual capture approval required'
+                    : 'Payment reserved — capture blocked until delivery/proof/completion')
                 : ($isPendingIntent
                     ? 'Payment not ready — customer has not authorized payment yet'
                     : 'Payment is not ready for capture.'),
