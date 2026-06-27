@@ -28,7 +28,8 @@ class Order extends Model
     public function priceQuotes(): HasMany { return $this->hasMany(OrderPriceQuote::class)->orderByDesc('created_at'); }
     public function latestPriceQuote(): ?OrderPriceQuote { return $this->priceQuotes()->first(); }
     public function dispatchAssignments(): HasMany { return $this->hasMany(DispatchAssignment::class)->orderByDesc('created_at'); }
-    public function activeDispatchAssignment(): ?DispatchAssignment { return $this->dispatchAssignments()->whereIn('status', ['assigned', 'accepted'])->first(); }
+    public function activeDispatchAssignment(): ?DispatchAssignment { return $this->dispatchAssignments()->active()->first(); }
+    public function workerEvidenceAssignment(): ?DispatchAssignment { return $this->dispatchAssignments()->workEvidence()->first(); }
     public function dispatchEvents(): HasMany { return $this->hasMany(DispatchEvent::class)->orderByDesc('created_at'); }
     public function workerLocationPings(): HasMany { return $this->hasMany(WorkerLocationPing::class)->orderByDesc('created_at'); }
     public function supportTickets(): HasMany { return $this->hasMany(SupportTicket::class)->orderByDesc('created_at'); }

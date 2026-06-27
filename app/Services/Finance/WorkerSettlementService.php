@@ -15,7 +15,7 @@ class WorkerSettlementService
     public function getPayoutBlockers(Order $order): array
     {
         $blockers = [];
-        $assignment = $order->activeDispatchAssignment();
+        $assignment = $order->workerEvidenceAssignment();
         $invoice = $order->billingDocuments()->where('status', 'issued')->latest()->first();
         $proof = $order->completionProofs()->latest()->first();
         if (! $assignment) $blockers[] = 'Worker assignment is required.';
@@ -29,7 +29,7 @@ class WorkerSettlementService
     public function getSettlementReadiness(Order $order): array
     {
         $entry = $order->workerSettlementEntries()->latest()->first();
-        $assignment = $order->activeDispatchAssignment();
+        $assignment = $order->workerEvidenceAssignment();
         $rule = $assignment?->assignedUser ? $this->rules->findApplicableRule($order, $assignment->assignedUser) : null;
         $blockers = $this->getPayoutBlockers($order);
         return ['entry' => $entry, 'rule' => $rule, 'ready' => empty($blockers), 'blockers' => $blockers, 'reason' => $blockers[0] ?? null];
@@ -46,7 +46,7 @@ class WorkerSettlementService
 
     private function persist(Order $order, User $actor, string $event, ?string $reason): WorkerSettlementEntry
     {
-        $assignment = $order->activeDispatchAssignment();
+        $assignment = $order->workerEvidenceAssignment();
         $invoice = $order->billingDocuments()->where('status', 'issued')->latest()->first();
         $proof = $order->completionProofs()->latest()->first();
         $payment = $order->paymentRecords()->where('status', 'captured')->latest()->first();

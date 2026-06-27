@@ -200,6 +200,7 @@ class WorkerCockpitController extends Controller
             $q->where('assigned_user_id', $request->user()->id)
               ->whereIn('status', ['assigned', 'accepted']);
         })
+        ->whereNotIn('status', ['completed', 'cancelled'])
         ->with(['scenario', 'priceQuotes', 'dispatchEvents', 'dispatchAssignments', 'events', 'completionProofs', 'items'])
         ->latest('submitted_at')
         ->get();

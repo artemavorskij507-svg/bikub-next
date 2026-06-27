@@ -24,7 +24,7 @@ class DispatchEngine
                     ->whereNotNull('provider_reference')
                     ->where('provider_reference', '!=', '');
             })
-            ->whereDoesntHave('dispatchAssignments', fn ($query) => $query->whereIn('status', ['assigned', 'accepted']))
+            ->whereDoesntHave('dispatchAssignments', fn ($query) => $query->active())
             ->with(['scenario', 'priceQuotes', 'dispatchEvents', 'paymentRecords'])->latest('submitted_at')->get();
     }
 
@@ -51,6 +51,39 @@ class DispatchEngine
             $assignment = $order->dispatchAssignments()->create(['assigned_user_id' => $worker->id, 'assigned_by_user_id' => $assignedBy->id, 'status' => 'assigned', 'assignment_type' => 'manual', 'assigned_at' => now(), 'notes' => $note]);
             $this->recordDispatchEvent($order, 'dispatch.assigned', ['assigned_user_id' => $worker->id], $note, $assignment);
             return $assignment;
+        });
+    }
+
+
+
+    public function closeAfterCustomerConfirmation(Order $order, User $actor, string $reason): DispatchAssignment
+    {
+        $assignment = $order->dispatchAssignments()->active()->first();
+        if (! $assignment) throw ValidationException::withMessages(['dispatch' => 'Order has no active assignment to close.']);
+        if (trim($reason) === '') throw ValidationException::withMessages(['reason' => 'Assignment close reason is required.']);
+        if ($order->status !== OrderStatus::Completed) throw ValidationException::withMessages(['order' => 'Order must be completed before assignment can be closed.']);
+        $proof = $order->completionProofs()->latest()->first();
+        if (! $proof || $proof->status !== 'accepted' || ! $proof->reviewed_by_customer_id) {
+            throw ValidationException::withMessages(['proof' => 'Accepted independent customer proof is required before closing assignment.']);
+        }
+        if ($proof->worker_id === $proof->reviewed_by_customer_id) {
+            throw ValidationException::withMessages(['proof' => 'Self-confirmed proof cannot close assignment as successful work.']);
+        }
+        if ($order->dispatchAssignments()->where('assigned_user_id', $proof->reviewed_by_customer_id)->exists()) {
+            throw ValidationException::withMessages(['proof' => 'Proof reviewer cannot be an assigned worker for this order.']);
+        }
+
+        return DB::transaction(function () use ($order, $actor, $reason, $assignment) {
+            $assignment->update([
+                'status' => 'completed',
+                'metadata' => array_merge($assignment->metadata ?? [], [
+                    'closed_after_customer_confirmation_at' => now()->toIso8601String(),
+                    'closed_after_customer_confirmation_by' => $actor->id,
+                    'close_reason' => $reason,
+                ]),
+            ]);
+            $this->recordDispatchEvent($order, 'dispatch.assignment_completed', ['assigned_user_id' => $assignment->assigned_user_id, 'actor_user_id' => $actor->id], $reason, $assignment);
+            return $assignment->refresh();
         });
     }
 
@@ -89,7 +122,7 @@ class DispatchEngine
 
         $this->assertPaymentReadyForDispatch($order);
 
-        if ($order->dispatchAssignments()->whereIn('status', ['assigned', 'accepted'])->exists()) {
+        if ($order->dispatchAssignments()->active()->exists()) {
             throw ValidationException::withMessages(['dispatch' => 'Order already has an active assignment.']);
         }
 
