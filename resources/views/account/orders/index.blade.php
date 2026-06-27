@@ -20,12 +20,17 @@
                     $latestPayment = $order->paymentRecords->sortByDesc('created_at')->first();
                     $assignment = $order->dispatchAssignments->whereIn('status', ['assigned','accepted'])->first();
                     $eventTypes = $order->dispatchEvents->pluck('event_type')->all();
+                    $proof = $order->completionProofs->sortByDesc('created_at')->first();
+                    $proofStatus = (string) ($proof?->status ?? '');
+                    $proofSubmitted = in_array($proofStatus, ['submitted', 'accepted', 'disputed'], true);
                     $paymentCopy = (($order->payment_status?->value ?? $order->payment_status) === 'reserved' || (string)($latestPayment?->status) === 'reserved')
                         ? 'Payment reserved — charged after completed delivery'
                         : 'Payment not reserved yet';
-                    $opsCopy = in_array('worker.started', $eventTypes, true) || (($order->status?->value ?? $order->status) === 'in_progress')
-                        ? 'Shopping in progress'
-                        : ($assignment ? ($assignment->status === 'accepted' ? 'Worker accepted' : 'Worker assigned — waiting for acceptance') : 'Waiting for dispatch');
+                    $opsCopy = $proofSubmitted
+                        ? ($proofStatus === 'accepted' ? 'Delivery confirmed' : ($proofStatus === 'disputed' ? 'Problem reported — support review' : 'Proof submitted — customer review pending'))
+                        : ((in_array('worker.started', $eventTypes, true) || (($order->status?->value ?? $order->status) === 'in_progress'))
+                            ? 'Shopping in progress'
+                            : ($assignment ? ($assignment->status === 'accepted' ? 'Worker accepted' : 'Worker assigned — waiting for acceptance') : 'Waiting for dispatch'));
                 @endphp
                 <p style="margin:.2rem 0 0;color:var(--shell-muted);font-size:.85rem">
                     {{ $order->scenario?->title ?? $order->service_scenario_key }}
