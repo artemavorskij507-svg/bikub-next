@@ -132,12 +132,28 @@ class OrderResource extends Resource
                     ->label('Latest real GPS ping')
                     ->state(fn (Order $record) => $record->workerLocationPings()->first()?->captured_at?->format('Y-m-d H:i:s') ?? 'No real GPS ping yet'),
             ])->columns(2),
-            Section::make('Customer Ownership')->description('Account access is granted only through this explicit ownership relation.')->schema([
-                TextEntry::make('ownership_status')->label('Ownership status')->state(fn (Order $record) => $record->customer_id ? 'Linked' : 'Unlinked')->badge(),
-                TextEntry::make('customer.name')->label('Account owner')->placeholder('Ownership not linked'),
-                TextEntry::make('customer.email')->label('Owner email')->placeholder('Ownership not linked'),
-                TextEntry::make('account_visibility')->label('Account visibility')->state(fn (Order $record) => $record->customer_id ? 'Visible to linked account' : 'Admin-only'),
-            ])->columns(2),
+            Section::make('Customer Ownership')
+                ->description('Manual support/admin verification gate. Linking does not confirm delivery and does not capture payment.')
+                ->schema([
+                    TextEntry::make('order_number')->label('Order number'),
+                    TextEntry::make('customer_id')->label('Current customer_id')->placeholder('Not linked'),
+                    TextEntry::make('ownership_status')->label('Ownership status')->state(fn (Order $record) => $record->customer_id ? 'Linked' : 'Guest / unlinked')->badge(),
+                    TextEntry::make('account_visibility')->label('Account visibility')->state(fn (Order $record) => $record->customer_id ? 'Visible to linked account' : 'Blocked until verified customer is linked'),
+                    TextEntry::make('customer.name')->label('Linked account owner')->placeholder('Ownership not linked'),
+                    TextEntry::make('customer.email')->label('Linked account email')->placeholder('Ownership not linked'),
+                    TextEntry::make('customer_name')->label('Guest checkout name')->placeholder('Not provided'),
+                    TextEntry::make('customer_email')->label('Guest checkout email')->placeholder('Not provided')->copyable(),
+                    TextEntry::make('customer_phone')->label('Guest checkout phone')->placeholder('Not provided')->copyable(),
+                    TextEntry::make('delivery_address_fragment')->label('Delivery address fragment')->state(fn (Order $record) => filled($record->metadata['delivery_address'] ?? null) ? str($record->metadata['delivery_address'])->limit(90)->toString() : 'Not provided'),
+                    TextEntry::make('recipient_identity')->label('Recipient')->state(function (Order $record): string {
+                        $recipient = $record->metadata['delivery_recipient'] ?? null;
+                        if (! is_array($recipient)) {
+                            return 'Not provided';
+                        }
+                        return trim(($recipient['name'] ?? 'Recipient not named').' '.(! empty($recipient['phone']) ? '· '.$recipient['phone'] : ''));
+                    }),
+                    TextEntry::make('ownership_safety')->label('Safety rule')->state('Only link after verifying customer email/phone/order details. This does not confirm delivery and does not capture payment.')->columnSpanFull(),
+                ])->columns(2),
             Section::make('Support')->description('Customer-linked support visibility follows the explicit order owner.')->schema([TextEntry::make('support_open')->label('Open tickets')->state(fn(Order $record)=>$record->supportTickets()->whereNotIn('status',['resolved','closed'])->count()),TextEntry::make('support_total')->label('Total tickets')->state(fn(Order $record)=>$record->supportTickets()->count()),TextEntry::make('support_latest')->label('Latest ticket')->state(fn(Order $record)=>optional($record->supportTickets()->first(),fn($t)=>$t->ticket_number.' · '.str($t->status)->replace('_',' ')->title().' · '.str($t->priority)->title().' · '.($t->assignee?->name??'Unassigned').' · '.($t->last_message_at?->diffForHumans()??'No messages'))??'No support tickets')->url(function(Order $record){$ticket=$record->supportTickets()->first();return $ticket?SupportTicketResource::getUrl('view',['record'=>$ticket]):null;}),TextEntry::make('support_all')->label('All linked tickets')->state(fn(Order $record)=>$record->supportTickets()->get()->map(fn($ticket)=>$ticket->ticket_number.' · '.str($ticket->status)->replace('_',' ')->title())->join(' | ')?:'No support tickets')])->columns(2),
             Section::make('Latest worker location')
                 ->description('Read-only Leaflet map from the latest real worker_location_pings record.')
@@ -165,13 +181,27 @@ class OrderResource extends Resource
     {
         return [
             Action::make('link_customer')
-                ->label('Link customer account')
+                ->label('Link verified customer')
+                ->modalHeading('Link verified customer account')
+                ->modalDescription('Only link after verifying customer email/phone/order details. This does not confirm delivery and does not capture payment.')
                 ->schema([
-                    Select::make('customer_id')->label('Customer account')->options(User::query()->orderBy('name')->pluck('email', 'id'))->searchable()->required(),
-                    Textarea::make('reason')->helperText('This account will be able to view this order in /account.')->required(),
+                    Select::make('customer_id')
+                        ->label('Existing customer account')
+                        ->options(User::query()->orderBy('name')->get()->mapWithKeys(fn (User $user) => [$user->id => trim(($user->name ?: 'User #'.$user->id).' · '.$user->email)])->all())
+                        ->searchable()
+                        ->required(),
+                    Textarea::make('reason')
+                        ->label('Verification reason')
+                        ->helperText('Required. Example: Verified guest checkout email for C1.1A UAT — no delivery confirmation, no capture.')
+                        ->required()
+                        ->maxLength(1000),
                 ])
-                ->action(fn (Order $record, array $data) => app(CustomerOwnershipService::class)->linkOrderToCustomer($record, User::findOrFail($data['customer_id']), auth()->user(), $data['reason']))
-                ->visible(fn (Order $record) => ! $record->customer_id),
+                ->action(function (Order $record, array $data): void {
+                    abort_unless(auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage'), 403);
+                    abort_if($record->customer_id, 422, 'Order already has a linked customer. Relink requires separate owner approval.');
+                    app(CustomerOwnershipService::class)->linkOrderToCustomer($record, User::findOrFail($data['customer_id']), auth()->user(), $data['reason']);
+                })
+                ->visible(fn (Order $record) => ! $record->customer_id && (auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage'))),
             Action::make('unlink_customer')
                 ->label('Unlink customer account')
                 ->color('danger')
