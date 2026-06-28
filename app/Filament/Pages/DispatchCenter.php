@@ -229,8 +229,22 @@ class DispatchCenter extends AdminOsModulePage
         $latestPing = $selectedOrder?->workerLocationPings->first()
             ?? $selectedOrder?->activeDispatchAssignment()?->assignedUser?->locationPings()->latest('captured_at')->first();
         $mapSettings = rescue(fn () => app(MapSettings::class), null, report: false);
+        $activeMapOrders = Order::query()
+            ->whereIn('status', $activeStatuses)
+            ->get(['id', 'customer_id', 'metadata', 'payment_status']);
+        $ordersWithCoordinates = $activeMapOrders->filter(fn (Order $order) => $this->orderHasRealDeliveryCoordinates($order));
+        $ordersWithoutCoordinates = $activeMapOrders->count() - $ordersWithCoordinates->count();
 
         return [
+            'mapReadiness' => [
+                'orders' => $activeMapOrders->count(),
+                'orders_with_coordinates' => $ordersWithCoordinates->count(),
+                'orders_without_coordinates' => $ordersWithoutCoordinates,
+                'linked_customers' => $activeMapOrders->whereNotNull('customer_id')->count(),
+                'support_issues' => Order::query()->whereIn('status', $activeStatuses)->whereHas('supportTickets', $openSupport)->count(),
+                'payment_issues' => $activeMapOrders->filter(fn (Order $order) => in_array($order->payment_status?->value ?? (string) $order->payment_status, ['failed', 'refunded'], true))->count(),
+                'policy' => 'No fake GPS/order markers. Orders without real coordinates are listed as warnings, not drawn on the map.',
+            ],
             'metrics' => [
                 'waiting' => app(DispatchEngine::class)->listUnassignedOrders()->filter(fn (Order $order) => $order->isDispatchReady())->count(),
                 'unassigned' => app(DispatchEngine::class)->listUnassignedOrders()->count(),
@@ -314,6 +328,20 @@ class DispatchCenter extends AdminOsModulePage
                 'paymentRecords',
             ])
             ->find($this->selectedOrderId ?? $this->dispatchQueue()->value('id'));
+    }
+
+
+    private function orderHasRealDeliveryCoordinates(Order $order): bool
+    {
+        $metadata = $order->metadata ?? [];
+        $geo = is_array($metadata) ? ($metadata['delivery_geo'] ?? null) : null;
+        $lat = is_array($geo) ? ($geo['latitude'] ?? $geo['lat'] ?? null) : null;
+        $lng = is_array($geo) ? ($geo['longitude'] ?? $geo['lng'] ?? null) : null;
+
+        return is_numeric($lat)
+            && is_numeric($lng)
+            && (float) $lat !== 0.0
+            && (float) $lng !== 0.0;
     }
 
     /**
