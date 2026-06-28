@@ -122,6 +122,8 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->name('support.reply');
     Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
     Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
+    // Customer GPS tracking endpoint
+    Route::get('/orders/{order}/location', [AccountOrderController::class, 'location'])->whereNumber('order')->name('orders.location');
 });
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('theme-palette')->name('theme-palette.')->group(function () {
