@@ -2,6 +2,7 @@
     $publicSafe = $publicSafe ?? false;
     $latestPayment = $order->paymentRecords->sortByDesc('created_at')->first();
     $activeAssignmentStatuses = ['assigned', 'accepted'];
+    $successfulTerminalAssignmentStatuses = ['completed', 'closed_after_customer_confirmation'];
     $activeAssignment = $order->dispatchAssignments
         ->filter(fn($a) => in_array((string) $a->status, $activeAssignmentStatuses, true))
         ->sortByDesc(fn($a) => $a->updated_at ?? $a->assigned_at ?? $a->created_at)
@@ -11,11 +12,13 @@
         ->first();
     $latestAssignmentStatus = $latestAssignment?->status ? (string) $latestAssignment->status : null;
     $hasReleasedAssignment = ! $activeAssignment && $latestAssignment && in_array($latestAssignmentStatus, ['cancelled', 'released', 'unassigned'], true);
+    $hasCompletedAssignment = ! $activeAssignment && $latestAssignment && in_array($latestAssignmentStatus, $successfulTerminalAssignmentStatuses, true);
     $eventTypes = $order->dispatchEvents->pluck('event_type')->all();
     $proof = $order->completionProofs->sortByDesc('created_at')->first();
     $paymentReserved = ($order->payment_status?->value ?? $order->payment_status) === 'reserved' || (string) ($latestPayment?->status) === 'reserved';
-    $paymentCopy = $paymentReserved ? 'Payment reserved — charged after completed delivery' : 'Payment is not reserved yet';
+    $paymentCopy = $paymentReserved ? 'Payment reserved — capture is not automatic' : 'Payment is not reserved yet';
     $proofSubmitted = $proof && in_array((string) $proof->status, ['submitted', 'accepted', 'disputed'], true);
+    $proofAccepted = $proof && (string) $proof->status === 'accepted';
     $proofSummary = $proofSubmitted
         ? ($proof->worker_note ? str($proof->worker_note)->limit($publicSafe ? 220 : 700)->toString() : 'Worker submitted completion proof without a public note.')
         : null;
@@ -38,6 +41,10 @@
         $opsTitle = 'Worker assigned — waiting for acceptance';
         $opsBody = 'A worker has been assigned, but has not accepted yet.';
         $opsTone = 'attention';
+    } elseif ($hasCompletedAssignment) {
+        $opsTitle = 'Completion confirmed';
+        $opsBody = 'The worker assignment is completed and customer confirmation is recorded. Payment remains reserved; capture is a separate finance step.';
+        $opsTone = 'info';
     } elseif ($hasReleasedAssignment) {
         $opsTitle = 'Assignment released — waiting for redispatch';
         $opsBody = 'The previous worker assignment was released. Payment remains reserved and dispatch will assign another worker manually.';
@@ -50,14 +57,14 @@
 
     $dispatchLabel = $activeAssignment
         ? str($activeAssignment->status)->title()
-        : ($hasReleasedAssignment ? 'No active assignment — waiting for redispatch' : 'Not assigned');
+        : ($hasCompletedAssignment ? 'Assignment completed' : ($hasReleasedAssignment ? 'No active assignment — waiting for redispatch' : 'Not assigned'));
     $statusBadge = $proofSubmitted
         ? ($proof->status === 'accepted' ? 'Customer confirmed' : ($proof->status === 'disputed' ? 'Dispute opened' : 'Proof submitted'))
         : ($hasReleasedAssignment
             ? 'Redispatch pending'
             : ($activeAssignment ? str($activeAssignment->status)->replace('_',' ')->title()->toString() : str($order->status?->value ?? $order->status)->replace('_',' ')->title()->toString()));
-    $assignedStepDone = (bool) $activeAssignment;
-    $acceptedStepDone = $activeAssignment && $activeAssignment->status === 'accepted';
+    $assignedStepDone = (bool) ($activeAssignment || $latestAssignment);
+    $acceptedStepDone = (bool) (($activeAssignment && $activeAssignment->status === 'accepted') || ($latestAssignment && ($latestAssignment->accepted_at || in_array($latestAssignmentStatus, $successfulTerminalAssignmentStatuses, true))));
     $shoppingCurrent = $canShowActiveShopping;
     $releasedStepCurrent = $hasReleasedAssignment;
     $historicalReleaseCopy = $hasReleasedAssignment ? 'Previous assignment released/cancelled. Not current worker progress.' : null;
@@ -71,23 +78,23 @@
     <div class="bkb-tracker-grid">
         <div><span>Order</span><strong>{{ $order->order_number }}</strong></div>
         <div><span>Payment</span><strong>{{ $paymentCopy }}</strong></div>
-        <div><span>Dispatch</span><strong>{{ $proofSubmitted && $activeAssignment ? 'Accepted — proof submitted' : $dispatchLabel }}</strong></div>
+        <div><span>Dispatch/work</span><strong>{{ $proofAccepted && $hasCompletedAssignment ? 'Assignment completed' : ($proofSubmitted && $activeAssignment ? 'Accepted — proof submitted' : $dispatchLabel) }}</strong></div>
         <div><span>Proof/completion</span><strong>{{ $proof ? str($proof->status)->replace('_',' ')->title() : 'Awaiting proof/completion' }}</strong></div>
     </div>
     @if($proofSubmitted)
         <div class="bkb-tracker-proof">
             <div><span>Completion proof</span><strong>{{ str($proof->status)->replace('_', ' ')->title() }}</strong></div>
             <p>{{ $proofSummary }}</p>
-            <small>Review/confirmation is a separate customer action. Payment remains reserved; capture is not automatic.</small>
-            <div class="bkb-tracker-proof-actions"><a href="/account/orders">Review in account</a><a href="/account/support/create">Report problem</a></div>
+            <small>{{ $proofAccepted ? 'Customer confirmation is recorded. Payment remains reserved; capture is not automatic.' : 'Review/confirmation is a separate customer action. Payment remains reserved; capture is not automatic.' }}</small>
+            <div class="bkb-tracker-proof-actions">@unless($proofAccepted)<a href="/account/orders">Review in account</a>@endunless<a href="/account/support/create">Report problem</a></div>
         </div>
     @endif
     <ol class="bkb-tracker-steps">
         <li class="{{ $paymentReserved ? 'is-done' : '' }}"><strong>Payment reserved</strong><span>Authorized only; no capture before completed delivery.</span></li>
-        <li class="{{ $assignedStepDone ? 'is-done' : ($releasedStepCurrent ? 'is-current' : '') }}"><strong>{{ $releasedStepCurrent ? 'Awaiting worker assignment' : 'Worker assigned' }}</strong><span>{{ $activeAssignment ? ($proofSubmitted ? 'Worker assignment is historical context; proof is now awaiting customer review.' : 'Manual dispatcher assigned a worker.') : ($historicalReleaseCopy ?? 'Waiting for dispatch.') }}</span></li>
-        <li class="{{ $acceptedStepDone ? 'is-done' : '' }}"><strong>{{ $releasedStepCurrent ? 'No active worker' : ($proofSubmitted ? 'Worker accepted earlier' : 'Worker accepted') }}</strong><span>{{ $acceptedStepDone ? ($proofSubmitted ? 'Accepted assignment led to submitted proof; not current live progress.' : 'Worker accepted the active assignment.') : 'No active accepted worker right now.' }}</span></li>
-        <li class="{{ $proofSubmitted ? 'is-done' : ($shoppingCurrent ? 'is-current' : '') }}"><strong>{{ $releasedStepCurrent ? 'Redispatch pending' : ($proofSubmitted ? 'Shopping/handling completed' : 'Shopping in progress') }}</strong><span>{{ $proofSubmitted ? 'Worker submitted completion proof. Shopping is no longer the current customer state.' : ($shoppingCurrent ? 'No live GPS is shown. Status is based on active worker actions only.' : 'Not active until a worker is assigned and accepts again.') }}</span></li>
-        <li class="{{ $proofSubmitted ? 'is-current' : '' }}"><strong>{{ $proofSubmitted ? 'Customer confirmation pending' : 'Awaiting proof/completion' }}</strong><span>{{ $proofSubmitted ? 'Review the proof, then confirm delivery or report a problem. Payment remains reserved.' : 'Do not consider delivered until proof/completion is submitted.' }}</span></li>
+        <li class="{{ $assignedStepDone ? 'is-done' : ($releasedStepCurrent ? 'is-current' : '') }}"><strong>{{ $releasedStepCurrent ? 'Awaiting worker assignment' : 'Worker assigned' }}</strong><span>{{ $hasCompletedAssignment ? 'Worker was assigned and this assignment is now completed.' : ($activeAssignment ? ($proofSubmitted ? 'Worker assignment is historical context; proof is now in customer review/confirmation.' : 'Manual dispatcher assigned a worker.') : ($historicalReleaseCopy ?? 'Waiting for dispatch.')) }}</span></li>
+        <li class="{{ $acceptedStepDone ? 'is-done' : '' }}"><strong>{{ $releasedStepCurrent ? 'No active worker' : 'Worker accepted' }}</strong><span>{{ $acceptedStepDone ? ($hasCompletedAssignment ? 'Worker accepted and completed the assignment.' : ($proofSubmitted ? 'Accepted assignment led to submitted proof; not current live progress.' : 'Worker accepted the active assignment.')) : 'No active accepted worker right now.' }}</span></li>
+        <li class="{{ $proofSubmitted ? 'is-done' : ($shoppingCurrent ? 'is-current' : '') }}"><strong>{{ $releasedStepCurrent ? 'Redispatch pending' : ($proofSubmitted ? 'Shopping/handling completed' : 'Shopping in progress') }}</strong><span>{{ $proofSubmitted ? 'Worker submitted completion proof. Shopping/handling is completed.' : ($shoppingCurrent ? 'No live GPS is shown. Status is based on active worker actions only.' : 'Not active until a worker is assigned and accepts again.') }}</span></li>
+        <li class="{{ $proofAccepted ? 'is-done' : ($proofSubmitted ? 'is-current' : '') }}"><strong>{{ $proofAccepted ? 'Customer confirmed' : ($proofSubmitted ? 'Customer confirmation pending' : 'Awaiting proof/completion') }}</strong><span>{{ $proofAccepted ? 'Proof accepted by the customer. Payment remains reserved — capture is not automatic.' : ($proofSubmitted ? 'Review the proof, then confirm delivery or report a problem. Payment remains reserved.' : 'Do not consider delivered until proof/completion is submitted.') }}</span></li>
     </ol>
     @if($address)<div class="bkb-tracker-safe-box"><span>Delivery</span><strong>{{ $publicSafe ? str($address)->limit(80) : $address }}</strong>@if($deliveryFor === 'other' && is_array($recipient) && !empty($recipient['name']))<small>Recipient: {{ $recipient['name'] }}{{ !$publicSafe && !empty($recipient['phone']) ? ' · '.$recipient['phone'] : '' }}</small>@endif</div>@endif
 </section>
