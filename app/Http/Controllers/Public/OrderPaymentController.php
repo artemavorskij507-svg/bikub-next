@@ -81,7 +81,10 @@ class OrderPaymentController
             return response()->json(['error' => 'Contact details cannot be changed after payment authorization.'], 422);
         }
 
-        $validator = Validator::make($request->all(), [
+        $payload = $request->all();
+        $payload['delivery_geo'] = $this->normalizeDeliveryGeo($payload['delivery_geo'] ?? null);
+
+        $validator = Validator::make($payload, [
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_email' => ['nullable', 'email', 'max:255'],
             'customer_phone' => ['nullable', 'string', 'max:50'],
@@ -92,7 +95,7 @@ class OrderPaymentController
             'recipient_phone' => ['nullable', 'string', 'max:50'],
             'delivery_geo.lat' => ['nullable', 'numeric', 'between:-90,90'],
             'delivery_geo.lng' => ['nullable', 'numeric', 'between:-180,180'],
-            'delivery_geo.accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'delivery_geo.accuracy' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         if ($validator->fails()) {
@@ -285,4 +288,25 @@ class OrderPaymentController
             'stripe_verified' => $stripeVerified,
         ]);
     }
+
+    private function normalizeDeliveryGeo(mixed $geo): ?array
+    {
+        if (! is_array($geo)) {
+            return null;
+        }
+
+        $lat = filter_var($geo['lat'] ?? null, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE);
+        $lng = filter_var($geo['lng'] ?? null, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE);
+        if ($lat === null || $lng === null || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            return null;
+        }
+
+        $accuracy = filter_var($geo['accuracy'] ?? null, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE);
+        if ($accuracy === null || $accuracy < 0 || $accuracy > 100000) {
+            $accuracy = null;
+        }
+
+        return ['lat' => $lat, 'lng' => $lng, 'accuracy' => $accuracy];
+    }
+
 }

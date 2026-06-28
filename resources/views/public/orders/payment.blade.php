@@ -216,8 +216,19 @@
         fields.recipientPhone.value = CONTACT.recipient_phone || '';
         fields.recipientBox.style.display = fields.other.checked ? 'grid' : 'none';
     }
+    function safeNumber(value) {
+        var n = Number(value);
+        return Number.isFinite(n) ? n : null;
+    }
+    function normalizeDeliveryGeo(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        var lat = safeNumber(raw.lat), lng = safeNumber(raw.lng), accuracy = safeNumber(raw.accuracy);
+        if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+        if (accuracy === null || accuracy < 0 || accuracy > 100000) accuracy = null;
+        return {lat: lat, lng: lng, accuracy: accuracy};
+    }
     function contactPayload() {
-        return {customer_name: fields.name.value.trim(), customer_email: fields.email.value.trim() || null, customer_phone: fields.phone.value.trim() || null, delivery_address: fields.address.value.trim(), delivery_notes: fields.notes.value.trim() || null, delivery_for: fields.other.checked ? 'other' : 'self', recipient_name: fields.other.checked ? fields.recipientName.value.trim() : null, recipient_phone: fields.other.checked ? fields.recipientPhone.value.trim() : null, delivery_geo: deliveryGeo};
+        return {customer_name: fields.name.value.trim(), customer_email: fields.email.value.trim() || null, customer_phone: fields.phone.value.trim() || null, delivery_address: fields.address.value.trim(), delivery_notes: fields.notes.value.trim() || null, delivery_for: fields.other.checked ? 'other' : 'self', recipient_name: fields.other.checked ? fields.recipientName.value.trim() : null, recipient_phone: fields.other.checked ? fields.recipientPhone.value.trim() : null, delivery_geo: normalizeDeliveryGeo(deliveryGeo)};
     }
     function validateContactLocal() {
         var p = contactPayload();
@@ -253,7 +264,7 @@
     fields.geoBtn.addEventListener('click', function(){
         if (!navigator.geolocation) { showContactError('Geolokasjon støttes ikke i denne nettleseren.'); return; }
         fields.geoBtn.disabled = true; fields.geoBtn.textContent = 'Henter posisjon...';
-        navigator.geolocation.getCurrentPosition(function(pos){ deliveryGeo = {lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy}; fields.geoBtn.textContent = 'Posisjon lagt til — bekreft adressen manuelt'; refreshPayButton(); }, function(err){ fields.geoBtn.disabled = false; fields.geoBtn.textContent = 'Use my current location'; showContactError('Kunne ikke hente posisjon: ' + err.message); }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+        navigator.geolocation.getCurrentPosition(function(pos){ deliveryGeo = normalizeDeliveryGeo({lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy}); fields.geoBtn.textContent = deliveryGeo ? 'Posisjon lagt til — bekreft adressen manuelt' : 'Posisjon ikke presis nok — bruk adressen manuelt'; refreshPayButton(); }, function(err){ fields.geoBtn.disabled = false; fields.geoBtn.textContent = 'Use my current location'; showContactError('Kunne ikke hente posisjon: ' + err.message); }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
     });
     refreshPayButton();
 
