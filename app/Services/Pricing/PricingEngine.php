@@ -27,13 +27,24 @@ class PricingEngine
                 'expires_at' => now()->addDays(7),
             ]);
 
-            $updates = ['estimated_total' => $quote->total];
-            if ($order->scenario->requires_payment && (float) $quote->total > 0) {
+            $currentPaymentStatus = $order->payment_status instanceof \BackedEnum
+                ? $order->payment_status->value
+                : (string) $order->payment_status;
+            $hasReservedProviderPayment = $order->paymentRecords()
+                ->where('status', 'reserved')
+                ->whereNotNull('provider_reference')
+                ->exists();
+            $paymentAlreadyReserved = $hasReservedProviderPayment || in_array($currentPaymentStatus, ['reserved', 'paid', 'refunded'], true);
+
+            $updates = $paymentAlreadyReserved ? [] : ['estimated_total' => $quote->total];
+            if (! $paymentAlreadyReserved && $order->scenario->requires_payment && (float) $quote->total > 0) {
                 $updates['payment_status'] = PaymentStatus::Pending;
             } elseif (! $order->scenario->requires_payment) {
                 $updates['payment_status'] = PaymentStatus::NotRequired;
             }
-            $order->update($updates);
+            if ($updates !== []) {
+                $order->update($updates);
+            }
 
             return $quote;
         });
