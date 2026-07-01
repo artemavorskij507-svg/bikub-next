@@ -9,7 +9,6 @@
             'route' => 'filament.admin.pages.dashboard',
             'items' => [
                 ['label' => 'Operations Command Center', 'description' => 'Business overview, launch blockers and real corridor.', 'route' => 'filament.admin.pages.dashboard'],
-                ['label' => 'Business Overview', 'description' => 'Runtime snapshot of orders, workers, finance and support.', 'route' => 'filament.admin.pages.operations-command-center'],
             ],
         ],
         [

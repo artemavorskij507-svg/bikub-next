@@ -28,7 +28,11 @@ class Dashboard extends BaseDashboard
             return auth()->check();
         }
 
-        return auth()->user()?->can('admin.dashboard.view') ?? false;
+        return auth()->user()?->hasAnyRole([
+            'super_admin', 'owner', 'admin', 'dispatcher', 'finance', 'support',
+            'content_manager', 'workforce_manager', 'security_manager',
+            'security_reviewer', 'legal_reviewer', 'tax_reviewer', 'compliance_reviewer',
+        ]) ?? false;
     }
 
     /**
@@ -97,6 +101,45 @@ class Dashboard extends BaseDashboard
             ];
         } catch (Throwable) {
             return array_fill_keys(['created', 'waiting_dispatch', 'assigned', 'in_progress', 'completed', 'blocked'], 0);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getCommandCenter(): array
+    {
+        try {
+            $waitingDispatch = Order::where('status', 'submitted')->count();
+            $activeOrders = Order::whereIn('status', ['accepted', 'in_progress'])->count();
+            $activeWorkers = WorkerAvailability::whereIn('status', ['online', 'available'])->count();
+            $reservedPayments = PaymentRecord::where('status', 'reserved')->count();
+            $supportIssues = SupportTicket::whereNotIn('status', ['resolved', 'closed'])->count();
+            $criticalExceptions = Order::whereHas('supportTickets', fn ($query) => $query->whereNotIn('status', ['resolved', 'closed']))
+                ->orWhereIn('payment_status', ['failed', 'refunded'])
+                ->count();
+            $workerDocsPending = WorkerDocument::whereIn('status', ['pending', 'submitted'])->count();
+
+            $recommendedActions = array_values(array_filter([
+                $this->action('Dispatch waiting orders', $waitingDispatch.' submitted order(s) need dispatch attention.', 'filament.admin.pages.dispatch-center'),
+                $this->action('Review active operations', $activeOrders.' accepted/in-progress order(s) are operationally active.', 'filament.admin.pages.live-operations-map'),
+                $this->action('Finance readiness', $reservedPayments.' reserved payment(s) are ready for manual finance review — no automatic capture.', 'filament.admin.pages.finance-control'),
+                $this->action('Support queue', $supportIssues.' open support issue(s) need triage.', 'filament.admin.pages.support-center'),
+                $workerDocsPending > 0 ? $this->action('Worker verification', $workerDocsPending.' worker document(s) need review.', 'filament.admin.resources.worker-documents.index') : null,
+            ]));
+
+            return compact('waitingDispatch', 'activeOrders', 'activeWorkers', 'reservedPayments', 'supportIssues', 'criticalExceptions', 'workerDocsPending', 'recommendedActions');
+        } catch (Throwable) {
+            return [
+                'waitingDispatch' => 0,
+                'activeOrders' => 0,
+                'activeWorkers' => 0,
+                'reservedPayments' => 0,
+                'supportIssues' => 0,
+                'criticalExceptions' => 0,
+                'workerDocsPending' => 0,
+                'recommendedActions' => [],
+            ];
         }
     }
 

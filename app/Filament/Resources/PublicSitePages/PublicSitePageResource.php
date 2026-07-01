@@ -15,6 +15,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Actions\EditAction;
+use Filament\Actions\Action as TableAction;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -124,8 +126,8 @@ class PublicSitePageResource extends Resource
                     ->options(PublicSitePage::TEMPLATE_KEYS),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\Action::make('preview')
+                EditAction::make(),
+                TableAction::make('preview')
                     ->label('Preview')
                     ->icon(Heroicon::OutlinedEye)
                     ->url(fn (PublicSitePage $record) => route('admin.public-site-preview', $record))

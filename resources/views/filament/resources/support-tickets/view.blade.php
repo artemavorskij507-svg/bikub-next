@@ -9,6 +9,10 @@
         ->sortByDesc('at');
     $ticketMedia = $ticket->getMedia('support_ticket_attachments');
     $messageMediaCount = $ticket->messages->sum(fn ($message) => $message->getMedia('support_message_attachments')->count());
+    $supportValue = static fn ($value): string => $value instanceof \BackedEnum
+        ? (string) $value->value
+        : ($value instanceof \UnitEnum ? $value->name : (string) $value);
+    $supportTitle = static fn ($value) => str($supportValue($value))->replace('_', ' ')->title();
 @endphp
 
 <x-admin-os.module-shell class="bkb-ticket-view" label="Support ticket operational view">
@@ -16,18 +20,18 @@
         <div>
             <span class="bkb-ticket-eyebrow">Support operation · {{ $ticket->ticket_number }}</span>
             <h1>{{ $ticket->subject }}</h1>
-            <p>{{ str($ticket->category)->replace('_', ' ')->title() }} · {{ str($ticket->source)->replace('_', ' ')->title() }} channel · Created {{ $ticket->created_at?->diffForHumans() }}</p>
+            <p>{{ $supportTitle($ticket->category) }} · {{ $supportTitle($ticket->source) }} channel · Created {{ $ticket->created_at?->diffForHumans() }}</p>
         </div>
         <div class="bkb-ticket-hero-state">
-            <span class="is-{{ $ticket->priority }}">{{ str($ticket->priority)->title() }}</span>
-            <span class="is-{{ $ticket->status }}">{{ str($ticket->status)->replace('_', ' ')->title() }}</span>
+            <span class="is-{{ $supportValue($ticket->priority) }}">{{ $supportTitle($ticket->priority) }}</span>
+            <span class="is-{{ $supportValue($ticket->status) }}">{{ $supportTitle($ticket->status) }}</span>
             <a href="{{ \App\Filament\Pages\SupportCenter::getUrl() }}">Command center</a>
         </div>
     </header>
 
     <section class="bkb-ticket-kpis" aria-label="Ticket metrics">
-        <div><span>Status</span><strong class="is-{{ $ticket->status }}">{{ str($ticket->status)->replace('_', ' ')->title() }}</strong></div>
-        <div><span>Priority</span><strong class="is-{{ $ticket->priority }}">{{ str($ticket->priority)->title() }}</strong></div>
+        <div><span>Status</span><strong class="is-{{ $supportValue($ticket->status) }}">{{ $supportTitle($ticket->status) }}</strong></div>
+        <div><span>Priority</span><strong class="is-{{ $supportValue($ticket->priority) }}">{{ $supportTitle($ticket->priority) }}</strong></div>
         <div><span>Assigned</span><strong>{{ $ticket->assignee?->name ?? 'Unassigned' }}</strong></div>
         <div><span>Messages</span><strong>{{ $ticket->messages->count() }}</strong></div>
         <div><span>Events</span><strong>{{ $ticket->events->count() }}</strong></div>
@@ -49,8 +53,8 @@
                         <div>
                             <header>
                                 <div>
-                                    <strong>{{ $row['kind'] === 'message' ? ($item->author?->name ?? 'System') : str($item->event_type)->replace('_',' ')->title() }}</strong>
-                                    <span>{{ $row['kind'] === 'message' ? str($item->visibility)->replace('_',' ')->upper() : 'SYSTEM EVENT' }}</span>
+                                    <strong>{{ $row['kind'] === 'message' ? ($item->author?->name ?? 'System') : $supportTitle($item->event_type) }}</strong>
+                                    <span>{{ $row['kind'] === 'message' ? str($supportValue($item->visibility))->replace('_',' ')->upper() : 'SYSTEM EVENT' }}</span>
                                 </div>
                                 <time>{{ $row['at']?->format('Y-m-d H:i') }}</time>
                             </header>
@@ -77,7 +81,7 @@
                 <p>{{ $ticket->summary ?: 'No summary provided. Review the linked context and activity before taking action.' }}</p>
                 <dl>
                     <div><dt>Number</dt><dd>{{ $ticket->ticket_number }}</dd></div>
-                    <div><dt>Visibility</dt><dd>{{ str($ticket->visibility)->replace('_', ' ')->title() }}</dd></div>
+                    <div><dt>Visibility</dt><dd>{{ $supportTitle($ticket->visibility) }}</dd></div>
                     <div><dt>Created by</dt><dd>{{ $ticket->creator?->name ?? 'System' }}</dd></div>
                     <div><dt>Created</dt><dd>{{ $ticket->created_at?->format('Y-m-d H:i') }}</dd></div>
                 </dl>
@@ -88,13 +92,13 @@
                 <div class="bkb-ticket-links">
                     @if($ticket->order)
                         <a href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$ticket->order]) }}"><span>Order {{ $ticket->order->order_number }}</span><b>Open</b></a>
-                        <p>Order status: {{ str($ticket->order->status)->replace('_',' ')->title() }}</p>
-                        @if(filled($ticket->order->payment_status ?? null))<p>Payment: {{ str($ticket->order->payment_status)->replace('_',' ')->title() }}</p>@endif
+                        <p>Order status: {{ $supportTitle($ticket->order->status) }}</p>
+                        @if(filled($ticket->order->payment_status ?? null))<p>Payment: {{ $supportTitle($ticket->order->payment_status) }}</p>@endif
                     @endif
                     @if($ticket->customer)<p>Customer: {{ $ticket->customer->name }} · {{ $ticket->customer->email }}</p>@endif
                     @if($ticket->workerProfile)<a href="{{ \App\Filament\Resources\WorkerProfiles\WorkerProfileResource::getUrl('view',['record'=>$ticket->workerProfile]) }}"><span>Worker {{ $ticket->workerProfile->display_name ?? '#'.$ticket->worker_profile_id }}</span><b>Open</b></a>@endif
                     @if($ticket->workerDocument)<a href="{{ \App\Filament\Resources\WorkerDocuments\WorkerDocumentResource::getUrl('edit',['record'=>$ticket->workerDocument]) }}"><span>Worker document #{{ $ticket->worker_document_id }}</span><b>Review</b></a>@endif
-                    @if($ticket->dispatchAssignment)<p>Dispatch assignment: #{{ $ticket->dispatch_assignment_id }} · {{ str($ticket->dispatchAssignment->status)->replace('_',' ')->title() }}</p>@endif
+                    @if($ticket->dispatchAssignment)<p>Dispatch assignment: #{{ $ticket->dispatch_assignment_id }} · {{ $supportTitle($ticket->dispatchAssignment->status) }}</p>@endif
                     @if(!$ticket->order && !$ticket->workerDocument && !$ticket->workerProfile)<p>No linked operational record.</p>@endif
                 </div>
             </section>
@@ -115,7 +119,7 @@
                 @forelse($ticket->assignments as $assignment)
                     <div class="bkb-ticket-assignment">
                         <strong>{{ $assignment->assignee?->name ?? 'Unknown user' }}</strong>
-                        <span>{{ str($assignment->status)->title() }} · {{ $assignment->assigned_at?->format('Y-m-d H:i') }}</span>
+                        <span>{{ $supportTitle($assignment->status) }} · {{ $assignment->assigned_at?->format('Y-m-d H:i') }}</span>
                         @if($assignment->released_at)<small>Released {{ $assignment->released_at->format('Y-m-d H:i') }}{{ $assignment->release_reason ? ' · '.$assignment->release_reason : '' }}</small>@endif
                     </div>
                 @empty

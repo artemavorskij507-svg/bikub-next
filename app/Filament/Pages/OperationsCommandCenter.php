@@ -14,6 +14,8 @@ class OperationsCommandCenter extends AdminOsModulePage
 
     protected static ?int $navigationSort = 10;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $title = 'Operations Command Center';
 
     protected string $view = 'filament.pages.operations-command-center';
