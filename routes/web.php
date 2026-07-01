@@ -34,6 +34,8 @@ Route::get('/', function () {
     return view('public.home');
 });
 
+Route::get('/legal/terms', fn() => view('public.legal.terms'))->name('public.legal.terms');
+Route::get('/legal/privacy', fn() => view('public.legal.privacy'))->name('public.legal.privacy');
 Route::get('/services/delivery', [PublicOrderRequestController::class, 'deliveryCategory'])->name('public.categories.delivery');
 Route::redirect('/category/delivery', '/services/delivery', 301);
 

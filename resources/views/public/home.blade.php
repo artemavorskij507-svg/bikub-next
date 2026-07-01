@@ -289,8 +289,8 @@ $benefits = [
         <div class="bk-footer-bottom">
             <span>© {{ date('Y') }} BiKuBe Ecosystem. All rights reserved.</span>
             <div>
-                <a href="#">Политика конфиденциальности</a>
-                <a href="#">Пользовательское соглашение</a>
+                <a href="{{ route('public.legal.privacy') }}">Политика конфиденциальности</a>
+                <a href="{{ route('public.legal.terms') }}">Пользовательское соглашение</a>
             </div>
         </div>
     </footer>
