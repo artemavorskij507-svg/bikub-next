@@ -51,6 +51,53 @@ class OrderResource extends Resource
                 DateTimePicker::make('scheduled_at')->seconds(false),
                 Textarea::make('internal_notes')->rows(5),
             ])->columns(2),
+
+            Section::make('Pilot Checklist — Delivery Bulky')
+                ->description('Pre-dispatch safety checklist for delivery-bulky orders. All items must be confirmed before dispatch.')
+                ->visible(fn (Order $record) => str_contains((string) $record->service_scenario_key, 'delivery.bulky') || str_contains((string) ($record->metadata['quote_context']['quote_type'] ?? ''), 'bulky'))
+                ->collapsible()
+                ->schema([
+                    TextEntry::make('pilot_checklist')
+                        ->label('Required before dispatch')
+                        ->state(function (Order $record): string {
+                            $intake = $record->metadata['intake'] ?? [];
+                            $checks = [
+                                'pickup_address'        => ['label' => 'Pickup address',     'value' => $intake['pickup_address'] ?? null],
+                                'dropoff_address'       => ['label' => 'Drop-off address',   'value' => $intake['dropoff_address'] ?? null],
+                                'item_description'      => ['label' => 'Item description',   'value' => $intake['item_description'] ?? null],
+                                'item_dimensions'       => ['label' => 'Dimensions',         'value' => $intake['item_dimensions'] ?? null],
+                                'item_weight_estimate'  => ['label' => 'Weight estimate',    'value' => isset($intake['item_weight_estimate']) ? $intake['item_weight_estimate'].' kg' : null],
+                                'number_of_items'       => ['label' => 'Number of items',    'value' => $intake['number_of_items'] ?? null],
+                                'helpers_needed'        => ['label' => 'Helpers needed',     'value' => $intake['helpers_needed'] ?? null],
+                                'stairs_elevator_notes' => ['label' => 'Stairs / elevator',  'value' => $intake['stairs_elevator_notes'] ?? null],
+                                'fragile_notes'         => ['label' => 'Fragile / disassembly', 'value' => $intake['fragile_disassembly_notes'] ?? null],
+                                'customer_contact'      => ['label' => 'Customer contact',   'value' => $record->customer_phone ?? $record->customer_email ?? null],
+                                'blocked_goods'         => ['label' => 'Blocked goods confirmed', 'value' => ($intake['blocked_goods_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+                                'manual_quote_confirm'  => ['label' => 'Manual quote confirmed',  'value' => ($intake['manual_quote_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+                                'payment_status'        => ['label' => 'Payment status',     'value' => ($record->payment_status instanceof \BackedEnum ? $record->payment_status->value : (string) $record->payment_status).' — dispatch only if: reserved'],
+                            ];
+                            return collect($checks)
+                                ->map(fn ($c) => ($c['value'] ? '✓ ' : '⚠ MISSING  ').$c['label'].': '.($c['value'] ?: 'NOT PROVIDED'))
+                                ->join("\n");
+                        })
+                        ->columnSpanFull(),
+                    TextEntry::make('pilot_safety_rules')
+                        ->label('Pilot safety rules — Narvik/Ballangen only')
+                        ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
+                        ->columnSpanFull(),
+                ])->columns(1),
+
+            Section::make('UAT / Test Order Warning')
+                ->description('This section appears only for UAT test orders.')
+                ->visible(fn (Order $record) => filled($record->internal_notes) && str_contains((string) $record->internal_notes, 'UAT') || filled(data_get($record->metadata, 'uat_label')))
+                ->schema([
+                    TextEntry::make('uat_warning')
+                        ->label('⚠ TEST ORDER — DO NOT CAPTURE / DO NOT DISPATCH / DO NOT INVOICE')
+                        ->state(fn (Order $record) => data_get($record->metadata, 'uat_label', 'UAT test order').' | '.$record->internal_notes)
+                        ->color('danger')
+                        ->columnSpanFull(),
+                ])->columns(1),
+
             Section::make('Manual Quote Review')
                 ->description('Dispatcher-readable manual quote card. Raw JSON remains below only for audit/debug.')
                 ->visible(fn (?Order $record) => self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)
@@ -339,6 +386,53 @@ class OrderResource extends Resource
                     ->label('Latest real GPS ping')
                     ->state(fn (Order $record) => $record->workerLocationPings()->first()?->captured_at?->format('Y-m-d H:i:s') ?? 'No real GPS ping yet'),
             ])->columns(2),
+
+            Section::make('Pilot Checklist — Delivery Bulky')
+                ->description('Pre-dispatch safety checklist for delivery-bulky orders. All items must be confirmed before dispatch.')
+                ->visible(fn (Order $record) => str_contains((string) $record->service_scenario_key, 'delivery.bulky') || str_contains((string) ($record->metadata['quote_context']['quote_type'] ?? ''), 'bulky'))
+                ->collapsible()
+                ->schema([
+                    TextEntry::make('pilot_checklist')
+                        ->label('Required before dispatch')
+                        ->state(function (Order $record): string {
+                            $intake = $record->metadata['intake'] ?? [];
+                            $checks = [
+                                'pickup_address'        => ['label' => 'Pickup address',     'value' => $intake['pickup_address'] ?? null],
+                                'dropoff_address'       => ['label' => 'Drop-off address',   'value' => $intake['dropoff_address'] ?? null],
+                                'item_description'      => ['label' => 'Item description',   'value' => $intake['item_description'] ?? null],
+                                'item_dimensions'       => ['label' => 'Dimensions',         'value' => $intake['item_dimensions'] ?? null],
+                                'item_weight_estimate'  => ['label' => 'Weight estimate',    'value' => isset($intake['item_weight_estimate']) ? $intake['item_weight_estimate'].' kg' : null],
+                                'number_of_items'       => ['label' => 'Number of items',    'value' => $intake['number_of_items'] ?? null],
+                                'helpers_needed'        => ['label' => 'Helpers needed',     'value' => $intake['helpers_needed'] ?? null],
+                                'stairs_elevator_notes' => ['label' => 'Stairs / elevator',  'value' => $intake['stairs_elevator_notes'] ?? null],
+                                'fragile_notes'         => ['label' => 'Fragile / disassembly', 'value' => $intake['fragile_disassembly_notes'] ?? null],
+                                'customer_contact'      => ['label' => 'Customer contact',   'value' => $record->customer_phone ?? $record->customer_email ?? null],
+                                'blocked_goods'         => ['label' => 'Blocked goods confirmed', 'value' => ($intake['blocked_goods_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+                                'manual_quote_confirm'  => ['label' => 'Manual quote confirmed',  'value' => ($intake['manual_quote_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+                                'payment_status'        => ['label' => 'Payment status',     'value' => ($record->payment_status instanceof \BackedEnum ? $record->payment_status->value : (string) $record->payment_status).' — dispatch only if: reserved'],
+                            ];
+                            return collect($checks)
+                                ->map(fn ($c) => ($c['value'] ? '✓ ' : '⚠ MISSING  ').$c['label'].': '.($c['value'] ?: 'NOT PROVIDED'))
+                                ->join("\n");
+                        })
+                        ->columnSpanFull(),
+                    TextEntry::make('pilot_safety_rules')
+                        ->label('Pilot safety rules — Narvik/Ballangen only')
+                        ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
+                        ->columnSpanFull(),
+                ])->columns(1),
+
+            Section::make('UAT / Test Order Warning')
+                ->description('This section appears only for UAT test orders.')
+                ->visible(fn (Order $record) => filled($record->internal_notes) && str_contains((string) $record->internal_notes, 'UAT') || filled(data_get($record->metadata, 'uat_label')))
+                ->schema([
+                    TextEntry::make('uat_warning')
+                        ->label('⚠ TEST ORDER — DO NOT CAPTURE / DO NOT DISPATCH / DO NOT INVOICE')
+                        ->state(fn (Order $record) => data_get($record->metadata, 'uat_label', 'UAT test order').' | '.$record->internal_notes)
+                        ->color('danger')
+                        ->columnSpanFull(),
+                ])->columns(1),
+
             Section::make('Manual Quote Review')
                 ->description('Dispatcher-readable manual quote card. Raw JSON is not the primary review surface.')
                 ->visible(fn (Order $record) => self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)

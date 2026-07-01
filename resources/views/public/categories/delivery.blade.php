@@ -823,6 +823,18 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
             <div class="delivery-footer__brand">
                 <img src="{{ asset('images/bikube/delivery/logo-delivery.svg') }}" alt="BiKuBe Delivery">
                 <p>Local grocery delivery and bulky manual quote requests for Narvik/Ballangen.</p>
+                <div class="delivery-pilot-safety" role="note" aria-label="Pilot service terms">
+                    <h3>Bulky delivery — manual quote · Narvik/Ballangen pilot</h3>
+                    <ul>
+                        <li><strong>Manual quote required.</strong> No instant price. Dispatcher reviews size, weight, stairs, helpers and vehicle fit before confirming.</li>
+                        <li><strong>Card is not charged from this form.</strong> Payment reservation happens only after you accept the quote in your account.</li>
+                        <li><strong>No same-day guarantee.</strong> ETA is estimated and confirmed by dispatcher before dispatch.</li>
+                        <li><strong>No GPS tracking in V1.</strong> Worker location updates are not real-time.</li>
+                        <li><strong>Narvik and Ballangen only</strong> in this pilot period.</li>
+                        <li><strong>Not accepted:</strong> alcohol, tobacco, medicine, hazardous goods, weapons, live animals, passengers, tow/recovery.</li>
+                    </ul>
+                </div>
+
             </div>
             <div>
                 <h4>{{ __('bikube.delivery.footer_services') }}</h4>
