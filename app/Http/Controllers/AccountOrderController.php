@@ -13,7 +13,7 @@ class AccountOrderController extends Controller
         return view('account.orders.index', [
             'orders' => $request->user()
                 ->customerOrders()
-                ->with(['scenario', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents'])
+                ->with(['scenario', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents'])
                 ->latest()
                 ->get(),
         ]);

@@ -16,6 +16,7 @@ use App\Http\Controllers\AdminSupportAttachmentDownloadController;
 use App\Http\Controllers\AccountBillingController;
 use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\AccountOrderController;
+use App\Http\Controllers\AccountManualQuoteController;
 use App\Http\Controllers\OrderCompletionController;
 use App\Http\Controllers\ThemePaletteController;
 use App\Http\Controllers\WorkerPayoutProfileController;
@@ -124,6 +125,8 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
     // Customer GPS tracking endpoint
     Route::get('/orders/{order}/location', [AccountOrderController::class, 'location'])->whereNumber('order')->name('orders.location');
+    Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
+    Route::post('/orders/{order}/manual-quote/decline', [AccountManualQuoteController::class, 'decline'])->whereNumber('order')->name('orders.manual-quote.decline');
 });
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('theme-palette')->name('theme-palette.')->group(function () {

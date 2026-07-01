@@ -3,6 +3,7 @@
 @php
     $intake = $order->metadata['intake'] ?? [];
     $quoteContext = $order->metadata['quote_context'] ?? [];
+    $quote = $order->priceQuotes()->latest('id')->first();
 @endphp
 <article>
     <header class="content-hero">
@@ -35,8 +36,11 @@
             </dl>
         @endif
 
-        @php($quote = $order->latestPriceQuote())
-        @if($quote)
+        @if($quote && $quote->status === 'quote_prepared')
+            <h2>Manual quote prepared</h2>
+            <p>A customer-facing manual quote has been prepared. For security, quote amount and quote details are visible only inside the authenticated customer account linked to this order.</p>
+            <p><strong>Payment truth:</strong> this is still not paid, payment is not reserved, and no worker is dispatched from this public confirmation page.</p>
+        @elseif($quote && $quote->status !== 'quote_prepared')
             <h2>Preliminary price signal</h2>
             <p><strong>Not final price:</strong> any number below is only a preliminary estimate from current rules. Dispatcher confirms the real quote before execution/payment.</p>
             <dl class="request-summary">

@@ -8,18 +8,19 @@ use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Account\CustomerOwnershipService;
+use App\Services\Finance\ManualQuoteService;
+use App\Support\Orders\ManualQuoteReviewPresenter;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Actions\Action;
 use App\Services\Support\SupportTicketService;
 use App\Filament\Resources\SupportTickets\SupportTicketResource;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use Filament\Forms\Components\Select;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -50,6 +51,78 @@ class OrderResource extends Resource
                 DateTimePicker::make('scheduled_at')->seconds(false),
                 Textarea::make('internal_notes')->rows(5),
             ])->columns(2),
+            Section::make('Manual Quote Review')
+                ->description('Dispatcher-readable manual quote card. Raw JSON remains below only for audit/debug.')
+                ->visible(fn (?Order $record) => self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)
+                ->headerActions([self::manualQuotePreparationAction()])
+                ->schema([
+                    TextInput::make('manual_quote_title')
+                        ->label('Review title')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteReviewData($record)['title'] ?? 'Manual quote request')
+                        ->disabled()
+                        ->dehydrated(false),
+                    TextInput::make('manual_quote_type')
+                        ->label('Quote type')
+                        ->formatStateUsing(fn ($state, ?Order $record) => str(self::manualQuoteReviewData($record)['quote_type'] ?? 'manual_quote')->replace('_', ' ')->title())
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_customer_need')
+                        ->label('Customer need summary')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteReviewData($record)['customer_need_summary'] ?? 'Not provided')
+                        ->rows(3)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_route')
+                        ->label('Pickup / drop-off')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteRouteText($record))
+                        ->rows(3)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_service_details')
+                        ->label('Service details')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'service_details'))
+                        ->rows(7)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_pricing_inputs')
+                        ->label('Pricing inputs')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'pricing_inputs'))
+                        ->rows(5)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_risk_flags')
+                        ->label('Required checks / risk flags')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'risk_flags'))
+                        ->rows(6)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_blocked_confirmations')
+                        ->label('Blocked goods / quote confirmations')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'blocked_confirmations'))
+                        ->rows(4)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_prepared_quote_summary')
+                        ->label('Prepared quote summary')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'prepared_quote_summary'))
+                        ->helperText('Prepared quote is not customer-accepted yet. Payment is still not reserved.')
+                        ->rows(6)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_payment_truth')
+                        ->label('Payment truth')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteLines($record, 'payment_truth'))
+                        ->helperText('Not a paid booking yet. Payment is not reserved. Dispatcher confirms price/availability first. No capture/payout readiness is implied.')
+                        ->rows(5)
+                        ->disabled()
+                        ->dehydrated(false),
+                    Textarea::make('manual_next_action')
+                        ->label('Recommended next action')
+                        ->formatStateUsing(fn ($state, ?Order $record) => self::manualQuoteReviewData($record)['recommended_next_action'] ?? 'Review request manually.')
+                        ->rows(2)
+                        ->disabled()
+                        ->dehydrated(false),
+                ])->columns(2),
             Section::make('Submitted intake')->description('Validated scenario intake captured with the order.')->schema([
                 Textarea::make('metadata.intake')
                     ->label('Intake payload')
@@ -100,25 +173,106 @@ class OrderResource extends Resource
             TextColumn::make('customer_name')->searchable()->placeholder('Not provided'),
             TextColumn::make('customer_email')->searchable()->toggleable(),
             TextColumn::make('customer_phone')->searchable()->toggleable(),
-            TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => str($state instanceof \BackedEnum ? $state->value : $state)->replace('_', ' ')->title()),
-            TextColumn::make('payment_status')->badge()->formatStateUsing(fn ($state) => str($state instanceof \BackedEnum ? $state->value : $state)->replace('_', ' ')->title()),
-            TextColumn::make('estimated_total')->money('NOK')->placeholder('Manual review'),
-            TextColumn::make('priceQuotes.status')->label('Latest quote')->badge()->limitList(1),
+            TextColumn::make('status')
+                ->badge()
+                ->formatStateUsing(fn ($state) => str($state instanceof \BackedEnum ? $state->value : $state)->replace('_', ' ')->title())
+                ->color(fn ($state): string => match (($state instanceof \BackedEnum ? $state->value : (string) $state)) {
+                    'submitted'   => 'warning',
+                    'accepted'    => 'info',
+                    'in_progress' => 'primary',
+                    'completed'   => 'success',
+                    'cancelled'   => 'danger',
+                    default       => 'gray',
+                }),
+            TextColumn::make('payment_status')
+                ->badge()
+                ->formatStateUsing(fn ($state) => str($state instanceof \BackedEnum ? $state->value : $state)->replace('_', ' ')->title())
+                ->color(fn ($state): string => match (($state instanceof \BackedEnum ? $state->value : (string) $state)) {
+                    'not_required' => 'gray',
+                    'pending'      => 'warning',
+                    'reserved'     => 'success',
+                    'paid'         => 'success',
+                    'failed'       => 'danger',
+                    'refunded'     => 'gray',
+                    default        => 'gray',
+                }),
+            TextColumn::make('estimated_total')
+                ->money('NOK')
+                ->placeholder('Manual review required'),
+            TextColumn::make('priceQuotes.status')
+                ->label('Latest quote')
+                ->badge()
+                ->limitList(1)
+                ->formatStateUsing(fn ($state) => match ((string) $state) {
+                    'manual_review_required' => 'Manual review required',
+                    'quote_prepared'         => 'Quote prepared',
+                    'quote_sent'             => 'Quote sent',
+                    'quote_accepted'         => 'Quote accepted',
+                    'quote_declined'         => 'Quote declined',
+                    'estimated'              => 'Estimated',
+                    default                  => str($state)->replace('_', ' ')->title(),
+                })
+                ->color(fn ($state): string => match ((string) $state) {
+                    'manual_review_required' => 'warning',
+                    'quote_prepared'         => 'info',
+                    'quote_sent'             => 'info',
+                    'quote_accepted'         => 'success',
+                    'quote_declined'         => 'danger',
+                    'estimated'              => 'gray',
+                    default                  => 'gray',
+                }),
+            TextColumn::make('next_action')
+                ->label('Next action')
+                ->state(function (Order $record): string {
+                    $quoteStatus = $record->latestPriceQuote()?->status;
+                    $paymentStatus = $record->payment_status instanceof \BackedEnum
+                        ? $record->payment_status->value : (string) $record->payment_status;
+                    $orderStatus = $record->status instanceof \BackedEnum
+                        ? $record->status->value : (string) $record->status;
+                    $hasOpenSupport = $record->supportTickets()
+                        ->whereNotIn('status', ['resolved', 'closed'])->exists();
+
+                    if ($hasOpenSupport) return '⚠ Resolve support blocker';
+                    if ($orderStatus === 'completed') return '✓ Completed';
+                    if ($orderStatus === 'cancelled') return '— Cancelled';
+                    if ($quoteStatus === 'manual_review_required') return '→ Prepare quote';
+                    if ($quoteStatus === 'quote_prepared' || $quoteStatus === 'quote_sent') return '⏳ Awaiting customer decision';
+                    if ($quoteStatus === 'quote_accepted' && $paymentStatus === 'pending') return '💳 Payment reservation pending';
+                    if ($quoteStatus === 'quote_declined') return '✕ Quote declined — follow up';
+                    if ($paymentStatus === 'reserved') return '🚚 Ready for dispatch review';
+                    if ($orderStatus === 'in_progress') return '📍 Monitor worker progress';
+                    if ($paymentStatus === 'pending') return '⏳ Awaiting payment setup';
+                    return '— Review order';
+                })
+                ->wrap(),
             TextColumn::make('events_count')->counts('events')->label('Events'),
             TextColumn::make('dispatch_events_count')->counts('dispatchEvents')->label('Dispatch events'),
             TextColumn::make('submitted_at')->dateTime()->sortable(),
         ])->filters([
-            SelectFilter::make('status')->options(OrderStatus::options()),
-            SelectFilter::make('payment_status')->options(PaymentStatus::options()),
-        ])->recordActions([
-            Action::make('confirm_order_disabled')
-                ->label('Confirm order')
-                ->icon('heroicon-m-shield-check')
-                ->disabled()
-                ->tooltip('Invalid pending/confirmed admin mutation was removed. Use the canonical Order Engine lifecycle and dispatch workflow.'),
-
-            ViewAction::make(),
-            Action::make('create_support')->label('Create support ticket')->schema([TextInput::make('subject')->default(fn(Order $record)=>'Order issue: '.$record->order_number)->required(),Select::make('category')->options(SupportTicketResource::categories())->default('order_issue')->required(),Select::make('priority')->options(SupportTicketResource::priorities())->default('normal')->required(),Textarea::make('summary'),Textarea::make('internal_note')])->action(function(Order $record,array $data){$assignment=$record->activeDispatchAssignment();$ticket=app(SupportTicketService::class)->createTicket(['subject'=>$data['subject'],'category'=>$data['category'],'priority'=>$data['priority'],'summary'=>$data['summary']??null,'source'=>'admin','visibility'=>'internal','order_id'=>$record->id,'dispatch_assignment_id'=>$assignment?->id,'worker_profile_id'=>$assignment?->assignedUser?->workerProfile?->id],auth()->user());if(filled($data['internal_note']??null))app(SupportTicketService::class)->addMessage($ticket,['body'=>$data['internal_note'],'message_type'=>'internal_note','visibility'=>'internal'],auth()->user());redirect(SupportTicketResource::getUrl('view',['record'=>$ticket]));}), EditAction::make()]);
+            SelectFilter::make('status')->options(array_combine(
+                array_map(fn ($s) => $s->value, \App\Enums\OrderStatus::cases()),
+                array_map(fn ($s) => ucfirst(str_replace('_', ' ', $s->value)), \App\Enums\OrderStatus::cases())
+            )),
+            SelectFilter::make('payment_status')->options([
+                'not_required' => 'Not required',
+                'pending'      => 'Pending — awaiting reservation',
+                'reserved'     => 'Reserved',
+                'paid'         => 'Paid',
+                'failed'       => 'Failed',
+            ]),
+            SelectFilter::make('quote_status')
+                ->label('Quote status')
+                ->query(fn (\Illuminate\Database\Eloquent\Builder $query, array $data) => filled($data['value'])
+                    ? $query->whereHas('priceQuotes', fn ($q) => $q->where('status', $data['value']))
+                    : $query)
+                ->options([
+                    'manual_review_required' => 'Manual review required',
+                    'quote_prepared'         => 'Quote prepared',
+                    'quote_accepted'         => 'Quote accepted',
+                    'quote_declined'         => 'Quote declined',
+                    'estimated'              => 'Estimated',
+                ]),
+        ])->recordActions([ViewAction::make(), Action::make('create_support')->label('Create support ticket')->schema([TextInput::make('subject')->default(fn(Order $record)=>'Order issue: '.$record->order_number)->required(),Select::make('category')->options(SupportTicketResource::categories())->default('order_issue')->required(),Select::make('priority')->options(SupportTicketResource::priorities())->default('normal')->required(),Textarea::make('summary'),Textarea::make('internal_note')])->action(function(Order $record,array $data){$assignment=$record->activeDispatchAssignment();$ticket=app(SupportTicketService::class)->createTicket(['subject'=>$data['subject'],'category'=>$data['category'],'priority'=>$data['priority'],'summary'=>$data['summary']??null,'source'=>'admin','visibility'=>'internal','order_id'=>$record->id,'dispatch_assignment_id'=>$assignment?->id,'worker_profile_id'=>$assignment?->assignedUser?->workerProfile?->id],auth()->user());if(filled($data['internal_note']??null))app(SupportTicketService::class)->addMessage($ticket,['body'=>$data['internal_note'],'message_type'=>'internal_note','visibility'=>'internal'],auth()->user());redirect(SupportTicketResource::getUrl('view',['record'=>$ticket]));}), EditAction::make()]);
     }
 
     public static function infolist(Schema $schema): Schema
@@ -126,34 +280,88 @@ class OrderResource extends Resource
         return $schema->components([
             Section::make('Order and real telemetry')->schema([
                 TextEntry::make('order_number')->label('Order'),
-                TextEntry::make('status')->badge(),
+                TextEntry::make('status')
+                    ->badge()
+                    ->color(fn ($state): string => match (($state instanceof \BackedEnum ? $state->value : (string) $state)) {
+                        'submitted'   => 'warning',
+                        'accepted'    => 'info',
+                        'in_progress' => 'primary',
+                        'completed'   => 'success',
+                        'cancelled'   => 'danger',
+                        default       => 'gray',
+                    }),
+                TextEntry::make('payment_status')
+                    ->badge()
+                    ->color(fn ($state): string => match (($state instanceof \BackedEnum ? $state->value : (string) $state)) {
+                        'not_required' => 'gray',
+                        'pending'      => 'warning',
+                        'reserved'     => 'success',
+                        'paid'         => 'success',
+                        'failed'       => 'danger',
+                        default        => 'gray',
+                    }),
+                TextEntry::make('next_action_label')
+                    ->label('Next action')
+                    ->state(function (Order $record): string {
+                        $quoteStatus = $record->latestPriceQuote()?->status;
+                        $paymentStatus = $record->payment_status instanceof \BackedEnum
+                            ? $record->payment_status->value : (string) $record->payment_status;
+                        $orderStatus = $record->status instanceof \BackedEnum
+                            ? $record->status->value : (string) $record->status;
+                        $hasOpenSupport = $record->supportTickets()
+                            ->whereNotIn('status', ['resolved', 'closed'])->exists();
+
+                        if ($hasOpenSupport) return '⚠ Resolve support blocker first';
+                        if ($orderStatus === 'completed') return '✓ Order completed';
+                        if ($orderStatus === 'cancelled') return '— Order cancelled';
+                        if ($quoteStatus === 'manual_review_required') return '→ Prepare manual quote for customer';
+                        if ($quoteStatus === 'quote_prepared' || $quoteStatus === 'quote_sent') return '⏳ Awaiting customer accept/decline';
+                        if ($quoteStatus === 'quote_accepted' && $paymentStatus === 'pending') return '💳 Quote accepted — payment reservation not started';
+                        if ($quoteStatus === 'quote_declined') return '✕ Quote declined — follow up with customer';
+                        if ($paymentStatus === 'reserved') return '🚚 Payment reserved — ready for dispatch review';
+                        if ($orderStatus === 'in_progress') return '📍 Monitor worker progress';
+                        if ($paymentStatus === 'pending') return '⏳ Awaiting payment setup';
+                        return '— Review order manually';
+                    })
+                    ->badge()
+                    ->color(fn (string $state): string => match (true) {
+                        str_starts_with($state, '⚠') => 'danger',
+                        str_starts_with($state, '→') => 'warning',
+                        str_starts_with($state, '💳') => 'warning',
+                        str_starts_with($state, '🚚') => 'success',
+                        str_starts_with($state, '✓') => 'success',
+                        str_starts_with($state, '✕') => 'danger',
+                        default                       => 'gray',
+                    })
+                    ->columnSpanFull(),
                 TextEntry::make('customer_name')->label('Customer'),
                 TextEntry::make('latest_ping_status')
                     ->label('Latest real GPS ping')
                     ->state(fn (Order $record) => $record->workerLocationPings()->first()?->captured_at?->format('Y-m-d H:i:s') ?? 'No real GPS ping yet'),
             ])->columns(2),
-            Section::make('Customer Ownership')
-                ->description('Manual support/admin verification gate. Linking does not confirm delivery and does not capture payment.')
+            Section::make('Manual Quote Review')
+                ->description('Dispatcher-readable manual quote card. Raw JSON is not the primary review surface.')
+                ->visible(fn (Order $record) => self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)
+                ->headerActions([self::manualQuotePreparationAction()])
                 ->schema([
-                    TextEntry::make('order_number')->label('Order number'),
-                    TextEntry::make('customer_id')->label('Current customer_id')->placeholder('Not linked'),
-                    TextEntry::make('ownership_status')->label('Ownership status')->state(fn (Order $record) => $record->customer_id ? 'Linked' : 'Guest / unlinked')->badge(),
-                    TextEntry::make('account_visibility')->label('Account visibility')->state(fn (Order $record) => $record->customer_id ? 'Visible to linked account' : 'Blocked until verified customer is linked'),
-                    TextEntry::make('customer.name')->label('Linked account owner')->placeholder('Ownership not linked'),
-                    TextEntry::make('customer.email')->label('Linked account email')->placeholder('Ownership not linked'),
-                    TextEntry::make('customer_name')->label('Guest checkout name')->placeholder('Not provided'),
-                    TextEntry::make('customer_email')->label('Guest checkout email')->placeholder('Not provided')->copyable(),
-                    TextEntry::make('customer_phone')->label('Guest checkout phone')->placeholder('Not provided')->copyable(),
-                    TextEntry::make('delivery_address_fragment')->label('Delivery address fragment')->state(fn (Order $record) => filled($record->metadata['delivery_address'] ?? null) ? str($record->metadata['delivery_address'])->limit(90)->toString() : 'Not provided'),
-                    TextEntry::make('recipient_identity')->label('Recipient')->state(function (Order $record): string {
-                        $recipient = $record->metadata['delivery_recipient'] ?? null;
-                        if (! is_array($recipient)) {
-                            return 'Not provided';
-                        }
-                        return trim(($recipient['name'] ?? 'Recipient not named').' '.(! empty($recipient['phone']) ? '· '.$recipient['phone'] : ''));
-                    }),
-                    TextEntry::make('ownership_safety')->label('Safety rule')->state('Only link after verifying customer email/phone/order details. This does not confirm delivery and does not capture payment.')->columnSpanFull(),
+                    TextEntry::make('manual_quote_title')->label('Review title')->state(fn (Order $record) => self::manualQuoteReviewData($record)['title'] ?? 'Manual quote request'),
+                    TextEntry::make('manual_quote_type')->label('Quote type')->state(fn (Order $record) => str(self::manualQuoteReviewData($record)['quote_type'] ?? 'manual_quote')->replace('_', ' ')->title()),
+                    TextEntry::make('manual_customer_need')->label('Customer need summary')->state(fn (Order $record) => self::manualQuoteReviewData($record)['customer_need_summary'] ?? 'Not provided')->columnSpanFull(),
+                    TextEntry::make('manual_route')->label('Pickup / drop-off')->state(fn (Order $record) => self::manualQuoteRouteText($record))->columnSpanFull(),
+                    TextEntry::make('manual_service_details')->label('Service details')->state(fn (Order $record) => self::manualQuoteLines($record, 'service_details'))->columnSpanFull(),
+                    TextEntry::make('manual_pricing_inputs')->label('Pricing inputs')->state(fn (Order $record) => self::manualQuoteLines($record, 'pricing_inputs'))->columnSpanFull(),
+                    TextEntry::make('manual_risk_flags')->label('Required checks / risk flags')->state(fn (Order $record) => self::manualQuoteLines($record, 'risk_flags'))->columnSpanFull(),
+                    TextEntry::make('manual_blocked_confirmations')->label('Blocked goods / quote confirmations')->state(fn (Order $record) => self::manualQuoteLines($record, 'blocked_confirmations'))->columnSpanFull(),
+                    TextEntry::make('manual_prepared_quote_summary')->label('Prepared quote summary')->state(fn (Order $record) => self::manualQuoteLines($record, 'prepared_quote_summary'))->helperText('Prepared quote is not customer-accepted yet. Payment is still not reserved.')->columnSpanFull(),
+                    TextEntry::make('manual_payment_truth')->label('Payment truth')->state(fn (Order $record) => self::manualQuoteLines($record, 'payment_truth'))->helperText('Not a paid booking yet. Payment is not reserved. Dispatcher confirms price/availability first. No capture/payout readiness is implied.')->columnSpanFull(),
+                    TextEntry::make('manual_next_action')->label('Recommended next action')->state(fn (Order $record) => self::manualQuoteReviewData($record)['recommended_next_action'] ?? 'Review request manually.')->columnSpanFull(),
                 ])->columns(2),
+            Section::make('Customer Ownership')->description('Account access is granted only through this explicit ownership relation.')->schema([
+                TextEntry::make('ownership_status')->label('Ownership status')->state(fn (Order $record) => $record->customer_id ? 'Linked' : 'Unlinked')->badge(),
+                TextEntry::make('customer.name')->label('Account owner')->placeholder('Ownership not linked'),
+                TextEntry::make('customer.email')->label('Owner email')->placeholder('Ownership not linked'),
+                TextEntry::make('account_visibility')->label('Account visibility')->state(fn (Order $record) => $record->customer_id ? 'Visible to linked account' : 'Admin-only'),
+            ])->columns(2),
             Section::make('Support')->description('Customer-linked support visibility follows the explicit order owner.')->schema([TextEntry::make('support_open')->label('Open tickets')->state(fn(Order $record)=>$record->supportTickets()->whereNotIn('status',['resolved','closed'])->count()),TextEntry::make('support_total')->label('Total tickets')->state(fn(Order $record)=>$record->supportTickets()->count()),TextEntry::make('support_latest')->label('Latest ticket')->state(fn(Order $record)=>optional($record->supportTickets()->first(),fn($t)=>$t->ticket_number.' · '.str($t->status)->replace('_',' ')->title().' · '.str($t->priority)->title().' · '.($t->assignee?->name??'Unassigned').' · '.($t->last_message_at?->diffForHumans()??'No messages'))??'No support tickets')->url(function(Order $record){$ticket=$record->supportTickets()->first();return $ticket?SupportTicketResource::getUrl('view',['record'=>$ticket]):null;}),TextEntry::make('support_all')->label('All linked tickets')->state(fn(Order $record)=>$record->supportTickets()->get()->map(fn($ticket)=>$ticket->ticket_number.' · '.str($ticket->status)->replace('_',' ')->title())->join(' | ')?:'No support tickets')])->columns(2),
             Section::make('Latest worker location')
                 ->description('Read-only Leaflet map from the latest real worker_location_pings record.')
@@ -177,31 +385,93 @@ class OrderResource extends Resource
         return ['index' => ListOrders::route('/'), 'view' => ViewOrder::route('/{record}'), 'edit' => EditOrder::route('/{record}/edit')];
     }
 
+    private static function manualQuoteReviewData(?Order $record): array
+    {
+        if (! $record) {
+            return ['is_manual_quote' => false];
+        }
+
+        return app(ManualQuoteReviewPresenter::class)->present($record);
+    }
+
+    private static function manualQuoteLines(?Order $record, string $key): string
+    {
+        $items = self::manualQuoteReviewData($record)[$key] ?? [];
+
+        if ($items === []) {
+            return 'Not provided';
+        }
+
+        return collect($items)
+            ->map(fn (array $item) => $item['label'].': '.$item['value'])
+            ->join("\n");
+    }
+
+    private static function manualQuoteRouteText(?Order $record): string
+    {
+        $data = self::manualQuoteReviewData($record);
+
+        return collect([
+            'Pickup/from' => $data['pickup_address'] ?? null,
+            'Drop-off/to' => $data['dropoff_address'] ?? null,
+        ])->filter()->map(fn ($value, $label) => $label.': '.$value)->join("\n") ?: 'Not provided';
+    }
+
+    private static function manualQuotePreparationAction(): Action
+    {
+        return Action::make('prepare_manual_quote')
+            ->label('Prepare manual quote')
+            ->modalHeading('Prepare customer-facing manual quote')
+            ->modalDescription('Admin-only. This prepares a quote; it does not accept it for the customer and does not reserve payment.')
+            ->visible(fn (?Order $record) => self::canPrepareManualQuote($record))
+            ->schema([
+                TextInput::make('currency')->default('NOK')->required()->maxLength(3)->helperText('Only NOK is allowed in this slice.'),
+                TextInput::make('subtotal')->label('Service subtotal')->numeric()->minValue(0)->required(),
+                TextInput::make('fees_total')->label('Fees')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('tax_total')->label('Tax')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('total')->label('Total quote amount')->numeric()->minValue(0.01)->required(),
+                Textarea::make('customer_note')->label('Customer-facing quote note')->maxLength(3000)->helperText('Visible in later customer quote review. Payment is not reserved yet.'),
+                Textarea::make('included')->label('Included')->maxLength(2000),
+                Textarea::make('excluded')->label('Excluded / conditions')->maxLength(2000),
+                Textarea::make('internal_note')->label('Internal admin note')->maxLength(3000),
+                DateTimePicker::make('expires_at')->label('Quote expires at')->seconds(false),
+            ])
+            ->action(function (Order $record, array $data): void {
+                app(ManualQuoteService::class)->prepare($record, auth()->user(), $data);
+
+                Notification::make()
+                    ->title('Manual quote prepared')
+                    ->body('Quote status is quote_prepared. Payment remains not reserved.')
+                    ->success()
+                    ->send();
+            });
+    }
+
+    private static function canPrepareManualQuote(?Order $record): bool
+    {
+        if (! $record || ! (self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)) {
+            return false;
+        }
+
+        try {
+            app(ManualQuoteService::class)->assertCanPrepare($record);
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     public static function ownershipActions(): array
     {
         return [
             Action::make('link_customer')
-                ->label('Link verified customer')
-                ->modalHeading('Link verified customer account')
-                ->modalDescription('Only link after verifying customer email/phone/order details. This does not confirm delivery and does not capture payment.')
+                ->label('Link customer account')
                 ->schema([
-                    Select::make('customer_id')
-                        ->label('Existing customer account')
-                        ->options(User::query()->orderBy('name')->get()->mapWithKeys(fn (User $user) => [$user->id => trim(($user->name ?: 'User #'.$user->id).' · '.$user->email)])->all())
-                        ->searchable()
-                        ->required(),
-                    Textarea::make('reason')
-                        ->label('Verification reason')
-                        ->helperText('Required. Example: Verified guest checkout email for C1.1A UAT — no delivery confirmation, no capture.')
-                        ->required()
-                        ->maxLength(1000),
+                    Select::make('customer_id')->label('Customer account')->options(User::query()->orderBy('name')->pluck('email', 'id'))->searchable()->required(),
+                    Textarea::make('reason')->helperText('This account will be able to view this order in /account.')->required(),
                 ])
-                ->action(function (Order $record, array $data): void {
-                    abort_unless(auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage'), 403);
-                    abort_if($record->customer_id, 422, 'Order already has a linked customer. Relink requires separate owner approval.');
-                    app(CustomerOwnershipService::class)->linkOrderToCustomer($record, User::findOrFail($data['customer_id']), auth()->user(), $data['reason']);
-                })
-                ->visible(fn (Order $record) => ! $record->customer_id && (auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage'))),
+                ->action(fn (Order $record, array $data) => app(CustomerOwnershipService::class)->linkOrderToCustomer($record, User::findOrFail($data['customer_id']), auth()->user(), $data['reason']))
+                ->visible(fn (Order $record) => ! $record->customer_id),
             Action::make('unlink_customer')
                 ->label('Unlink customer account')
                 ->color('danger')
