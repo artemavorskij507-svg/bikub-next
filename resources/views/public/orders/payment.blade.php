@@ -10,31 +10,89 @@
 
 <div class="bkb-payment-page">
 <style>
-.bkb-payment-page{max-width:540px;margin:2rem auto;padding:0 1rem 4rem}
-.bkb-pay-header{margin-bottom:1.5rem}
-.bkb-pay-header h1{font-size:1.4rem;font-weight:800;color:#f8fafc;margin:0 0 .25rem}
+.bkb-payment-page{max-width:600px;margin:0 auto;padding:2.5rem 1rem 5rem;position:relative}
+.bkb-payment-page:before{content:"";position:absolute;top:-4rem;left:50%;width:520px;height:320px;transform:translateX(-50%);background:radial-gradient(circle,rgba(132,204,22,.16),transparent 65%);pointer-events:none;z-index:0}
+.bkb-pay-header{position:relative;z-index:1;margin-bottom:1.4rem;text-align:center}
+.bkb-pay-header h1{font-size:1.55rem;font-weight:800;color:#f8fafc;margin:0 0 .35rem;letter-spacing:-.01em}
 .bkb-pay-header p{color:#94a3b8;font-size:.875rem;margin:0}
-.bkb-pay-card{background:#0d1b2a;border:1px solid rgba(148,163,184,.18);border-radius:16px;padding:1.25rem;margin-bottom:1rem}
-.bkb-pay-card h2{font-size:.875rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin:0 0 .75rem}
-.bkb-pay-item{display:flex;justify-content:space-between;align-items:baseline;padding:.35rem 0;border-bottom:1px solid rgba(148,163,184,.1);font-size:.875rem;color:#cbd5e1}
+
+.bkb-steps{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:.5rem;margin-bottom:1.5rem}
+.bkb-step{display:flex;align-items:center;gap:.5rem;font-size:.78rem;font-weight:800;color:#64748b}
+.bkb-step-dot{width:22px;height:22px;border-radius:999px;display:grid;place-items:center;font-size:.7rem;border:1px solid rgba(148,163,184,.28);background:#0d1b2a;color:#94a3b8}
+.bkb-step.is-active .bkb-step-dot{background:linear-gradient(135deg,#84cc16,#65a30d);border-color:transparent;color:#07110a;box-shadow:0 0 0 4px rgba(132,204,22,.16)}
+.bkb-step.is-active{color:#f8fafc}
+.bkb-step-line{width:28px;height:1px;background:rgba(148,163,184,.25)}
+
+.bkb-pay-card{position:relative;z-index:1;background:rgba(13,27,42,.72);backdrop-filter:blur(16px);border:1px solid rgba(148,163,184,.18);border-radius:18px;padding:1.25rem;margin-bottom:1rem;box-shadow:0 18px 48px rgba(0,0,0,.28);overflow:hidden;transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.bkb-pay-card:before{content:"";position:absolute;top:0;left:1.1rem;right:1.1rem;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#84cc16,#65a30d,transparent);opacity:.55}
+.bkb-pay-card.hover-lift:hover{border-color:rgba(132,204,22,.32);transform:translateY(-2px);box-shadow:0 24px 60px rgba(0,0,0,.34)}
+.bkb-pay-card h2{font-size:.8rem;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.07em;margin:0 0 .85rem;display:flex;align-items:center;gap:.45rem}
+.bkb-pay-card h2 .bkb-h2-badge{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:linear-gradient(155deg,rgba(132,204,22,.22),rgba(132,204,22,.05));box-shadow:inset 0 0 0 1px rgba(132,204,22,.28);font-size:.78rem}
+
+.bkb-pay-item{display:flex;justify-content:space-between;align-items:baseline;padding:.4rem 0;border-bottom:1px solid rgba(148,163,184,.1);font-size:.875rem;color:#cbd5e1}
 .bkb-pay-item:last-child{border:none}
 .bkb-pay-item span{color:#94a3b8;font-size:.75rem;margin-left:.5rem}
-.bkb-pay-total-row{display:flex;justify-content:space-between;padding:.5rem 0;font-size:1rem;font-weight:700;color:#f8fafc;border-top:1px solid rgba(148,163,184,.2);margin-top:.5rem}
-.bkb-pay-total-row strong{color:#bef264;font-size:1.2rem}
-#bkb-stripe-element{background:#060f1a;border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:1rem;margin-bottom:1rem;min-height:56px}
-.bkb-pay-btn{width:100%;padding:.875rem;background:linear-gradient(135deg,#84cc16,#65a30d);color:#07110a;font-size:1rem;font-weight:800;border:none;border-radius:12px;cursor:pointer;transition:opacity .15s}
-.bkb-pay-btn:hover{opacity:.88}
-.bkb-pay-btn:disabled{opacity:.5;cursor:not-allowed}
+.bkb-pay-total-row{display:flex;justify-content:space-between;align-items:baseline;padding:.65rem 0 .1rem;font-size:1rem;font-weight:700;color:#f8fafc;border-top:1px solid rgba(148,163,184,.2);margin-top:.5rem}
+.bkb-pay-total-row strong{color:#bef264;font-size:1.35rem;text-shadow:0 0 18px rgba(132,204,22,.25)}
+.bkb-verified-dot{display:inline-block;width:6px;height:6px;background:#22c55e;border-radius:50%;margin-right:4px;vertical-align:middle;box-shadow:0 0 6px rgba(34,197,94,.6)}
+
+#bkb-stripe-element{background:#060f1a;border:1px solid rgba(148,163,184,.28);border-radius:12px;padding:1rem;margin-bottom:1rem;min-height:56px;transition:border-color .2s ease}
+#bkb-stripe-element:focus-within{border-color:rgba(132,204,22,.5);box-shadow:0 0 0 3px rgba(132,204,22,.14)}
+
+.bkb-pay-btn{width:100%;padding:.9rem;background:linear-gradient(135deg,#84cc16,#65a30d);color:#07110a;font-size:1rem;font-weight:800;border:none;border-radius:13px;cursor:pointer;transition:opacity .15s,transform .15s,box-shadow .15s;box-shadow:0 14px 32px -8px rgba(132,204,22,.45)}
+.bkb-pay-btn:hover:not(:disabled){opacity:.92;transform:translateY(-1px);box-shadow:0 18px 38px -8px rgba(132,204,22,.55)}
+.bkb-pay-btn:active:not(:disabled){transform:translateY(0)}
+.bkb-pay-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.bkb-pay-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(132,204,22,.4)}
+
 .bkb-pay-error{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:10px;padding:.75rem 1rem;color:#f87171;font-size:.875rem;margin-bottom:1rem;display:none}
 .bkb-pay-error.visible{display:block}
-.bkb-pay-success{background:rgba(132,204,22,.1);border:1px solid rgba(132,204,22,.3);border-radius:16px;padding:1.5rem;text-align:center}
-.bkb-pay-success h3{color:#bef264;font-size:1.1rem;font-weight:800;margin:0 0 .5rem}
-.bkb-pay-success p{color:#94a3b8;font-size:.875rem;margin:0 0 .5rem}
-.bkb-pay-success a{color:#84cc16;font-size:.875rem}
-.bkb-pay-note{font-size:.75rem;color:#64748b;text-align:center;margin-top:.75rem}
-.bkb-verified-dot{display:inline-block;width:6px;height:6px;background:#22c55e;border-radius:50%;margin-right:4px;vertical-align:middle}
-.bkb-guest-notice{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:10px;padding:.75rem 1rem;font-size:.8rem;color:#fbbf24;margin-bottom:1rem}
-.bkb-field-grid{display:grid;gap:.75rem}.bkb-field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}.bkb-field{display:grid;gap:.35rem;color:#cbd5e1;font-size:.78rem;font-weight:800}.bkb-field input,.bkb-field textarea{width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:#060f1a;color:#f8fafc;padding:.75rem;font:inherit}.bkb-field textarea{resize:vertical}.bkb-contact-ok{display:none;color:#84cc16;font-size:.8rem;margin:.5rem 0 0}.bkb-contact-ok.visible{display:block}.bkb-geo-btn{border:1px solid rgba(132,204,22,.35);background:rgba(132,204,22,.08);color:#bef264;border-radius:10px;padding:.65rem .75rem;font-weight:800;cursor:pointer}
+
+.bkb-pay-success{background:rgba(132,204,22,.08);border:1px solid rgba(132,204,22,.3);border-radius:18px;padding:1.75rem 1.5rem;text-align:center;position:relative;overflow:hidden}
+.bkb-pay-success:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 0,rgba(132,204,22,.18),transparent 60%);pointer-events:none}
+.bkb-pay-success-icon{position:relative;z-index:1;width:52px;height:52px;margin:0 auto .85rem;border-radius:999px;background:linear-gradient(135deg,#84cc16,#65a30d);display:grid;place-items:center;font-size:1.5rem;color:#07110a;box-shadow:0 0 0 8px rgba(132,204,22,.12)}
+.bkb-pay-success h3{position:relative;z-index:1;color:#bef264;font-size:1.15rem;font-weight:800;margin:0 0 .5rem}
+.bkb-pay-success p{position:relative;z-index:1;color:#94a3b8;font-size:.875rem;margin:0 0 .5rem}
+.bkb-pay-success a{position:relative;z-index:1;color:#84cc16;font-size:.875rem;font-weight:700}
+
+.bkb-pay-note{font-size:.75rem;color:#64748b;text-align:center;margin-top:.85rem}
+
+.bkb-guest-notice{position:relative;z-index:1;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:12px;padding:.85rem 1rem;font-size:.8rem;color:#fbbf24;margin-bottom:1rem;display:flex;gap:.6rem;align-items:flex-start}
+.bkb-guest-notice a{color:#fbbf24;text-decoration:underline;font-weight:700}
+.bkb-account-note{position:relative;z-index:1;font-size:.8rem;color:#64748b;margin-bottom:.85rem}
+.bkb-account-note a{color:#84cc16;font-weight:700;text-decoration:none}
+
+.bkb-field-grid{display:grid;gap:.85rem}
+.bkb-field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.bkb-field{display:grid;gap:.4rem;color:#cbd5e1;font-size:.78rem;font-weight:800}
+.bkb-field input,.bkb-field textarea{width:100%;border:1px solid rgba(148,163,184,.28);border-radius:11px;background:#060f1a;color:#f8fafc;padding:.75rem .85rem;font:inherit;transition:border-color .15s ease,box-shadow .15s ease}
+.bkb-field input::placeholder,.bkb-field textarea::placeholder{color:#475569}
+.bkb-field input:focus-visible,.bkb-field textarea:focus-visible,.bkb-field input:focus,.bkb-field textarea:focus{outline:none;border-color:rgba(132,204,22,.55);box-shadow:0 0 0 3px rgba(132,204,22,.15)}
+.bkb-field textarea{resize:vertical}
+.bkb-contact-ok{display:none;color:#84cc16;font-size:.8rem;margin:.5rem 0 0;font-weight:700}
+.bkb-contact-ok.visible{display:block}
+.bkb-geo-btn{border:1px solid rgba(132,204,22,.35);background:rgba(132,204,22,.08);color:#bef264;border-radius:11px;padding:.7rem .85rem;font-weight:800;cursor:pointer;font-size:.85rem;transition:border-color .15s ease,background .15s ease}
+.bkb-geo-btn:hover{border-color:rgba(132,204,22,.55);background:rgba(132,204,22,.13)}
+.bkb-geo-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(132,204,22,.3)}
+.bkb-other-row{display:flex;gap:.5rem;align-items:center;color:#cbd5e1;font-size:.82rem;font-weight:800}
+
+.bkb-trust{position:relative;z-index:1;display:grid;gap:.6rem;grid-template-columns:1fr 1fr;margin-bottom:1rem}
+.bkb-trust-item{display:flex;align-items:flex-start;gap:.55rem;padding:.7rem .75rem;border-radius:12px;background:rgba(132,204,22,.05);border:1px solid rgba(132,204,22,.16)}
+.bkb-trust-glyph{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:rgba(132,204,22,.14);color:#bef264;font-size:.85rem}
+.bkb-trust-text{font-size:.74rem;color:#94a3b8;line-height:1.4}
+.bkb-trust-text strong{display:block;color:#cbd5e1;font-size:.76rem;margin-bottom:.1rem}
+
+.bkb-setup-pending{border-color:rgba(251,191,36,.3) !important}
+
+@media(max-width:480px){
+    .bkb-field-row{grid-template-columns:1fr}
+    .bkb-trust{grid-template-columns:1fr}
+    .bkb-step span.bkb-step-label{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+    .bkb-pay-card,.bkb-pay-btn,.bkb-geo-btn,.bkb-field input,.bkb-field textarea,#bkb-stripe-element{transition:none}
+    .bkb-pay-card.hover-lift:hover,.bkb-pay-btn:hover:not(:disabled){transform:none}
+}
 </style>
 
 <div class="bkb-pay-header">
@@ -42,20 +100,31 @@
     <p>Bestilling <strong style="color:#f8fafc">{{ $order->order_number }}</strong></p>
 </div>
 
+@if($clientSecret && $stripePublishableKey)
+<div class="bkb-steps" aria-hidden="true">
+    <div class="bkb-step is-active"><span class="bkb-step-dot">1</span><span class="bkb-step-label">Levering</span></div>
+    <div class="bkb-step-line"></div>
+    <div class="bkb-step"><span class="bkb-step-dot">2</span><span class="bkb-step-label">Betaling</span></div>
+</div>
+@endif
+
 @guest
 <div class="bkb-guest-notice">
-    Du er ikke innlogget. Bestillingen er registrert, men vises ikke i en kundekonto.
-    <a href="{{ route('login') }}" style="color:#fbbf24;text-decoration:underline">Logg inn</a> for fremtidige bestillinger.
+    <span aria-hidden="true">&#9888;</span>
+    <span>
+        Du er ikke innlogget. Bestillingen er registrert, men vises ikke i en kundekonto.
+        <a href="{{ route('login') }}">Logg inn</a> for fremtidige bestillinger.
+    </span>
 </div>
 @else
-<div style="font-size:.8rem;color:#64748b;margin-bottom:.75rem">
+<div class="bkb-account-note">
     Bestillingen er koblet til din konto &mdash;
-    <a href="/account/orders" style="color:#84cc16">Mine bestillinger</a>.
+    <a href="/account/orders">Mine bestillinger</a>.
 </div>
 @endguest
 
-<div class="bkb-pay-card">
-    <h2>Bestillingsoversikt</h2>
+<div class="bkb-pay-card hover-lift">
+    <h2><span class="bkb-h2-badge" aria-hidden="true">&#128722;</span> Bestillingsoversikt</h2>
     @foreach($items as $item)
     <div class="bkb-pay-item">
         <div>
@@ -91,8 +160,21 @@
     @endif
 </div>
 
-<div class="bkb-pay-card" id="bkb-contact-card">
-    <h2>Levering og kontakt</h2>
+@if($clientSecret && $stripePublishableKey)
+<div class="bkb-trust">
+    <div class="bkb-trust-item">
+        <span class="bkb-trust-glyph" aria-hidden="true">&#128274;</span>
+        <span class="bkb-trust-text"><strong>Reservert, ikke trukket</strong>Beløpet reserveres og trekkes kun etter levering.</span>
+    </div>
+    <div class="bkb-trust-item">
+        <span class="bkb-trust-glyph" aria-hidden="true">&#128737;</span>
+        <span class="bkb-trust-text"><strong>Sikret av Stripe</strong>Kortdata håndteres av Stripe — lagres aldri hos BiKuBe.</span>
+    </div>
+</div>
+@endif
+
+<div class="bkb-pay-card hover-lift" id="bkb-contact-card">
+    <h2><span class="bkb-h2-badge" aria-hidden="true">&#128205;</span> Levering og kontakt</h2>
     <div class="bkb-field-grid">
         <label class="bkb-field">Kontakt navn
             <input id="bkb-customer-name" type="text" autocomplete="name">
@@ -112,7 +194,7 @@
         <label class="bkb-field">Leveringsnotat
             <textarea id="bkb-delivery-notes" rows="2" placeholder="Etasje, dørkode, ring før levering..."></textarea>
         </label>
-        <label style="display:flex;gap:.5rem;align-items:center;color:#cbd5e1;font-size:.82rem;font-weight:800">
+        <label class="bkb-other-row">
             <input id="bkb-delivery-other" type="checkbox">
             Deliver to another person / another address
         </label>
@@ -130,8 +212,8 @@
 </div>
 
 @if($clientSecret && $stripePublishableKey)
-<div class="bkb-pay-card" id="bkb-form-card">
-    <h2>Kortbetaling</h2>
+<div class="bkb-pay-card hover-lift" id="bkb-form-card">
+    <h2><span class="bkb-h2-badge" aria-hidden="true">&#128179;</span> Kortbetaling</h2>
     <div id="bkb-stripe-element">
         <p style="color:#4b6a8a;font-size:.85rem;text-align:center">Laster betalingsmodul...</p>
     </div>
@@ -144,6 +226,7 @@
     </p>
 </div>
 <div class="bkb-pay-success" id="bkb-success" style="display:none">
+    <div class="bkb-pay-success-icon" aria-hidden="true">&#10003;</div>
     <h3>Betaling autorisert!</h3>
     <p>Bestilling <strong>{{ $order->order_number }}</strong> er bekreftet.</p>
     <p style="color:#84cc16;font-weight:700">Belop reservert &mdash; trekkes etter fullfort levering.</p>
@@ -153,7 +236,7 @@
 </div>
 
 @else
-<div class="bkb-pay-card" style="border-color:rgba(251,191,36,.3)">
+<div class="bkb-pay-card bkb-setup-pending">
     <p style="color:#fbbf24;font-size:.875rem;margin:0">
         Betalingsintegrasjon under oppsett for bestilling <strong>{{ $order->order_number }}</strong>.
         Bestillingen er mottatt og behandles manuelt.
