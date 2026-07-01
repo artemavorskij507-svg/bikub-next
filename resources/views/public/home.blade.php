@@ -1,1407 +1,1150 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
-        <title>{{ __('bikube.public.home.page_title') }}</title>
-        <meta name="description" content="{{ __('bikube.public.home.page_description') }}" />
-        @fonts
-        @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-            @vite(['resources/css/app.css', 'resources/js/app.js'])
-        @endif
-
-        <style>
-            :root {
-                color-scheme: dark;
-                font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-                background: #040a14;
-                color: #f8fafc;
-            }
-
-            * {
-                box-sizing: border-box;
-                margin: 0;
-                padding: 0;
-            }
-
-            body {
-                background:
-                    radial-gradient(85% 70% at 50% 0%, rgba(16, 47, 101, 0.4) 0%, rgba(4, 10, 30, 0) 65%),
-                    linear-gradient(180deg, #050d1a 0%, #03070f 100%);
-                min-height: 100vh;
-                overflow-x: hidden;
-                -webkit-font-smoothing: antialiased;
-            }
-
-            a {
-                color: inherit;
-                text-decoration: none;
-            }
-
-            .page {
-                display: flex;
-                flex-direction: column;
-                min-height: 100vh;
-            }
-
-            .page__content {
-                flex: 1;
-            }
-
-            /* Glassmorphism Header */
-            .site-header {
-                position: sticky;
-                top: 0;
-                z-index: 100;
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                background: rgba(4, 11, 28, 0.85);
-                border-bottom: 1px solid rgba(161, 196, 255, 0.08);
-                box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
-            }
-
-            .site-header__inner {
-                max-width: 1200px;
-                margin: 0 auto;
-                padding: 16px 24px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 16px;
-            }
-
-            .brand {
-                display: inline-flex;
-                align-items: center;
-                gap: 10px;
-                font-weight: 900;
-                font-size: 1.5rem;
-                letter-spacing: -0.02em;
-                color: #ffffff;
-            }
-
-            .brand__mark {
-                width: 32px;
-                height: 32px;
-                border-radius: 999px;
-                background: linear-gradient(135deg, #b8f829, #76b90e);
-                box-shadow: 0 0 15px rgba(184, 248, 41, 0.4);
-                position: relative;
-                display: inline-block;
-            }
-
-            .brand__mark::after {
-                content: "";
-                position: absolute;
-                inset: 7px;
-                border-radius: 999px;
-                background: #041022;
-            }
-
-            .nav-links {
-                display: flex;
-                gap: 24px;
-                align-items: center;
-            }
-
-            .nav-links a {
-                color: #cde2ff;
-                font-size: 0.9rem;
-                font-weight: 500;
-                transition: color 0.2s ease;
-            }
-
-            .nav-links a:hover {
-                color: #b8f829;
-            }
-
-            .header-actions {
-                display: flex;
-                gap: 12px;
-                align-items: center;
-            }
-
-            .button {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                border-radius: 10px;
-                padding: 10px 20px;
-                font-weight: 700;
-                transition: all 0.2s ease;
-                font-size: 0.9rem;
-                border: 1px solid transparent;
-                cursor: pointer;
-            }
-
-            .button--primary {
-                background: linear-gradient(135deg, #b8f829 0%, #76b90e 100%);
-                color: #041022;
-                box-shadow: 0 4px 15px rgba(184, 248, 41, 0.25);
-            }
-
-            .button--primary:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 8px 25px rgba(184, 248, 41, 0.4);
-                filter: brightness(1.05);
-            }
-
-            .button--secondary {
-                border-color: rgba(255, 255, 255, 0.15);
-                color: #f3f8ff;
-                background: rgba(10, 23, 47, 0.45);
-            }
-
-            .button--secondary:hover {
-                border-color: rgba(184, 248, 41, 0.4);
-                background: rgba(184, 248, 41, 0.05);
-                color: #b8f829;
-            }
-
-            /* Hero Section */
-            .hero {
-                position: relative;
-                overflow: hidden;
-                padding: 120px 24px 80px;
-                background: linear-gradient(180deg, rgba(16, 47, 101, 0.15) 0%, transparent 60%);
-            }
-
-            .hero__inner {
-                max-width: 1200px;
-                margin: 0 auto;
-                display: grid;
-                gap: 48px;
-                grid-template-columns: 1.1fr 0.9fr;
-                align-items: center;
-            }
-
-            .hero-copy {
-                position: relative;
-                z-index: 10;
-            }
-
-            .badge {
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                padding: 8px 16px;
-                border-radius: 999px;
-                background: rgba(8, 23, 48, 0.8);
-                border: 1px solid rgba(169, 203, 247, 0.25);
-                color: #def0ff;
-                font-size: 0.8rem;
-                text-transform: uppercase;
-                letter-spacing: 0.1em;
-                margin-bottom: 24px;
-                font-weight: 700;
-            }
-
-            .badge__dot {
-                width: 8px;
-                height: 8px;
-                border-radius: 999px;
-                background: #b8f829;
-                box-shadow: 0 0 10px rgba(184, 248, 41, 0.8);
-            }
-
-            .badge__flag {
-                display: inline-flex;
-                min-width: 20px;
-                height: 14px;
-                border-radius: 2px;
-                background: linear-gradient(90deg, #ba1c2b 0 28%, #fff 28% 35%, #00205b 35% 65%, #fff 65% 72%, #ba1c2b 72%);
-            }
-
-            .hero-copy h1 {
-                margin: 0 0 20px;
-                font-size: clamp(2.5rem, 5vw, 4rem);
-                line-height: 1.1;
-                color: #ffffff;
-                font-weight: 850;
-                letter-spacing: -0.02em;
-            }
-
-            .hero-copy h1 span {
-                color: #b8f829;
-                background: linear-gradient(to right, #b8f829, #8ae610);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-            }
-
-            .hero-copy p {
-                margin: 0 0 36px;
-                color: #b9d2ee;
-                font-size: 1.1rem;
-                line-height: 1.6;
-            }
-
-            .hero-actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 16px;
-                margin-bottom: 48px;
-            }
-
-            .hero-stats {
-                display: grid;
-                gap: 16px;
-                grid-template-columns: repeat(2, 1fr);
-                max-width: 500px;
-            }
-
-            .stat-card {
-                background: rgba(8, 24, 49, 0.5);
-                border: 1px solid rgba(160, 195, 243, 0.15);
-                border-radius: 16px;
-                padding: 18px;
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
-                transition: border-color 0.2s ease;
-            }
-
-            .stat-card:hover {
-                border-color: rgba(184, 248, 41, 0.3);
-            }
-
-            .stat-card__value {
-                font-size: 1.8rem;
-                font-weight: 850;
-                color: #b8f829;
-                margin-bottom: 4px;
-            }
-
-            .stat-card__label {
-                color: #c3d8f4;
-                font-size: 0.85rem;
-                font-weight: 500;
-            }
-
-            /* Hero Device/Art Panel */
-            .hero-art {
-                position: relative;
-                z-index: 10;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-            }
-
-            .hero-art__glow {
-                position: absolute;
-                width: 120%;
-                height: 120%;
-                background: radial-gradient(circle, rgba(16, 47, 101, 0.4) 0%, transparent 70%);
-                filter: blur(40px);
-                pointer-events: none;
-            }
-
-            .hero-art__wrapper {
-                position: relative;
-                width: 100%;
-                max-width: 480px;
-                border-radius: 24px;
-                border: 1px solid rgba(161, 196, 255, 0.15);
-                background: rgba(4, 11, 28, 0.6);
-                padding: 12px;
-                box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                overflow: hidden;
-            }
-
-            .hero-art__image {
-                width: 100%;
-                height: auto;
-                border-radius: 16px;
-                display: block;
-                border: 1px solid rgba(255, 255, 255, 0.05);
-            }
-
-            .hero-art__badge {
-                position: absolute;
-                bottom: 24px;
-                left: 24px;
-                background: rgba(4, 11, 28, 0.95);
-                border: 1px solid rgba(184, 248, 41, 0.3);
-                border-radius: 16px;
-                padding: 16px;
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-                backdrop-filter: blur(10px);
-                animation: float-badge 6s ease-in-out infinite;
-            }
-
-            @keyframes float-badge {
-                0%, 100% { transform: translateY(0); }
-                50% { transform: translateY(-8px); }
-            }
-
-            /* Sections layout */
-            .section {
-                max-width: 1200px;
-                margin: 0 auto;
-                padding: 80px 24px;
-            }
-
-            .section__head {
-                margin-bottom: 48px;
-                max-width: 800px;
-            }
-
-            .section__eyebrow {
-                color: #b8f829;
-                text-transform: uppercase;
-                letter-spacing: 0.15em;
-                font-size: 0.8rem;
-                font-weight: 800;
-                margin-bottom: 12px;
-            }
-
-            .section__title {
-                font-size: clamp(2rem, 3.5vw, 3rem);
-                color: #ffffff;
-                font-weight: 850;
-                letter-spacing: -0.02em;
-                line-height: 1.15;
-            }
-
-            .section__text {
-                margin-top: 16px;
-                color: #a8c3e2;
-                font-size: 1.05rem;
-                line-height: 1.5;
-            }
-
-            /* Categories Grid */
-            .categories-grid {
-                display: grid;
-                gap: 20px;
-                grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            }
-
-            .category-card {
-                position: relative;
-                border-radius: 20px;
-                min-height: 200px;
-                padding: 24px;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                border: 1px solid rgba(159, 194, 241, 0.15);
-                background-size: cover;
-                background-position: center;
-                background-repeat: no-repeat;
-                overflow: hidden;
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-                transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            }
-
-            .category-card::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                background: linear-gradient(180deg, rgba(4, 16, 36, 0.1) 0%, rgba(4, 16, 36, 0.85) 100%);
-                z-index: 1;
-                transition: opacity 0.3s ease;
-            }
-
-            .category-card:hover {
-                transform: translateY(-6px);
-                border-color: rgba(184, 248, 41, 0.5);
-                box-shadow: 0 20px 40px rgba(184, 248, 41, 0.15);
-            }
-
-            .category-card:hover::before {
-                background: linear-gradient(180deg, rgba(4, 16, 36, 0.2) 0%, rgba(4, 16, 36, 0.92) 100%);
-            }
-
-            .category-card__header {
-                position: relative;
-                z-index: 2;
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-            }
-
-            .category-card__num {
-                font-size: 0.85rem;
-                font-weight: 800;
-                color: #b8f829;
-                background: rgba(4, 10, 24, 0.7);
-                padding: 4px 8px;
-                border-radius: 6px;
-                border: 1px solid rgba(184, 248, 41, 0.2);
-            }
-
-            .category-card__content {
-                position: relative;
-                z-index: 2;
-                margin-top: auto;
-            }
-
-            .category-card__title {
-                font-size: 1.5rem;
-                font-weight: 800;
-                color: #ffffff;
-                margin-bottom: 8px;
-                letter-spacing: -0.01em;
-            }
-
-            .category-card__desc {
-                color: #cbd5e1;
-                font-size: 0.9rem;
-                line-height: 1.4;
-                margin-bottom: 16px;
-            }
-
-            .category-card__arrow {
-                width: 36px;
-                height: 36px;
-                border-radius: 999px;
-                background: rgba(4, 10, 24, 0.8);
-                color: #b8f829;
-                border: 1px solid rgba(184, 248, 41, 0.3);
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 1.1rem;
-                transition: all 0.2s ease;
-            }
-
-            .category-card:hover .category-card__arrow {
-                background: #b8f829;
-                color: #041022;
-                border-color: #b8f829;
-                transform: translateX(4px);
-            }
-
-            /* Dropdown lists of Scenarios inside Categories */
-            .category-scenarios {
-                margin-top: 14px;
-                background: rgba(4, 11, 28, 0.6);
-                border: 1px solid rgba(161, 196, 255, 0.1);
-                border-radius: 12px;
-                padding: 8px;
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
-            }
-
-            .category-scenarios__item {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 10px 12px;
-                border-radius: 8px;
-                background: transparent;
-                transition: all 0.2s ease;
-                font-size: 0.85rem;
-                font-weight: 600;
-                color: #cbd5e1;
-            }
-
-            .category-scenarios__item:hover {
-                background: rgba(184, 248, 41, 0.08);
-                color: #b8f829;
-                padding-left: 16px;
-            }
-
-            .category-scenarios__arrow {
-                font-size: 0.75rem;
-                opacity: 0;
-                transition: opacity 0.2s ease;
-            }
-
-            .category-scenarios__item:hover .category-scenarios__arrow {
-                opacity: 1;
-            }
-
-            /* Popular Scenarios Horizontal Slider */
-            .popular-scenarios {
-                background: rgba(7, 20, 45, 0.4);
-                border-radius: 24px;
-                border: 1px solid rgba(130, 168, 225, 0.15);
-            }
-
-            .bk-horizontal {
-                display: flex;
-                gap: 16px;
-                overflow-x: auto;
-                scroll-behavior: smooth;
-                padding: 4px 0 16px;
-                scrollbar-width: thin;
-                scrollbar-color: rgba(135, 170, 214, 0.3) transparent;
-            }
-
-            .bk-horizontal::-webkit-scrollbar {
-                height: 8px;
-            }
-
-            .bk-horizontal::-webkit-scrollbar-thumb {
-                background: rgba(135, 170, 214, 0.3);
-                border-radius: 999px;
-            }
-
-            .scenario-card {
-                min-width: 260px;
-                flex: 0 0 auto;
-                min-height: 180px;
-                border-radius: 16px;
-                border: 1px solid rgba(156, 192, 245, 0.15);
-                padding: 20px;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                color: #ffffff;
-                background-size: cover;
-                background-position: center;
-                position: relative;
-                overflow: hidden;
-                box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
-                transition: all 0.2s ease;
-            }
-
-            .scenario-card::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                background: linear-gradient(166deg, rgba(4, 16, 36, 0.2), rgba(4, 16, 36, 0.85));
-                z-index: 1;
-            }
-
-            .scenario-card:hover {
-                transform: translateY(-4px);
-                border-color: rgba(184, 248, 41, 0.3);
-            }
-
-            .scenario-card__title {
-                position: relative;
-                z-index: 2;
-                font-size: 1.25rem;
-                line-height: 1.2;
-                font-weight: 800;
-                max-width: 90%;
-            }
-
-            .scenario-card__footer {
-                position: relative;
-                z-index: 2;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            }
-
-            .scenario-card__action {
-                border-radius: 999px;
-                padding: 6px 14px;
-                background: rgba(184, 248, 41, 0.12);
-                border: 1px solid rgba(184, 248, 41, 0.4);
-                color: #b8f829;
-                font-size: 0.75rem;
-                font-weight: 700;
-            }
-
-            /* Process Steps */
-            .steps-grid {
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 24px;
-                margin-top: 16px;
-            }
-
-            .step-item {
-                position: relative;
-                background: linear-gradient(180deg, rgba(7, 21, 47, 0.4), rgba(4, 14, 33, 0.5));
-                border: 1px solid rgba(146, 184, 236, 0.15);
-                border-radius: 20px;
-                padding: 32px 24px;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                text-align: center;
-                transition: border-color 0.2s ease;
-            }
-
-            .step-item:hover {
-                border-color: rgba(184, 248, 41, 0.3);
-            }
-
-            .step-item:not(:last-child)::after {
-                content: "→";
-                position: absolute;
-                top: 50%;
-                right: -18px;
-                font-size: 1.5rem;
-                color: rgba(184, 248, 41, 0.5);
-                transform: translateY(-50%);
-                z-index: 10;
-            }
-
-            .step-icon {
-                width: 64px;
-                height: 64px;
-                border-radius: 999px;
-                background: rgba(184, 248, 41, 0.1);
-                border: 1px solid rgba(184, 248, 41, 0.3);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 1.8rem;
-                margin-bottom: 20px;
-                box-shadow: 0 0 20px rgba(184, 248, 41, 0.08);
-            }
-
-            .step-item h3 {
-                font-size: 1.15rem;
-                font-weight: 800;
-                color: #ffffff;
-                margin-bottom: 10px;
-            }
-
-            .step-item p {
-                color: #cbd5e1;
-                font-size: 0.9rem;
-                line-height: 1.4;
-            }
-
-            /* Banners Split Grid */
-            .split-grid {
-                display: grid;
-                grid-template-columns: repeat(2, 1fr);
-                gap: 20px;
-            }
-
-            .banner-card {
-                position: relative;
-                border-radius: 24px;
-                padding: 40px;
-                min-height: 240px;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                border: 1px solid rgba(130, 168, 225, 0.15);
-                background-size: cover;
-                background-position: center;
-                overflow: hidden;
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-                transition: transform 0.2s ease, border-color 0.2s ease;
-            }
-
-            .banner-card::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                background: linear-gradient(135deg, rgba(4, 16, 36, 0.65) 0%, rgba(4, 16, 36, 0.9) 100%);
-                z-index: 1;
-            }
-
-            .banner-card:hover {
-                transform: translateY(-4px);
-                border-color: rgba(184, 248, 41, 0.3);
-            }
-
-            .banner-card__content {
-                position: relative;
-                z-index: 2;
-                max-width: 80%;
-            }
-
-            .banner-card__title {
-                font-size: 1.75rem;
-                font-weight: 850;
-                color: #ffffff;
-                margin-bottom: 10px;
-                letter-spacing: -0.02em;
-            }
-
-            .banner-card__text {
-                color: #cbd5e1;
-                font-size: 0.95rem;
-                line-height: 1.5;
-            }
-
-            .banner-card__link {
-                position: relative;
-                z-index: 2;
-                align-self: flex-start;
-                font-size: 0.9rem;
-                font-weight: 700;
-                color: #b8f829;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-            }
-
-            .banner-card__link::after {
-                content: "→";
-                transition: transform 0.2s ease;
-            }
-
-            .banner-card:hover .banner-card__link::after {
-                transform: translateX(4px);
-            }
-
-            /* Mobile App Promo Block */
-            .promo-block {
-                display: grid;
-                grid-template-columns: 1.1fr 0.9fr;
-                gap: 48px;
-                align-items: center;
-                background: linear-gradient(135deg, rgba(8, 24, 49, 0.6) 0%, rgba(4, 11, 28, 0.8) 100%);
-                border: 1px solid rgba(130, 168, 225, 0.15);
-                border-radius: 28px;
-                padding: 48px;
-                overflow: hidden;
-            }
-
-            .promo-block__left h3 {
-                font-size: 2.2rem;
-                font-weight: 850;
-                color: #ffffff;
-                margin-bottom: 16px;
-                letter-spacing: -0.02em;
-            }
-
-            .promo-block__left p {
-                color: #cbd5e1;
-                font-size: 1.05rem;
-                line-height: 1.6;
-                margin-bottom: 32px;
-            }
-
-            .store-buttons {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 16px;
-                align-items: center;
-            }
-
-            .store-button {
-                display: inline-flex;
-                align-items: center;
-                gap: 10px;
-                padding: 12px 24px;
-                border-radius: 12px;
-                background: #030812;
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                color: #ffffff;
-                font-weight: 700;
-                font-size: 0.85rem;
-                transition: all 0.2s ease;
-            }
-
-            .store-button:hover {
-                border-color: rgba(184, 248, 41, 0.4);
-                background: rgba(184, 248, 41, 0.04);
-            }
-
-            .qr-code {
-                display: flex;
-                align-items: center;
-                gap: 16px;
-                background: rgba(255, 255, 255, 0.03);
-                border: 1px solid rgba(255, 255, 255, 0.05);
-                border-radius: 16px;
-                padding: 12px 18px;
-            }
-
-            .qr-code__box {
-                width: 60px;
-                height: 60px;
-                background: #ffffff;
-                border-radius: 8px;
-                display: grid;
-                place-items: center;
-                color: #030812;
-                font-weight: 900;
-                font-size: 0.75rem;
-            }
-
-            .qr-code__text {
-                font-size: 0.8rem;
-                color: #cbd5e1;
-                line-height: 1.3;
-            }
-
-            .promo-block__right {
-                position: relative;
-                display: flex;
-                gap: 16px;
-                justify-content: center;
-                height: 340px;
-            }
-
-            .promo-card {
-                position: absolute;
-                border-radius: 16px;
-                background-size: cover;
-                background-position: center;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-                box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
-                transition: all 0.3s ease;
-            }
-
-            .promo-card--phone {
-                width: 170px;
-                height: 320px;
-                z-index: 10;
-                left: 10%;
-                top: 0;
-                animation: promo-float-1 7s ease-in-out infinite;
-            }
-
-            .promo-card--panel {
-                width: 190px;
-                height: 270px;
-                z-index: 5;
-                right: 5%;
-                top: 30px;
-                animation: promo-float-2 8s ease-in-out infinite;
-            }
-
-            @keyframes promo-float-1 {
-                0%, 100% { transform: translateY(0) rotate(2deg); }
-                50% { transform: translateY(-10px) rotate(0deg); }
-            }
-
-            @keyframes promo-float-2 {
-                0%, 100% { transform: translateY(0) rotate(-2deg); }
-                50% { transform: translateY(-8px) rotate(1deg); }
-            }
-
-            /* Footer */
-            .footer {
-                background: #03070f;
-                border-top: 1px solid rgba(161, 196, 255, 0.08);
-                padding: 64px 24px 32px;
-                color: #8b98a8;
-            }
-
-            .footer__inner {
-                max-width: 1200px;
-                margin: 0 auto;
-            }
-
-            .footer-grid {
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 40px;
-                margin-bottom: 48px;
-            }
-
-            .footer-col h4 {
-                color: #ffffff;
-                font-weight: 800;
-                font-size: 1rem;
-                margin-bottom: 20px;
-            }
-
-            .footer-links {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-            }
-
-            .footer-links a {
-                color: #8b98a8;
-                font-size: 0.9rem;
-                transition: color 0.2s ease;
-            }
-
-            .footer-links a:hover {
-                color: #b8f829;
-            }
-
-            .footer-contact {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-                font-size: 0.9rem;
-            }
-
-            .footer-contact__item {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-
-            .footer-contact__icon {
-                color: #b8f829;
-            }
-
-            .footer-bottom {
-                border-top: 1px solid rgba(255, 255, 255, 0.05);
-                padding-top: 32px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                flex-wrap: wrap;
-                gap: 16px;
-                font-size: 0.8rem;
-            }
-
-            .footer-legal {
-                display: flex;
-                gap: 20px;
-            }
-
-            .footer-legal a {
-                transition: color 0.2s ease;
-            }
-
-            .footer-legal a:hover {
-                color: #b8f829;
-            }
-
-            /* Responsive Utilities */
-            @media (max-width: 1024px) {
-                .hero__inner {
-                    grid-template-columns: 1fr;
-                    text-align: center;
-                }
-
-                .hero-copy {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                }
-
-                .hero-actions {
-                    justify-content: center;
-                }
-
-                .hero-stats {
-                    width: 100%;
-                    max-width: 100%;
-                }
-
-                .hero-art__wrapper {
-                    max-width: 420px;
-                }
-
-                .steps-grid {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-
-                .step-item:not(:last-child)::after {
-                    display: none;
-                }
-
-                .split-grid {
-                    grid-template-columns: 1fr;
-                }
-
-                .promo-block {
-                    grid-template-columns: 1fr;
-                    padding: 32px;
-                }
-
-                .promo-block__right {
-                    height: 280px;
-                }
-
-                .footer-grid {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-            }
-
-            @media (max-width: 768px) {
-                .site-header__inner {
-                    padding: 12px 16px;
-                }
-
-                .nav-links {
-                    display: none; /* Mobile menu fallback */
-                }
-
-                .hero {
-                    padding: 80px 16px 60px;
-                }
-
-                .steps-grid {
-                    grid-template-columns: 1fr;
-                }
-
-                .promo-block__right {
-                    display: none;
-                }
-
-                .footer-grid {
-                    grid-template-columns: 1fr;
-                    gap: 32px;
-                }
-
-                .footer-bottom {
-                    flex-direction: column;
-                    text-align: center;
-                }
-            }
-        </style>
-    </head>
-
-    <body>
-        <div class="page">
-            {{-- Header --}}
-            <header class="site-header">
-                <div class="site-header__inner">
-                    <a href="/" class="brand">
-                        <span class="brand__mark"></span>
-                        <span>BiKuBe</span>
-                    </a>
-
-                    <nav class="nav-links">
-                        <a href="#categories">{{ __('bikube.public.home.nav_categories') }}</a>
-                        <a href="#popular-scenarios">{{ __('bikube.public.home.nav_popular') }}</a>
-                        <a href="#how-it-works">{{ __('bikube.public.home.nav_how') }}</a>
-                        <a href="#business">{{ __('bikube.public.home.nav_business') }}</a>
-                        <a href="#readiness">{{ __('bikube.public.home.nav_status') }}</a>
-                    </nav>
-
-                    <div class="header-actions">
-                        @auth
-                            <a href="/admin" class="button button--secondary">{{ __('bikube.public.home.nav_account') }}</a>
-                        @else
-                            <a href="/login" class="button button--secondary">{{ __('bikube.public.home.nav_login') }}</a>
-                        @endauth
-                        <a href="#categories" class="button button--primary">{{ __('bikube.public.home.nav_create_order') }}</a>
-                    </div>
-                </div>
-            </header>
-
-            <main class="page__content">
-                {{-- Hero Section --}}
-                <section class="hero">
-                    <div class="hero__inner">
-                        <div class="hero-copy">
-                            <div class="badge">
-                                <span class="badge__dot"></span>
-                                <span>Narvik, Norway</span>
-                                <span class="badge__flag"></span>
-                            </div>
-                            <h1>{{ __('bikube.public.home.hero_title') }} <span>{{ __('bikube.public.home.hero_title_accent') }}</span></h1>
-                            <p>{{ __('bikube.public.home.hero_subtitle') }}</p>
-
-                            <div class="hero-actions">
-                                <a href="#categories" class="button button--primary">{{ __('bikube.public.home.hero_cta_primary') }}</a>
-                                <a href="#readiness" class="button button--secondary">{{ __('bikube.public.home.hero_cta_secondary') }}</a>
-                            </div>
-
-                            <div class="hero-stats">
-                                <div class="stat-card">
-                                    <div class="stat-card__value">10+</div>
-                                    <div class="stat-card__label">{{ __('bikube.public.home.stat_directions') }}</div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-card__value">Request</div>
-                                    <div class="stat-card__label">{{ __('bikube.public.home.stat_request') }}</div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-card__value">Narvik</div>
-                                    <div class="stat-card__label">{{ __('bikube.public.home.stat_narvik') }}</div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-card__value">✓</div>
-                                    <div class="stat-card__label">{{ __('bikube.public.home.stat_honest') }}</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="hero-art">
-                            <div class="hero-art__glow"></div>
-                            <div class="hero-art__wrapper">
-                                <img src="{{ asset('images/bikube/home/hero-main.png') }}" alt="BiKuBe OS" class="hero-art__image" />
-                                <div class="hero-art__badge">
-                                    <div class="brand__mark"></div>
-                                    <div>
-                                        <div style="font-weight: 800; font-size: 0.85rem; color: #fff;">BiKuBe Ecosystem</div>
-                                        <div style="font-size: 0.75rem; color: #cbd5e1;">Service requests active</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {{-- Categories Section --}}
-                <section id="categories" class="section">
-                    <div class="section__head">
-                        <p class="section__eyebrow">{{ __('bikube.public.home.cat_eyebrow') }}</p>
-                        <h2 class="section__title">{{ __('bikube.public.home.cat_title') }}</h2>
-                        <p class="section__text">{{ __('bikube.public.home.cat_body') }}</p>
-                    </div>
-
-                    @php
-                        $dbCategories = \App\Models\ServiceCategory::active()
-                            ->with(['scenarios' => fn($q) => $q->active()->orderBy('sort_order')])
-                            ->orderBy('sort_order')
-                            ->get();
-
-                        $categoryIcons = [
-                            'delivery' => '🚚',
-                            'moving' => '📦',
-                            'eco' => '♻️',
-                            'handyman' => '🔧',
-                            'roadside' => '🚗',
-                            'personal-task' => '👤',
-                            'classifieds' => '🛒'
-                        ];
-
-                        $categoryDescs = [
-                            'delivery'      => __('bikube.public.home.cat_desc_delivery'),
-                            'moving'        => __('bikube.public.home.cat_desc_moving'),
-                            'eco'           => __('bikube.public.home.cat_desc_eco'),
-                            'handyman'      => __('bikube.public.home.cat_desc_handyman'),
-                            'roadside'      => __('bikube.public.home.cat_desc_roadside'),
-                            'personal-task' => __('bikube.public.home.cat_desc_personal_task'),
-                            'classifieds'   => __('bikube.public.home.cat_desc_classifieds'),
-                        ];
-                    @endphp
-
-                    <div class="categories-grid">
-                        @foreach($dbCategories as $index => $category)
-                            @php
-                                $icon = $categoryIcons[$category->slug] ?? '⚡';
-                                $desc = $categoryDescs[$category->slug] ?? ($category->description ?: 'Профессиональные услуги в Narvik.');
-                                $imgName = $category->slug === 'roadside' ? 'category-tow.png' : ($category->slug === 'personal-task' ? 'category-assistant.png' : 'category-' . $category->slug . '.png');
-                                $bgUrl = asset('images/bikube/home/' . $imgName);
-                            @endphp
-
-                            <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <div class="category-card" style="background-image: url('{{ $bgUrl }}')">
-                                    <div class="category-card__header">
-                                        <span class="category-card__num">{{ $index + 1 }}.</span>
-                                        <span style="font-size: 1.8rem;">{{ $icon }}</span>
-                                    </div>
-
-                                    <div class="category-card__content">
-                                        <h3 class="category-card__title">{{ $category->title }}</h3>
-                                        <p class="category-card__desc">{{ $desc }}</p>
-                                        <div class="category-card__arrow">→</div>
-                                    </div>
-                                </div>
-
-                                @if($category->scenarios->isNotEmpty())
-                                    <div class="category-scenarios">
-                                        @foreach($category->scenarios as $scenario)
-                                            <a href="{{ route('public.cms.service-page', ['serviceSlug' => $scenario->slug]) }}" class="category-scenarios__item">
-                                                <span>{{ $scenario->title }}</span>
-                                                <span class="category-scenarios__arrow">→</span>
-                                            </a>
-                                        @endforeach
-                                    </div>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-
-                {{-- Popular Scenarios Slider --}}
-                <section id="popular-scenarios" class="section popular-scenarios" style="padding: 48px;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; gap: 16px;">
-                        <div>
-                            <p class="section__eyebrow" style="margin-bottom: 6px;">{{ __('bikube.public.home.popular_eyebrow') }}</p>
-                            <h2 class="section__title" style="font-size: clamp(1.8rem, 3vw, 2.5rem);">{{ __('bikube.public.home.popular_title') }}</h2>
-                        </div>
-                        <div class="bk-row-nav">
-                            <button type="button" onclick="bkScroll('scenarios-slider', -1)" aria-label="Назад" style="width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(160, 194, 239, 0.25); color: #d8eafc; background: rgba(5, 17, 40, 0.72); cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 900;">←</button>
-                            <button type="button" onclick="bkScroll('scenarios-slider', 1)" aria-label="Вперед" style="width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(160, 194, 239, 0.25); color: #d8eafc; background: rgba(5, 17, 40, 0.72); cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 900;">→</button>
-                        </div>
-                    </div>
-
-                    @php
-                        $featuredScenarios = [
-                            ['title' => __('bikube.public.home.popular_grocery'),     'slug' => 'delivery-groceries',    'img' => 'slide-groceries.png'],
-                            ['title' => __('bikube.public.home.popular_meals'),       'slug' => 'delivery-meals',        'img' => 'slide-meals.png'],
-                            ['title' => __('bikube.public.home.popular_bulky'),       'slug' => 'delivery-bulky',        'img' => 'slide-bulky.png'],
-                            ['title' => __('bikube.public.home.popular_moving'),      'slug' => 'moving-home',           'img' => 'category-moving.png'],
-                            ['title' => __('bikube.public.home.popular_assembly'),    'slug' => 'handyman-assembly',     'img' => 'category-handyman.png'],
-                            ['title' => __('bikube.public.home.popular_eco'),         'slug' => 'eco-disposal',          'img' => 'category-eco.png'],
-                            ['title' => __('bikube.public.home.popular_tow'),         'slug' => 'tow-emergency',         'img' => 'banner-roadside.png'],
-                            ['title' => __('bikube.public.home.popular_classifieds'), 'slug' => 'classifieds-delivery',  'img' => 'scenario-classifieds.png'],
-                        ];
-                    @endphp
-
-                    <div id="scenarios-slider" class="bk-horizontal">
-                        @foreach($featuredScenarios as $scen)
-                            <a href="{{ route('public.cms.service-page', ['serviceSlug' => $scen['slug']]) }}" class="scenario-card" style="background-image: url('{{ asset('images/bikube/home/' . $scen['img']) }}')">
-                                <span class="scenario-card__title">{{ $scen['title'] }}</span>
-                                <div class="scenario-card__footer">
-                                    <span class="scenario-card__action">{{ __('bikube.public.home.popular_order_btn') }}</span>
-                                </div>
-                            </a>
-                        @endforeach
-                    </div>
-                </section>
-
-                {{-- How it works Section --}}
-                <section id="how-it-works" class="section">
-                    <div class="section__head" style="text-align: center; margin: 0 auto 48px;">
-                        <p class="section__eyebrow">{{ __('bikube.public.home.how_eyebrow') }}</p>
-                        <h2 class="section__title">{{ __('bikube.public.home.how_title') }}</h2>
-                        <p class="section__text">{{ __('bikube.public.home.how_body') }}</p>
-                    </div>
-
-                    <div class="steps-grid">
-                        <div class="step-item">
-                            <div class="step-icon">🔍</div>
-                            <h3>{{ __('bikube.public.home.step1_title') }}</h3>
-                            <p>{{ __('bikube.public.home.step1_body') }}</p>
-                        </div>
-                        <div class="step-item">
-                            <div class="step-icon">📋</div>
-                            <h3>{{ __('bikube.public.home.step2_title') }}</h3>
-                            <p>{{ __('bikube.public.home.step2_body') }}</p>
-                        </div>
-                        <div class="step-item">
-                            <div class="step-icon">💳</div>
-                            <h3>{{ __('bikube.public.home.step3_title') }}</h3>
-                            <p>{{ __('bikube.public.home.step3_body') }}</p>
-                        </div>
-                        <div class="step-item" style="background: linear-gradient(180deg, rgba(184, 248, 41, 0.05), rgba(4, 14, 33, 0.5)); border-color: rgba(184, 248, 41, 0.25);">
-                            <div class="step-icon" style="background: rgba(184, 248, 41, 0.15); border-color: #b8f829; color: #b8f829;">✨</div>
-                            <h3>{{ __('bikube.public.home.step4_title') }}</h3>
-                            <p>{{ __('bikube.public.home.step4_body') }}</p>
-                        </div>
-                    </div>
-                </section>
-
-                {{-- Banners split grids --}}
-                <section class="section split-grid" style="padding-top: 0;">
-                    <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'classifieds-delivery']) }}" class="banner-card" style="background-image: url('{{ asset('images/bikube/home/scenario-classifieds.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_classifieds_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_classifieds_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_classifieds_cta') }}</span>
-                    </a>
-
-                    <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'tow-emergency']) }}" class="banner-card" style="background-image: url('{{ asset('images/bikube/home/banner-roadside.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_roadside_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_roadside_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_roadside_cta') }}</span>
-                    </a>
-                </section>
-
-                <section class="section split-grid" style="padding-top: 0;">
-                    <div class="banner-card" style="background-image: url('{{ asset('images/bikube/home/banner-it.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_coming_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_coming_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_coming_cta') }}</span>
-                    </div>
-
-                    <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'delivery-meals']) }}" class="banner-card" style="background-image: url('{{ asset('images/bikube/home/banner-glf-mat.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_meals_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_meals_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_meals_cta') }}</span>
-                    </a>
-                </section>
-
-                {{-- Business and Partners --}}
-                <section id="business" class="section split-grid" style="padding-top: 0;">
-                    <div class="banner-card" style="background-image: url('{{ asset('images/bikube/home/banner-business.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_business_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_business_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_business_cta') }}</span>
-                    </div>
-
-                    <div id="partners" class="banner-card" style="background-image: url('{{ asset('images/bikube/home/banner-partners.png') }}')">
-                        <div class="banner-card__content">
-                            <h3 class="banner-card__title">{{ __('bikube.public.home.banner_worker_title') }}</h3>
-                            <p class="banner-card__text">{{ __('bikube.public.home.banner_worker_body') }}</p>
-                        </div>
-                        <span class="banner-card__link">{{ __('bikube.public.home.banner_worker_cta') }}</span>
-                    </div>
-                </section>
-
-                {{-- Product readiness section --}}
-                <section id="readiness" class="section" style="padding-top: 0;">
-                    <div class="promo-block">
-                        <div class="promo-block__left">
-                            <h3>{{ __('bikube.public.home.readiness_title') }}</h3>
-                            <p>{{ __('bikube.public.home.readiness_body') }}</p>
-
-                            <div class="store-buttons">
-                                <span class="store-button" aria-disabled="true">{{ __('bikube.public.home.readiness_mobile_na') }}</span>
-                                <span class="store-button" aria-disabled="true">{{ __('bikube.public.home.readiness_partner_na') }}</span>
-                            </div>
-                        </div>
-
-                        <div class="promo-block__right">
-                            <div class="promo-card promo-card--phone" style="background-image: url('{{ asset('images/bikube/home/set1/img-12.png') }}')"></div>
-                            <div class="promo-card promo-card--panel" style="background-image: url('{{ asset('images/bikube/home/set1/img-13.png') }}')"></div>
-                        </div>
-                    </div>
-                </section>
-            </main>
-
-            {{-- Footer --}}
-            <footer id="footer" class="footer">
-                <div class="footer__inner">
-                    <div class="footer-grid">
-                        <div class="footer-col" style="grid-column: span 1.5;">
-                            <a href="/" class="brand" style="margin-bottom: 20px;">
-                                <span class="brand__mark"></span>
-                                <span>BiKuBe</span>
-                            </a>
-                            <p style="line-height: 1.6; font-size: 0.9rem;">{{ __('bikube.public.home.footer_tagline') }}</p>
-                        </div>
-
-                        <div class="footer-col">
-                            <h4>{{ __('bikube.public.home.footer_services_title') }}</h4>
-                            <div class="footer-links">
-                                <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'delivery-groceries']) }}">{{ __('bikube.public.home.footer_delivery') }}</a>
-                                <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'moving-home']) }}">{{ __('bikube.public.home.footer_moving') }}</a>
-                                <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'handyman-hourly']) }}">{{ __('bikube.public.home.footer_handyman') }}</a>
-                                <a href="{{ route('public.cms.service-page', ['serviceSlug' => 'eco-disposal']) }}">{{ __('bikube.public.home.footer_eco') }}</a>
-                            </div>
-                        </div>
-
-                        <div class="footer-col">
-                            <h4>{{ __('bikube.public.home.footer_status_title') }}</h4>
-                            <div class="footer-links">
-                                <a href="#readiness">{{ __('bikube.public.home.footer_platform') }}</a>
-                                <a href="#business">{{ __('bikube.public.home.footer_business') }}</a>
-                                <a href="/login">{{ __('bikube.public.home.footer_login') }}</a>
-                            </div>
-                        </div>
-
-                        <div class="footer-col">
-                            <h4>{{ __('bikube.public.home.footer_region_title') }}</h4>
-                            <div class="footer-contact">
-                                <div class="footer-contact__item">
-                                    <span class="footer-contact__icon">📍</span>
-                                    <span>Narvik, Norway</span>
-                                </div>
-                                <div class="footer-contact__item"><span>{{ __('bikube.public.home.footer_contact_na') }}</span></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="footer-bottom">
-                        <span>{{ __('bikube.public.home.footer_copy', ['year' => date('Y')]) }}</span>
-                        <div class="footer-legal">
-                            <span>{{ __('bikube.public.home.footer_legal_na') }}</span>
-                        </div>
-                    </div>
-                </div>
-            </footer>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+    <title>BiKuBe — локальная операционная система услуг</title>
+    <meta name="description" content="BiKuBe V1: доставка продуктов, поручения, крупногабарит и small moving help в Narvik/Ballangen. P1/P2 услуги показываются только как недоступные до проверки." />
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @endif
+</head>
+<body>
+
+@php
+$categories = [
+    ['title' => 'Доставка',               'image' => asset('images/bikube/home/v2/category-delivery.jpg'),    'href' => '/services/delivery'],
+    ['title' => 'Переезд под ключ',        'image' => asset('images/bikube/home/v2/category-moving.jpg'),    'href' => '/services/moving'],
+    ['title' => 'Мастер на час',           'image' => asset('images/bikube/home/v2/category-handyman.jpg'),  'href' => '/services/handyman'],
+    ['title' => 'Эко-утилизация',          'image' => asset('images/bikube/home/v2/category-eco.jpg'),       'href' => '/services/eco'],
+    ['title' => 'Социальная помощь',       'image' => asset('images/bikube/home/v2/category-social.jpg'),    'href' => '/services/social-help'],
+    ['title' => 'Индивидуальный помощник', 'image' => asset('images/bikube/home/v2/category-assistant.jpg'), 'href' => '/services/personal-task'],
+    ['title' => 'Эвакуатор',              'image' => asset('images/bikube/home/v2/category-tow.jpg'),        'href' => '/services/tow'],
+    ['title' => 'Доска объявлений',        'image' => asset('images/bikube/home/v2/category-classifieds.jpg'),'href' => '/classifieds'],
+    ['title' => 'IT & Маркетинг',          'image' => asset('images/bikube/home/v2/category-it.jpg'),        'href' => '/services/it'],
+    ['title' => 'GLF MaT',                'image' => asset('images/bikube/home/v2/category-food.jpg'),       'href' => '/services/food'],
+];
+
+$popularScenarios = [
+    ['title' => 'Доставка продуктов',       'image' => asset('images/bikube/home/v2/category-delivery.jpg'),    'href' => '/services/delivery'],
+    ['title' => 'Доставка готовых блюд',    'image' => asset('images/bikube/home/v2/category-food.jpg'),        'href' => '/services/food'],
+    ['title' => 'Крупногабаритная доставка','image' => asset('images/bikube/home/v2/category-moving.jpg'),      'href' => '/services/delivery'],
+    ['title' => 'Переезд квартиры',         'image' => asset('images/bikube/home/v2/category-moving.jpg'),      'href' => '/services/moving'],
+    ['title' => 'Сборка мебели',            'image' => asset('images/bikube/home/v2/category-handyman.jpg'),    'href' => '/services/handyman'],
+    ['title' => 'Вывоз мебели',             'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/services/eco'],
+    ['title' => 'Эвакуатор 24/7',           'image' => asset('images/bikube/home/v2/banner-roadside.png'),      'href' => '/services/tow'],
+    ['title' => 'Доставка из объявлений',   'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/classifieds'],
+];
+
+$benefits = [
+    ['title' => 'Прозрачные цены',      'text' => 'Без скрытых сборов и переплат'],
+    ['title' => 'Проверенные исполнители','text' => 'Учитываем отзывы и верификацию'],
+    ['title' => 'Онлайн-оплата',        'text' => 'Быстро и безопасно'],
+    ['title' => 'Поддержка 24/7',       'text' => 'Мы на связи круглосуточно'],
+    ['title' => 'Статус заказа live',   'text' => 'Контроль каждого этапа'],
+    ['title' => 'Локальный сервис',     'text' => 'Narvik, Ballangen, Ofoten'],
+];
+@endphp
+
+<div class="bk-home">
+    <header class="bk-header">
+        <div class="bk-nav">
+            <a class="bk-logo" href="/">
+                <span class="bk-logo-mark"></span>
+                <span>BiKuBe</span>
+            </a>
+            <nav class="bk-menu">
+                <a href="#services">Услуги</a>
+                <a href="#categories">Категории</a>
+                <a href="#how-it-works">Как это работает</a>
+                <a href="#business">Для бизнеса</a>
+                <a href="#partners">Партнёрам</a>
+                <a href="#contact">Контакты</a>
+            </nav>
+            <button class="bk-search" aria-label="Search">⌕</button>
+            <div class="bk-nav-actions">
+                @auth
+                    <a class="bk-btn bk-btn-ghost" href="/admin">Кабинет</a>
+                @else
+                    <a class="bk-btn bk-btn-ghost" href="/login">Войти</a>
+                @endauth
+                <a class="bk-btn bk-btn-primary" href="/services/delivery">Создать заказ</a>
+            </div>
         </div>
 
-        <script>
-            function bkScroll(id, direction) {
-                const row = document.getElementById(id);
-                if (!row) return;
-                row.scrollBy({ left: direction * 280, behavior: 'smooth' });
-            }
-        </script>
-    </body>
+        <section class="bk-hero">
+            <div class="bk-hero-copy">
+                <div class="bk-chip"><span class="bk-pin"></span>Narvik, Norway <span class="bk-flag">NO</span></div>
+                <h1>BiKuBe — локальная<br><span>операционная система услуг</span></h1>
+                <p>BiKuBe V1 запускает только безопасные городские сценарии: продукты, поручения, крупногабарит и small moving help. Остальные направления ждут юридической и операционной проверки.</p>
+                <div class="bk-hero-actions">
+                    <a class="bk-btn bk-btn-primary" href="#categories">Выбрать услугу</a>
+                    <a class="bk-btn bk-btn-dark" href="/become-worker">Стать партнёром</a>
+                </div>
+                <div class="bk-kpis">
+                    <div><strong>10+</strong><span>категорий</span></div>
+                    <div><strong>24/7</strong><span>поддержка</span></div>
+                    <div><strong>Безопасно</strong><span>онлайн-заказы</span></div>
+                    <div><strong>Локально</strong><span>исполнители Narvik</span></div>
+                </div>
+            </div>
+            <div class="bk-hero-art" aria-label="BiKuBe hero image"></div>
+        </section>
+    </header>
+
+    <main class="bk-main">
+        <section id="categories" class="bk-section">
+            <div class="bk-section-head">
+                <h2>Все категории услуг</h2>
+                <p>Выберите категорию и закажите услугу за пару кликов</p>
+            </div>
+            <div class="bk-categories-grid">
+                @foreach($categories as $index => $category)
+                    <a href="{{ $category['href'] }}" class="bk-category-card" style="--bg:url('{{ $category['image'] }}')">
+                        <span class="bk-category-num">{{ $index + 1 }}.</span>
+                        <span class="bk-category-title">{{ $category['title'] }}</span>
+                        <span class="bk-card-arrow">→</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+
+        <section id="services" class="bk-section">
+            <div class="bk-row-head">
+                <div>
+                    <h2>Популярные сценарии</h2>
+                    <p>Готовые решения для ваших задач</p>
+                </div>
+                <div class="bk-row-nav">
+                    <button type="button" onclick="bkScroll('bk-scenarios', -1)" aria-label="Назад">←</button>
+                    <button type="button" onclick="bkScroll('bk-scenarios', 1)" aria-label="Вперёд">→</button>
+                </div>
+            </div>
+            <div id="bk-scenarios" class="bk-horizontal">
+                @foreach($popularScenarios as $scenario)
+                    <a href="{{ $scenario['href'] }}" class="bk-scenario-card" style="--bg:url('{{ $scenario['image'] }}')">
+                        <span>{{ $scenario['title'] }}</span>
+                        <em>Заказать</em>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+
+        <section id="how-it-works" class="bk-section">
+            <div class="bk-section-head">
+                <h2>Как это работает</h2>
+            </div>
+            <div class="bk-steps">
+                <article>
+                    <span class="bk-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+                    </span>
+                    <div><h3>Выберите услугу</h3><p>Выберите категорию и укажите детали заказа.</p></div>
+                </article>
+                <article>
+                    <span class="bk-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5M10 13h7M10 17h5"/><circle cx="6" cy="18" r="3"/></svg>
+                    </span>
+                    <div><h3>Оформите заказ</h3><p>Укажите адрес, время и детали. Оплатите удобно.</p></div>
+                </article>
+                <article>
+                    <span class="bk-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.6-4 5-6 8-6s6.4 2 8 6"/><path d="m16 13 2 2 4-5"/></svg>
+                    </span>
+                    <div><h3>Мы назначим исполнителя</h3><p>Проверенный исполнитель примет ваш заказ.</p></div>
+                </article>
+                <article>
+                    <span class="bk-step-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 21s7-5.3 7-12a7 7 0 1 0-14 0c0 6.7 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/><path d="M7 21h10"/></svg>
+                    </span>
+                    <div><h3>Следите за выполнением</h3><p>Отслеживайте статус в реальном времени.</p></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="bk-section">
+            <div class="bk-section-head">
+                <h2>Почему выбирают BiKuBe</h2>
+            </div>
+            <div class="bk-benefits">
+                @foreach($benefits as $benefit)
+                    <article>
+                        <span class="bk-benefit-icon" aria-hidden="true">
+                            @switch($loop->index)
+                                @case(0)
+                                    <svg viewBox="0 0 24 24"><path d="M7 21h10M12 3v18M8 7h8M6 10l-3 6h6zm12 0-3 6h6z"/></svg>
+                                    @break
+                                @case(1)
+                                    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c1.5-4 4-6 7-6s5.5 2 7 6"/><path d="m16 12 2 2 4-5"/></svg>
+                                    @break
+                                @case(2)
+                                    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+                                    @break
+                                @case(3)
+                                    <svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M4 13v4a2 2 0 0 0 2 2h1v-7H6a2 2 0 0 0-2 1zm16 0v4a2 2 0 0 1-2 2h-1v-7h1a2 2 0 0 1 2 1z"/><path d="M14 21h2a4 4 0 0 0 4-4"/></svg>
+                                    @break
+                                @case(4)
+                                    <svg viewBox="0 0 24 24"><path d="M12 21s7-5.2 7-12A7 7 0 1 0 5 9c0 6.8 7 12 7 12z"/><path d="m9 9 2 2 4-4"/></svg>
+                                    @break
+                                @default
+                                    <svg viewBox="0 0 24 24"><path d="M12 2v20M4 7c5 0 8 3 8 8-5 0-8-3-8-8zm16 0c-5 0-8 3-8 8 5 0 8-3 8-8z"/></svg>
+                            @endswitch
+                        </span>
+                        <div>
+                            <h3>{{ $benefit['title'] }}</h3>
+                            <p>{{ $benefit['text'] }}</p>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="bk-section bk-split-grid">
+            <a href="/classifieds" class="bk-banner bk-banner-purple">
+                <h3>Доска объявлений + доставка</h3>
+                <p>Покупайте и продавайте легко. Мы доставим безопасно.</p>
+                <span>Перейти к объявлениям</span>
+            </a>
+            <a href="/services/tow" class="bk-banner bk-banner-orange">
+                <h3>Эвакуатор — не открыт в V1</h3>
+                <p>Круглосуточная помощь в Narvik и окрестностях.</p>
+                <span>Вызвать эвакуатор</span>
+            </a>
+        </section>
+
+        <section class="bk-section bk-split-grid">
+            <a href="/services/it" class="bk-banner bk-banner-blue bk-banner-image-ready">
+                <h3>IT & Маркетинг для бизнеса</h3>
+                <p>Сайты, брендинг, автоматизация, продвижение.</p>
+                <span>Подробнее об услугах</span>
+            </a>
+            <a href="/services/food" class="bk-banner bk-banner-food bk-banner-image-ready">
+                <h3>Доставка еды — не открыта в V1</h3>
+                <p>Авторские блюда, кейтеринг и доставка по Narvik.</p>
+                <span>Статус услуги</span>
+            </a>
+        </section>
+
+        <section id="business" class="bk-section bk-split-grid">
+            <a href="/register" class="bk-banner bk-banner-business bk-banner-image-ready">
+                <h3>Для бизнеса</h3>
+                <p>Корпоративные заказы, API-интеграции, аналитика и SLA.</p>
+                <span>Стать бизнес-клиентом</span>
+            </a>
+            <a id="partners" href="/become-worker" class="bk-banner bk-banner-partner bk-banner-image-ready">
+                <h3>Для партнёров и исполнителей</h3>
+                <p>Гибкий график, быстрые выплаты и поток заказов рядом.</p>
+                <span>Стать партнёром</span>
+            </a>
+        </section>
+
+        <section class="bk-section bk-control">
+            <div class="bk-control-left">
+                <h3>Всё под контролем</h3>
+                <p>Мобильное приложение для клиентов и партнёров. Управляйте заказами легко и удобно.</p>
+                <div class="bk-store-row">
+                    <a href="#" class="bk-store-btn">Загрузить в App Store</a>
+                    <a href="#" class="bk-store-btn">Доступно в Google Play</a>
+                    <div class="bk-qr">QR</div>
+                </div>
+            </div>
+            <div class="bk-control-right">
+                <article class="bk-control-card bk-control-phone" style="--bg:url('{{ asset('images/bikube/home/set1/img-12.png') }}')"></article>
+                <article class="bk-control-card bk-control-map" style="--bg:url('{{ asset('images/bikube/home/set1/img-14.png') }}')"></article>
+                <article class="bk-control-card bk-control-panel" style="--bg:url('{{ asset('images/bikube/home/set1/img-13.png') }}')"></article>
+            </div>
+        </section>
+    </main>
+
+    <footer id="contact" class="bk-footer">
+        <div class="bk-footer-grid">
+            <div>
+                <a class="bk-logo bk-logo-footer" href="/">
+                    <span class="bk-logo-mark"></span>
+                    <span>BiKuBe</span>
+                </a>
+                <p>GLF BiKuBe — локальная операционная система услуг для Narvik и Ofoten.</p>
+            </div>
+            <div>
+                <h4>Услуги</h4>
+                <a href="/services/delivery">Доставка</a>
+                <a href="/services/moving">Переезд</a>
+                <a href="/services/handyman">Мастер на час</a>
+                <a href="/services/eco">Эко-услуги — позже</a>
+            </div>
+            <div>
+                <h4>Компания</h4>
+                <a href="/">Каталог услуг</a>
+                <a href="/become-worker">Партнёрам</a>
+                <a href="/admin">Личный кабинет</a>
+                <a href="/classifieds">Объявления — позже</a>
+            </div>
+            <div>
+                <h4>Контакты</h4>
+                <a href="tel:+4773256678">+47 732 45 678</a>
+                <a href="mailto:support@bikube.no">support@bikube.no</a>
+                <span>Narvik, Norway</span>
+            </div>
+        </div>
+        <div class="bk-footer-bottom">
+            <span>© {{ date('Y') }} BiKuBe Ecosystem. All rights reserved.</span>
+            <div>
+                <a href="#">Политика конфиденциальности</a>
+                <a href="#">Пользовательское соглашение</a>
+            </div>
+        </div>
+    </footer>
+</div>
+
+<script>
+    function bkScroll(id, direction) {
+        const row = document.getElementById(id);
+        if (!row) return;
+        row.scrollBy({ left: direction * 320, behavior: 'smooth' });
+    }
+</script>
+
+<style>
+    html,
+    body {
+        max-width: 100%;
+        overflow-x: hidden;
+        margin: 0;
+        padding: 0;
+    }
+
+    .bk-home,
+    .bk-home * {
+        box-sizing: border-box;
+    }
+
+    .bk-home {
+        background:
+            radial-gradient(85% 70% at 50% 0%, rgba(16, 47, 101, 0.45) 0%, rgba(4, 10, 30, 0) 65%),
+            linear-gradient(180deg, #061326 0%, #041022 100%);
+        color: #f8fbff;
+        min-height: 100vh;
+        overflow-x: clip;
+        font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .bk-header, .bk-main, .bk-footer {
+        width: 100%;
+        padding-inline: 20px;
+        margin-inline: auto;
+        box-sizing: border-box;
+    }
+
+    .bk-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 10px 16px;
+        margin-top: 0;
+        border: 1px solid rgba(161, 196, 255, 0.12);
+        border-radius: 0 0 10px 10px;
+        background: rgba(4, 11, 28, 0.94);
+        backdrop-filter: blur(8px);
+        position: relative;
+        z-index: 30;
+    }
+
+    .bk-logo {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #f2f8ff;
+        font-weight: 800;
+        font-size: 30px;
+        line-height: 1;
+        text-decoration: none;
+        letter-spacing: -0.01em;
+    }
+
+    .bk-logo-mark {
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #9cd60b, #67a607);
+        box-shadow: 0 0 0 4px rgba(151, 219, 21, 0.16);
+        position: relative;
+    }
+
+    .bk-logo-mark::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 999px;
+        background: #061326;
+    }
+
+    .bk-menu {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+    }
+
+    .bk-menu a {
+        color: #cde2ff;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .bk-search {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid rgba(156, 192, 240, 0.25);
+        background: rgba(8, 20, 42, .75);
+        color: #d9ebff;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+    }
+
+    .bk-menu a:hover { color: #9ed11b; }
+
+    .bk-nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .bk-btn {
+        text-decoration: none;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 9px 16px;
+        border: 1px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all .2s ease;
+    }
+
+    .bk-btn-primary {
+        background: linear-gradient(135deg, #97d80f, #76b90e);
+        color: #041022;
+    }
+
+    .bk-btn-primary:hover { filter: brightness(1.06); }
+
+    .bk-btn-ghost {
+        border-color: rgba(255, 255, 255, 0.22);
+        color: #f3f8ff;
+        background: rgba(10, 23, 47, 0.45);
+    }
+
+    .bk-btn-dark {
+        border-color: rgba(145, 172, 205, 0.4);
+        color: #d6eaff;
+        background: rgba(8, 20, 41, 0.78);
+    }
+
+    .bk-hero {
+        margin-top: 0;
+        display: block;
+        min-height: 328px;
+        padding: 28px 28px 20px;
+        border: 1px solid rgba(130, 168, 225, 0.15);
+        border-radius: 0 0 14px 14px;
+        background-image:
+            linear-gradient(90deg, rgba(3, 11, 28, 0.96) 0%, rgba(3, 11, 28, 0.86) 35%, rgba(3, 11, 28, 0.16) 66%, rgba(3, 11, 28, 0.2) 100%),
+            linear-gradient(180deg, rgba(3, 11, 28, 0.08), rgba(3, 11, 28, 0.7)),
+            url('{{ asset('images/bikube/home/set1/img-05.png') }}');
+        background-size: cover;
+        background-position: center right;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .bk-hero-copy {
+        padding: 0;
+        width: min(900px, 56%);
+        position: relative;
+        z-index: 1;
+    }
+
+    .bk-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #def0ff;
+        border: 1px solid rgba(169, 203, 247, 0.38);
+        background: rgba(8, 23, 48, 0.8);
+        margin-bottom: 10px;
+    }
+
+    .bk-pin {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: #9bea16;
+        box-shadow: 0 0 0 4px rgba(155, 234, 22, .15);
+        display: inline-block;
+    }
+
+    .bk-flag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 18px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #ba1c2b 0 28%, #fff 28% 35%, #00205b 35% 65%, #fff 65% 72%, #ba1c2b 72%);
+        color: transparent;
+        font-size: 0;
+    }
+
+    .bk-hero-copy h1 {
+        margin: 0;
+        font-size: clamp(32px, 2.45vw, 44px);
+        line-height: 1.08;
+        font-weight: 850;
+        letter-spacing: -0.01em;
+        color: #f7fbff;
+    }
+
+    .bk-hero-copy h1 span {
+        color: #b8f829;
+    }
+
+    .bk-hero-copy h1::after {
+        content: "";
+        display: block;
+        width: 220px;
+        height: 5px;
+        margin-top: 8px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #9ada14, rgba(154, 218, 20, 0));
+    }
+
+    .bk-hero-copy p {
+        margin: 12px 0 0;
+        color: #b9d2ee;
+        font-size: 15px;
+        line-height: 1.4;
+        max-width: 610px;
+    }
+
+    .bk-hero-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+    }
+
+    .bk-kpis {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        max-width: 700px;
+    }
+
+    .bk-kpis > div {
+        background: rgba(8, 24, 49, 0.78);
+        border: 1px solid rgba(160, 195, 243, 0.2);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: grid;
+        gap: 4px;
+    }
+
+    .bk-kpis strong {
+        color: #c8f942;
+        font-size: 18px;
+        line-height: 1;
+    }
+
+    .bk-kpis span {
+        color: #c3d8f4;
+        font-size: 12px;
+        line-height: 1.25;
+    }
+
+    .bk-hero-art {
+        display: none;
+    }
+
+    .bk-main {
+        margin-top: 16px;
+        display: grid;
+        gap: 16px;
+    }
+
+    .bk-section {
+        border: 1px solid rgba(130, 168, 225, 0.18);
+        border-radius: 16px;
+        background: rgba(7, 20, 45, 0.68);
+        padding: 18px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .bk-section-head h2,
+    .bk-row-head h2 {
+        margin: 0;
+        font-size: clamp(24px, 2.3vw, 34px);
+        line-height: 1.05;
+        font-weight: 820;
+        color: #f2f8ff;
+    }
+
+    .bk-section-head p,
+    .bk-row-head p {
+        margin: 8px 0 0;
+        color: #a8c3e2;
+        font-size: 15px;
+    }
+
+    .bk-categories-grid {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .bk-category-card {
+        position: relative;
+        border-radius: 12px;
+        min-height: 138px;
+        padding: 12px;
+        min-width: 0;
+        width: 100%;
+        text-decoration: none;
+        color: #f3f8ff;
+        overflow: hidden;
+        border: 1px solid rgba(159, 194, 241, 0.18);
+        background-image:
+            linear-gradient(146deg, rgba(6, 20, 43, 0.28), rgba(6, 20, 43, 0.9)),
+            var(--bg);
+        background-size: cover;
+        background-position: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform .18s ease, border-color .18s ease;
+    }
+
+    .bk-category-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(167, 245, 44, 0.62);
+    }
+
+    .bk-category-num { font-size: 13px; color: #d9ecff; }
+    .bk-category-title { font-size: clamp(17px, 1.32vw, 22px); line-height: 1.06; font-weight: 720; max-width: 85%; }
+    .bk-card-arrow {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(8, 24, 49, .75);
+        color: #d9ff55;
+        border: 1px solid rgba(163, 240, 33, .36);
+        font-size: 15px;
+    }
+
+    .bk-row-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .bk-row-nav { display: inline-flex; gap: 8px; }
+    .bk-row-nav button {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        border: 1px solid rgba(160, 194, 239, 0.25);
+        color: #d8eafc;
+        background: rgba(5, 17, 40, 0.72);
+        cursor: pointer;
+        font-size: 18px;
+    }
+
+    .bk-horizontal {
+        margin-top: 12px;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(180px, 1fr);
+        gap: 10px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-behavior: smooth;
+        padding-bottom: 6px;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .bk-horizontal::-webkit-scrollbar { height: 8px; }
+    .bk-horizontal::-webkit-scrollbar-thumb { background: rgba(135, 170, 214, 0.33); border-radius: 999px; }
+
+    .bk-scenario-card {
+        min-height: 170px;
+        border-radius: 12px;
+        border: 1px solid rgba(156, 192, 245, 0.22);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        text-decoration: none;
+        color: #f4f9ff;
+        background-image:
+            linear-gradient(166deg, rgba(4, 16, 36, .2), rgba(4, 16, 36, .88)),
+            var(--bg);
+        background-size: cover;
+        background-position: center;
+    }
+
+    .bk-scenario-card span { font-size: clamp(16px, 1.35vw, 20px); line-height: 1.08; font-weight: 760; max-width: 190px; }
+    .bk-scenario-card em {
+        align-self: flex-start;
+        font-style: normal;
+        border-radius: 999px;
+        padding: 6px 12px;
+        background: rgba(161, 232, 39, .18);
+        border: 1px solid rgba(161, 232, 39, .55);
+        color: #cfff5f;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .bk-steps {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 22px;
+        align-items: center;
+        border: 1px solid rgba(146, 184, 236, .18);
+        border-radius: 12px;
+        background:
+            linear-gradient(180deg, rgba(7, 21, 47, .72), rgba(4, 14, 33, .78)),
+            radial-gradient(65% 120% at 35% 50%, rgba(99, 185, 36, .08), transparent 62%);
+        padding: 18px 18px;
+    }
+
+    .bk-steps article {
+        position: relative;
+        display: grid;
+        grid-template-columns: 58px minmax(0, 1fr);
+        gap: 14px;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .bk-steps article:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: -18px;
+        width: 28px;
+        border-top: 2px dotted rgba(171, 239, 44, .72);
+        transform: translateY(-50%);
+    }
+
+    .bk-steps article:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: -21px;
+        width: 7px;
+        height: 7px;
+        border-top: 2px solid rgba(171, 239, 44, .82);
+        border-right: 2px solid rgba(171, 239, 44, .82);
+        transform: translateY(-50%) rotate(45deg);
+    }
+
+    .bk-step-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #b8f829;
+        background:
+            radial-gradient(circle at 35% 28%, rgba(184, 248, 41, .28), transparent 42%),
+            rgba(42, 78, 18, .72);
+        border: 1px solid rgba(184, 248, 41, .34);
+        box-shadow: inset 0 0 0 6px rgba(4, 16, 35, .42), 0 0 28px rgba(136, 218, 20, .14);
+    }
+
+    .bk-step-icon svg {
+        width: 29px;
+        height: 29px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bk-steps h3 {
+        margin: 0;
+        font-size: clamp(15px, 1.05vw, 18px);
+        color: #f4fbff;
+        line-height: 1.12;
+    }
+
+    .bk-steps p { margin: 5px 0 0; color: #a8c4e3; font-size: 13px; line-height: 1.32; }
+
+    .bk-benefits {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        border: 1px solid rgba(146, 184, 236, .18);
+        border-radius: 12px;
+        background:
+            linear-gradient(180deg, rgba(7, 21, 47, .74), rgba(4, 14, 33, .82)),
+            radial-gradient(70% 130% at 45% 40%, rgba(91, 166, 48, .08), transparent 62%);
+        padding: 10px;
+    }
+
+    .bk-benefits article {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+        border: 1px solid rgba(157, 194, 246, 0.13);
+        background:
+            linear-gradient(145deg, rgba(14, 31, 57, .82), rgba(5, 17, 38, .86));
+        border-radius: 9px;
+        padding: 12px;
+        min-height: 104px;
+        min-width: 0;
+    }
+
+    .bk-benefit-icon {
+        width: 39px;
+        height: 39px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #b8f829;
+        border-radius: 10px;
+        background: rgba(36, 72, 22, .42);
+        box-shadow: inset 0 0 0 1px rgba(184, 248, 41, .18), 0 0 22px rgba(121, 215, 20, .08);
+    }
+
+    .bk-benefits article:nth-child(3n+1) .bk-benefit-icon,
+    .bk-benefits article:nth-child(4) .bk-benefit-icon {
+        color: #f7b52c;
+        background: rgba(99, 67, 17, .36);
+        box-shadow: inset 0 0 0 1px rgba(247, 181, 44, .18), 0 0 22px rgba(247, 181, 44, .08);
+    }
+
+    .bk-benefit-icon svg {
+        width: 27px;
+        height: 27px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bk-benefits h3 { margin: 0; font-size: clamp(14px, .98vw, 17px); line-height: 1.14; color: #f5fbff; }
+    .bk-benefits p { margin: 7px 0 0; color: #9fbcdc; font-size: 12px; line-height: 1.35; }
+
+    .bk-split-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .bk-banner {
+        min-height: 222px;
+        border-radius: 14px;
+        border: 1px solid rgba(155, 192, 247, 0.2);
+        padding: 16px;
+        min-width: 0;
+        text-decoration: none;
+        color: #f6fbff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+        overflow: hidden;
+        background-size: cover;
+        background-position: center;
+    }
+
+    .bk-banner::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(162deg, rgba(4, 16, 36, .12), rgba(4, 16, 36, .86));
+        pointer-events: none;
+    }
+
+    .bk-banner * { position: relative; z-index: 1; }
+    .bk-banner h3 { margin: 0; font-size: clamp(20px, 1.8vw, 28px); line-height: 1.08; max-width: 66%; }
+    .bk-banner p { margin: 8px 0 0; color: #d1e4f8; font-size: 14px; max-width: 58%; line-height: 1.35; }
+    .bk-banner-image-ready h3,
+    .bk-banner-image-ready p {
+        display: none;
+    }
+    .bk-banner-image-ready {
+        justify-content: flex-end;
+    }
+    .bk-banner span {
+        align-self: flex-start;
+        padding: 9px 14px;
+        border-radius: 10px;
+        background: rgba(8, 24, 49, .8);
+        border: 1px solid rgba(170, 241, 43, .45);
+        color: #d6ff59;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .bk-banner-purple { background-image: linear-gradient(135deg, rgba(94, 45, 184, .5), rgba(18, 41, 93, .35)), url('{{ asset('images/bikube/home/v2/category-classifieds.jpg') }}'); }
+    .bk-banner-orange { background-image: linear-gradient(135deg, rgba(167, 83, 11, .42), rgba(29, 54, 101, .22)), url('{{ asset('images/bikube/home/v2/banner-roadside.png') }}'); }
+    .bk-banner-blue { background-image: linear-gradient(135deg, rgba(17, 64, 168, .45), rgba(21, 74, 154, .2)), url('{{ asset('images/bikube/home/v2/banner-it.png') }}'); }
+    .bk-banner-food { background-image: linear-gradient(135deg, rgba(155, 96, 15, .38), rgba(31, 62, 106, .22)), url('{{ asset('images/bikube/home/v2/banner-glf-mat.png') }}'); }
+    .bk-banner-business { background-image: linear-gradient(135deg, rgba(24, 97, 155, .38), rgba(19, 52, 99, .2)), url('{{ asset('images/bikube/home/v2/banner-business.png') }}'); }
+    .bk-banner-partner { background-image: linear-gradient(135deg, rgba(51, 126, 42, .35), rgba(19, 52, 99, .2)), url('{{ asset('images/bikube/home/v2/banner-partners.png') }}'); }
+
+    .bk-control {
+        display: grid;
+        grid-template-columns: minmax(320px, 1.08fr) minmax(0, 2fr);
+        gap: 12px;
+        align-items: stretch;
+    }
+
+    .bk-control-left {
+        border: 1px solid rgba(153, 188, 234, .2);
+        border-radius: 12px;
+        background: linear-gradient(170deg, rgba(8, 23, 49, .9), rgba(5, 16, 37, .92));
+        padding: 18px;
+        display: grid;
+        align-content: start;
+        gap: 12px;
+    }
+
+    .bk-control-left h3 {
+        margin: 0;
+        font-size: clamp(26px, 2.3vw, 36px);
+        line-height: 1.05;
+        color: #f2f8ff;
+    }
+
+    .bk-control-left p {
+        margin: 0;
+        color: #a8c4e3;
+        font-size: 15px;
+        line-height: 1.4;
+    }
+
+    .bk-store-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .bk-store-btn {
+        text-decoration: none;
+        color: #f5fbff;
+        font-size: 13px;
+        font-weight: 700;
+        border: 1px solid rgba(151, 185, 232, .38);
+        background: rgba(8, 23, 49, .78);
+        border-radius: 10px;
+        padding: 10px 14px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .bk-store-btn:hover {
+        border-color: rgba(185, 248, 56, .55);
+        color: #d8ff5f;
+    }
+
+    .bk-qr {
+        width: 52px;
+        height: 52px;
+        border-radius: 8px;
+        border: 1px solid rgba(151, 185, 232, .4);
+        background:
+            linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.15) 75%),
+            linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.15) 75%),
+            #0a1b3a;
+        background-position: 0 0, 6px 6px;
+        background-size: 12px 12px;
+        color: #e5f1ff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .08em;
+    }
+
+    .bk-control-right {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .bk-control-card {
+        border-radius: 12px;
+        border: 1px solid rgba(150, 185, 233, .22);
+        background-image:
+            linear-gradient(180deg, rgba(7, 22, 48, .08), rgba(7, 22, 48, .52)),
+            var(--bg);
+        background-size: cover;
+        background-position: center;
+        min-height: 208px;
+        overflow: hidden;
+    }
+
+    .bk-control-phone { background-position: center top; }
+    .bk-control-map { background-position: center top; }
+    .bk-control-panel { background-position: center center; }
+
+    .bk-footer {
+        margin-top: 16px;
+        border: 1px solid rgba(130, 168, 225, 0.16);
+        border-radius: 16px;
+        background: rgba(5, 16, 37, 0.85);
+        padding: 18px;
+        margin-bottom: 16px;
+    }
+
+    .bk-footer-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1fr;
+        gap: 18px;
+        min-width: 0;
+    }
+
+    .bk-logo-footer { font-size: 26px; margin-bottom: 10px; }
+
+    .bk-footer h4 { margin: 4px 0 10px; font-size: 18px; color: #f4fbff; }
+    .bk-footer p { margin: 0; color: #a6c2e1; line-height: 1.5; font-size: 14px; max-width: 520px; }
+    .bk-footer a, .bk-footer span {
+        display: block;
+        text-decoration: none;
+        color: #c7ddf5;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+    .bk-footer a:hover { color: #ceff5e; }
+
+    .bk-footer-bottom {
+        border-top: 1px solid rgba(150, 185, 233, .2);
+        margin-top: 14px;
+        padding-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        color: #99b7d9;
+        font-size: 13px;
+    }
+
+    .bk-footer-bottom div {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .bk-footer-bottom a { display: inline; line-height: 1; }
+
+    @media (max-width: 1080px) {
+        .bk-menu { display: none; }
+        .bk-hero-copy { width: min(680px, 60%); }
+        .bk-categories-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .bk-benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .bk-control { grid-template-columns: 1fr; }
+        .bk-control-right { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .bk-steps {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px 28px;
+        }
+        .bk-steps article:nth-child(2)::after,
+        .bk-steps article:nth-child(2)::before {
+            display: none;
+        }
+    }
+
+    @media (max-width: 860px) {
+        .bk-nav { padding: 12px; }
+        .bk-logo { font-size: 24px; }
+        .bk-nav-actions { width: 100%; justify-content: flex-end; }
+        .bk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .bk-categories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .bk-split-grid { grid-template-columns: 1fr; }
+        .bk-benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .bk-control-right { grid-template-columns: 1fr 1fr; }
+        .bk-footer-grid { grid-template-columns: 1fr; }
+        .bk-banner p { max-width: 100%; }
+        .bk-search { display: none; }
+        .bk-hero {
+            min-height: auto;
+            padding: 24px 16px;
+            background-position: center;
+        }
+        .bk-hero-copy {
+            width: 100%;
+        }
+        .bk-steps {
+            grid-template-columns: 1fr;
+            padding: 16px;
+        }
+        .bk-steps article:not(:last-child)::after {
+            top: auto;
+            right: auto;
+            left: 29px;
+            bottom: -16px;
+            width: 1px;
+            height: 14px;
+            border-top: 0;
+            border-left: 2px dotted rgba(171, 239, 44, .72);
+            transform: none;
+        }
+        .bk-steps article:not(:last-child)::before {
+            display: none;
+        }
+    }
+
+    @media (max-width: 560px) {
+        .bk-header, .bk-main, .bk-footer { width: calc(100% - 16px); }
+        .bk-hero { padding: 12px; }
+        .bk-hero-copy h1 { font-size: 35px; }
+        .bk-hero-copy p { font-size: 16px; }
+        .bk-category-title { font-size: 18px; }
+        .bk-section-head h2, .bk-row-head h2 { font-size: 29px; }
+        .bk-benefits { grid-template-columns: 1fr; }
+        .bk-control-right { grid-template-columns: 1fr; }
+        .bk-control-card { min-height: 180px; }
+        .bk-benefits article {
+            min-height: auto;
+        }
+    }
+</style>
+
+</body>
 </html>

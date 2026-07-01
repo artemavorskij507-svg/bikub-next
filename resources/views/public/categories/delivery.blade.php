@@ -21,6 +21,10 @@ window.deliveryCommercePage = function(page) {
         searchError: null,
 
         get checkoutUrl() {
+            if (this.activeSegment === 'products') {
+                return '{{ route('public.categories.delivery') }}#popular-products';
+            }
+
             return '{{ url("services") }}/' + this.resolveScenario(this.activeSegment) + '/request';
         },
         get segmentList() { return Object.values(this.page.segments || {}); },
@@ -62,11 +66,15 @@ window.deliveryCommercePage = function(page) {
         resumeSlider() { this.pauseSlider(); this.timer = setInterval(() => this.nextSlide(), 5600); },
         restartSlider() { this.resumeSlider(); },
         resolveScenario(seg) {
-            if (seg === 'meals') return 'delivery-meals';
             if (seg === 'bulky') return 'delivery-bulky';
             return 'delivery-groceries';
         },
         goToOrder(scenario) {
+            if (scenario === 'delivery-groceries') {
+                document.getElementById('popular-products')?.scrollIntoView({behavior:'smooth'});
+                return;
+            }
+
             window.location.href = '{{ url("services") }}/' + scenario + '/request';
         },
         addToCart(product) {
@@ -255,13 +263,11 @@ html,body{margin:0;padding:0;font-family:Inter,ui-sans-serif,system-ui,sans-seri
 .delivery-segment.segment-bulky{background-position:center 30%}
 .delivery-segment:hover{transform:translateY(-4px)}
 .delivery-segment.segment-products.is-active,.delivery-segment.segment-products:hover{border-color:#bef264;box-shadow:0 0 24px rgba(163,230,53,.45)}
-.delivery-segment.segment-meals.is-active,.delivery-segment.segment-meals:hover{border-color:#f97316;box-shadow:0 0 24px rgba(249,115,22,.45)}
 .delivery-segment.segment-bulky.is-active,.delivery-segment.segment-bulky:hover{border-color:#a855f7;box-shadow:0 0 24px rgba(168,85,247,.45)}
 .delivery-segment::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,23,.05),rgba(2,6,23,.70))}
 .delivery-segment span{position:absolute;left:22px;right:22px;bottom:20px;z-index:1}
 .delivery-segment strong{display:block;font-size:24px;line-height:1.08;font-weight:1000;text-shadow:0 8px 22px rgba(0,0,0,.74)}
 .delivery-segment.segment-products strong::after{content:"→";float:right;color:#bef264;font-size:22px;font-weight:900}
-.delivery-segment.segment-meals strong::after{content:"→";float:right;color:#fdba74;font-size:22px;font-weight:900}
 .delivery-segment.segment-bulky strong::after{content:"→";float:right;color:#c084fc;font-size:22px;font-weight:900}
 .delivery-segment small{display:block;margin-top:7px;color:#ecfccb;font-size:13px;font-weight:800;text-shadow:0 6px 18px rgba(0,0,0,.72)}
 /* ── SECTIONS ── */
@@ -400,11 +406,11 @@ $page = [
     'segments' => [
         'products' => [
             'key' => 'products',
-            'label' => 'Products Delivery',
+            'label' => 'Grocery delivery',
             'subtitle' => 'Groceries from Norwegian stores',
             'eyebrow' => 'BiKuBe Grocery',
             'description' => 'Dagligvarer, husholdningsprodukter og daglige essensielle varer med nøysom pakking og ordrestatus.',
-            'cta_url' => route('public.orders.request', 'delivery-groceries'),
+            'cta_url' => route('public.categories.delivery').'#popular-products',
             'accent' => 'green',
             'category_image' => asset('images/bikube/delivery/category-products.jpg'),
             'slides' => [
@@ -424,49 +430,12 @@ $page = [
             'stores' => $storeCards ?: [],
 
         ],
-        'meals' => [
-            'key' => 'meals',
-            'label' => 'Ready Meals',
-            'subtitle' => 'Hot food from restaurants',
-            'eyebrow' => 'BiKuBe Mat',
-            'description' => 'Varm mat, restaurantmåltider og takeaway. ETA bekreftes av dispatcher etter bestilling.',
-            'cta_url' => route('public.orders.request', 'delivery-meals'),
-            'accent' => 'amber',
-            'category_image' => asset('images/bikube/delivery/category-meals.jpg'),
-            'slides' => [
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Varm restaurantmat, levert','image'=>asset('images/bikube/delivery/segments/meals/1.jpg'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Middag uten ventetid','image'=>asset('images/bikube/delivery/segments/meals/2.jpg'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Lunsj, sushi, grill og bowls','image'=>asset('images/bikube/delivery/segments/meals/3.jpg'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Fersk fra partnerkjøkken','image'=>asset('images/bikube/delivery/segments/meals/4.jpg'),'active'=>true],
-                ['eyebrow'=>'BiKuBe Levering','title'=>'Restaurantlevering i én kasse','image'=>asset('images/bikube/delivery/segments/meals/5.jpg'),'active'=>true],
-            ],
-            'products' => [
-                ['title'=>'Laksebowl','subtitle'=>'Ferdig varm','price'=>'229 NOK','old_price'=>null,'badge'=>'Kokkens valg','image'=>asset('images/bikube/delivery/products-real/salmon-bowl.jpg')],
-                ['title'=>'Sushisett','subtitle'=>'18 biter','price'=>'289 NOK','old_price'=>null,'badge'=>'Populær','image'=>asset('images/bikube/delivery/products-real/sushi-set.jpg')],
-                ['title'=>'Pasta Carbonara','subtitle'=>'Porsjon','price'=>'189 NOK','old_price'=>null,'badge'=>'Varm','image'=>asset('images/bikube/delivery/products-real/pasta.jpg')],
-                ['title'=>'Kyllinggrill','subtitle'=>'Restaurantmåltid','price'=>'249 NOK','old_price'=>null,'badge'=>'Hit','image'=>asset('images/bikube/delivery/products-real/grill.jpg')],
-                ['title'=>'Tom Yum Suppe','subtitle'=>'500 ml','price'=>'169 NOK','old_price'=>null,'badge'=>'Ny','image'=>asset('images/bikube/delivery/products-real/sushi-set.jpg')],
-                ['title'=>'Burger Combo','subtitle'=>'Menyvalg','price'=>'199 NOK','old_price'=>null,'badge'=>'Rask','image'=>asset('images/bikube/delivery/products-real/grill.jpg')],
-            ],
-            'promos' => [
-                ['title'=>'Middag i kveld','subtitle'=>'Ferdigmat og restaurantmat','image'=>asset('images/bikube/delivery/segments/meals/1.jpg')],
-                ['title'=>'Kokkens utvalg','subtitle'=>'Utvalgte varme retter i nærheten','image'=>asset('images/bikube/delivery/segments/meals/3.jpg')],
-                ['title'=>'Rask lunsj','subtitle'=>'Send bestilling — dispatcher bekrefter ETA','image'=>asset('images/bikube/delivery/segments/meals/4.jpg')],
-            ],
-            'stores' => [
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/1.jpg'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/2.jpg'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/3.jpg'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/4.jpg'),'label'=>'Confirm pickup in order form'],
-                ['name'=>'Partner setup','logo'=>asset('images/bikube/delivery/segments/meals/5.jpg'),'label'=>'Confirm pickup in order form'],
-            ],
-        ],
         'bulky' => [
             'key' => 'bulky',
             'label' => 'Bulky Delivery',
-            'subtitle' => 'Large goods and home items',
+            'subtitle' => 'Manual quote for large goods',
             'eyebrow' => 'BiKuBe Cargo',
-            'description' => 'Møbler, hvitevarer og store gjenstander med håndtering, planlagte slots og kundebekreftelse.',
+            'description' => 'Manual quote required for bulky goods. Dispatcher checks size, weight, stairs, helpers, vehicle fit and safety before price/payment.',
             'cta_url' => route('public.orders.request', 'delivery-bulky'),
             'accent' => 'violet',
             'category_image' => asset('images/bikube/delivery/category-bulky.jpg'),
@@ -516,6 +485,9 @@ $page = [
 if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
     $page = app(\App\Services\PublicSite\DeliveryPageAssembler::class)->assemble($builderPageData, $page);
 }
+
+unset($page['segments']['meals']);
+$page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $page['segments']) ? $page['default_segment'] : 'products';
 @endphp
 
 <script>window.__deliveryPage = {!! json_encode($page, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};</script>
@@ -550,7 +522,6 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2C8.7 2 6 4.7 6 8c0 5 6 13 6 13s6-8 6-13c0-3.3-2.7-6-6-6Z"/><circle cx="12" cy="8" r="2"/></svg> Narvik
                 </a>
                 <a href="#popular-products" @click.prevent="setSegment('products')">{{ __('bikube.delivery.nav_products') }}</a>
-                <a href="#popular-products" @click.prevent="setSegment('meals')">{{ __('bikube.delivery.nav_meals') }}</a>
                 <a href="#popular-products" @click.prevent="setSegment('bulky')">{{ __('bikube.delivery.nav_bulky') }}</a>
                 <a href="#delivery-support">{{ __('bikube.delivery.nav_support') }}</a>
             </nav>
@@ -575,11 +546,11 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         <div class="delivery-hero__copy">
             <p class="delivery-eyebrow" x-text="currentSlide.eyebrow || activeSegmentData.eyebrow"></p>
             <h1>{{ __('bikube.delivery.hero_title_line1') }}<br>{{ __('bikube.delivery.hero_title_line2') }}</h1>
-            <p class="delivery-lead">{{ __('bikube.delivery.hero_lead') }}</p>
+            <p class="delivery-lead">Groceries from local stores and bulky delivery requests for Narvik/Ballangen. Restaurant meals are not open in BiKuBe V1.</p>
             <ul class="delivery-hero-benefits">
-                <li>{{ __('bikube.delivery.hero_bullet_1') }}</li>
-                <li>{{ __('bikube.delivery.hero_bullet_2') }}</li>
-                <li>{{ __('bikube.delivery.hero_bullet_3') }}</li>
+                <li>Real grocery catalog</li>
+                <li>Bulky delivery by manual quote</li>
+                <li>Status updates after real operational events</li>
             </ul>
             <div class="delivery-cta-row">
                 <button type="button" class="delivery-btn delivery-btn--primary delivery-btn--large"
@@ -612,7 +583,6 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
                     :class="{
                         'is-active': activeSegment === segment.key,
                         'segment-products': segment.key === 'products',
-                        'segment-meals': segment.key === 'meals',
                         'segment-bulky': segment.key === 'bulky'
                     }"
                     :style="`background-image: url('${segment.category_image || currentSlide.image}')`"
@@ -642,7 +612,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         <section id="popular-products" class="delivery-section reveal is-visible">
             <div class="delivery-heading">
                 <div>
-                    <h2 x-text="activeSegment === 'meals' ? '{{ __('bikube.delivery.section_popular_meals') }}' : (activeSegment === 'bulky' ? '{{ __('bikube.delivery.section_popular_bulky') }}' : '{{ __('bikube.delivery.section_popular_products') }}')"></h2>
+                    <h2 x-text="activeSegment === 'bulky' ? '{{ __('bikube.delivery.section_popular_bulky') }}' : '{{ __('bikube.delivery.section_popular_products') }}'"></h2>
                     <p x-text="activeSegmentData.description"></p>
                 </div>
                 <div class="delivery-tabs">
@@ -814,7 +784,7 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
             <div class="delivery-heading">
                 <div>
                     <h2>{{ __('bikube.delivery.section_stores') }}</h2>
-                    <p x-text="activeSegment === 'meals' ? '{{ __('bikube.delivery.stores_desc_meals') }}' : (activeSegment === 'bulky' ? '{{ __('bikube.delivery.stores_desc_bulky') }}' : '{{ __('bikube.delivery.stores_desc_products') }}')"></p>
+                    <p x-text="activeSegment === 'bulky' ? '{{ __('bikube.delivery.stores_desc_bulky') }}' : '{{ __('bikube.delivery.stores_desc_products') }}'"></p>
                 </div>
                 <button type="button" class="delivery-btn delivery-btn--soft"
                     @click="goToOrder(resolveScenario(activeSegment))">{{ __('bikube.delivery.stores_open_btn') }}</button>
@@ -852,12 +822,11 @@ if (!empty($builderPageData) && ($builderPageData['_source'] ?? '') === 'db') {
         <footer class="delivery-footer">
             <div class="delivery-footer__brand">
                 <img src="{{ asset('images/bikube/delivery/logo-delivery.svg') }}" alt="BiKuBe Delivery">
-                <p>{{ __('bikube.delivery.footer_tagline') }}</p>
+                <p>Local grocery delivery and bulky manual quote requests for Narvik/Ballangen.</p>
             </div>
             <div>
                 <h4>{{ __('bikube.delivery.footer_services') }}</h4>
                 <a href="#" @click.prevent="setSegment('products')">{{ __('bikube.delivery.nav_products') }}</a>
-                <a href="#" @click.prevent="setSegment('meals')">{{ __('bikube.delivery.nav_meals') }}</a>
                 <a href="#" @click.prevent="setSegment('bulky')">{{ __('bikube.delivery.nav_bulky') }}</a>
             </div>
             <div>

@@ -1,270 +1,156 @@
 @extends('public.layouts.app')
 @section('content')
-<article class="bkb-request-page">
-
-    <header class="bkb-request-hero">
-        <p class="eyebrow">{{ __('bikube.public.request.eyebrow') }}</p>
-        <h1>{{ $scenario->title }}</h1>
-        <p class="subtitle">{{ __('bikube.public.request.subtitle') }}</p>
-
-        {{-- Honest payment blocker --}}
-        <div class="bkb-request-blocker">
-            <span class="bkb-request-blocker__icon">⚠️</span>
-            <span>{{ __('bikube.public.request.payment_not_connected') }}</span>
-        </div>
+@php
+    $quoteContext = $quoteContext ?? [];
+    $serviceSlug = $scenario->slug;
+    $taskOptions = $quoteContext['task_options'] ?? [];
+    $skipScenarioFields = [
+        'pickup_address', 'dropoff_address', 'item_description', 'task_description', 'item_weight_estimate', 'floor_pickup', 'floor_dropoff',
+        'elevator_available', 'rooms_count', 'inventory_notes',
+    ];
+@endphp
+<article>
+    <header class="content-hero manual-quote-hero manual-quote-hero--{{ $serviceSlug }}">
+        <p class="eyebrow">{{ $quoteContext['hero_kicker'] ?? 'Manual quote request' }}</p>
+        <h1>{{ $quoteContext['service_label'] ?? $scenario->title }}</h1>
+        <p class="subtitle">{{ $quoteContext['hero_summary'] ?? ($quoteContext['manual_review_copy'] ?? 'Dispatcher manually reviews this request before quote, payment reservation or assignment.') }}</p>
     </header>
 
-    @if ($errors->any())
-        <div class="bkb-form-errors" role="alert">
-            <p class="bkb-form-errors__title">{{ __('bikube.public.request.errors_title') }}</p>
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
+    <div class="content-body manual-quote-intro">
+        <p><strong>Manual review:</strong> {{ $quoteContext['next_step_copy'] ?? 'BiKuBe will review the details and contact you before execution.' }}</p>
+        <p><strong>Not a paid booking yet:</strong> dispatcher must confirm price and availability first. Payment is not reserved from this form.</p>
+        <p><strong>BiKuBe V1 safety:</strong> {{ $quoteContext['blocked_goods_copy'] ?? 'Blocked categories are not accepted.' }}</p>
+        @if(!empty($quoteContext['above_fold_cards']))
+            <div class="manual-quote-cards" aria-label="Service options">
+                @foreach($quoteContext['above_fold_cards'] as $card)
+                    <article>
+                        <strong>{{ $card['title'] }}</strong>
+                        <span>{{ $card['body'] }}</span>
+                    </article>
                 @endforeach
-            </ul>
-        </div>
-    @endif
-
-    @if ($scenario->fields->isEmpty())
-        <div class="bkb-form-errors">
-            {{ __('bikube.public.request.no_fields') }}
-        </div>
-    @else
-        <form class="bkb-request-form" method="POST" action="{{ route('public.orders.store', $scenario->slug) }}">
-            @csrf
-
-            {{-- Contact section --}}
-            <fieldset class="bkb-fieldset">
-                <legend class="bkb-fieldset__legend">{{ __('bikube.public.request.section_contact') }}</legend>
-                <div class="bkb-field-grid">
-                    <label class="bkb-label">
-                        {{ __('bikube.public.request.field_name') }} <span class="bkb-required" aria-hidden="true">*</span>
-                        <input
-                            class="bkb-input"
-                            name="customer_name"
-                            required
-                            maxlength="255"
-                            value="{{ old('customer_name') }}"
-                            placeholder="{{ __('bikube.public.request.field_name_placeholder') }}"
-                        >
-                    </label>
-                    <label class="bkb-label">
-                        {{ __('bikube.public.request.field_email') }}
-                        <input
-                            class="bkb-input"
-                            type="email"
-                            name="customer_email"
-                            maxlength="255"
-                            value="{{ old('customer_email') }}"
-                            placeholder="{{ __('bikube.public.request.field_email_placeholder') }}"
-                        >
-                    </label>
-                    <label class="bkb-label">
-                        {{ __('bikube.public.request.field_phone') }}
-                        <input
-                            class="bkb-input"
-                            type="tel"
-                            name="customer_phone"
-                            maxlength="50"
-                            value="{{ old('customer_phone') }}"
-                            placeholder="{{ __('bikube.public.request.field_phone_placeholder') }}"
-                        >
-                    </label>
-                </div>
-                <p class="bkb-field-hint">{{ __('bikube.public.request.contact_hint') }}</p>
-            </fieldset>
-
-            {{-- Dynamic scenario fields --}}
-            <fieldset class="bkb-fieldset">
-                <legend class="bkb-fieldset__legend">{{ __('bikube.public.request.section_details') }}</legend>
-                <div class="bkb-field-grid">
-                    @foreach ($scenario->fields as $field)
-                        @php($name  = "intake[{$field->field_key}]")
-                        @php($value = old("intake.{$field->field_key}"))
-
-                        @if ($field->type === 'textarea')
-                            <label class="bkb-label bkb-label--full">
-                                {{ $field->label }}
-                                @if ($field->required)<span class="bkb-required" aria-hidden="true">*</span>@endif
-                                <textarea
-                                    class="bkb-input bkb-input--textarea"
-                                    name="{{ $name }}"
-                                    maxlength="5000"
-                                    @required($field->required)
-                                >{{ $value }}</textarea>
-                            </label>
-
-                        @elseif ($field->type === 'boolean')
-                            <label class="bkb-label bkb-label--checkbox">
-                                <input type="hidden"   name="{{ $name }}" value="0">
-                                <input type="checkbox" name="{{ $name }}" value="1" @checked((string) $value === '1')>
-                                <span>{{ $field->label }}</span>
-                            </label>
-
-                        @elseif ($field->type === 'select')
-                            <label class="bkb-label">
-                                {{ $field->label }}
-                                @if ($field->required)<span class="bkb-required" aria-hidden="true">*</span>@endif
-                                <select class="bkb-input bkb-input--select" name="{{ $name }}" @required($field->required)>
-                                    <option value="">{{ __('bikube.public.request.select_placeholder') }}</option>
-                                    @foreach (($field->options ?? []) as $optionValue => $optionLabel)
-                                        <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>
-                                            {{ $optionLabel }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </label>
-
-                        @else
-                            <label class="bkb-label">
-                                {{ $field->label }}
-                                @if ($field->required)<span class="bkb-required" aria-hidden="true">*</span>@endif
-                                <input
-                                    class="bkb-input"
-                                    type="{{ match($field->type) { 'email' => 'email', 'phone' => 'tel', 'number' => 'number', 'date' => 'date', 'datetime' => 'datetime-local', default => 'text' } }}"
-                                    name="{{ $name }}"
-                                    value="{{ $value }}"
-                                    @required($field->required)
-                                    @if ($field->type === 'number') step="any" @else maxlength="500" @endif
-                                >
-                            </label>
-                        @endif
-                    @endforeach
-                </div>
-            </fieldset>
-
-            {{-- Notes --}}
-            <fieldset class="bkb-fieldset">
-                <legend class="bkb-fieldset__legend">{{ __('bikube.public.request.section_notes') }}</legend>
-                <label class="bkb-label">
-                    {{ __('bikube.public.request.field_notes') }}
-                    <textarea
-                        class="bkb-input bkb-input--textarea"
-                        name="customer_notes"
-                        maxlength="5000"
-                        placeholder="{{ __('bikube.public.request.field_notes_placeholder') }}"
-                    >{{ old('customer_notes') }}</textarea>
-                </label>
-            </fieldset>
-
-            {{-- Submit --}}
-            <div class="bkb-request-submit">
-                <button type="submit" class="bkb-submit-btn">
-                    {{ __('bikube.public.request.submit') }}
-                </button>
-                <p class="bkb-submit-hint">{{ __('bikube.public.request.submit_hint') }}</p>
             </div>
+        @endif
+        @if(!empty($quoteContext['checklist']))
+            <div class="manual-quote-checklist">
+                <strong>{{ $serviceSlug === 'moving-home' ? 'V1 limits / required details' : 'Quote checklist' }}</strong>
+                <ul>
+                    @foreach($quoteContext['checklist'] as $item)
+                        <li>{{ $item }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    </div>
+
+    @if(session('status'))<div class="content-body"><p>{{ session('status') }}</p></div>@endif
+    @if($errors->any())<div class="form-errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+
+    @if($scenario->fields->isEmpty())
+        <div class="form-errors">Scenario intake fields are not configured yet.</div>
+    @else
+        <form class="request-form" method="POST" action="{{ route('public.orders.store', $scenario->slug) }}">
+            @csrf
+            <fieldset>
+                <legend>Contact details</legend>
+                <label>Name<input name="customer_name" required maxlength="255" value="{{ old('customer_name') }}"></label>
+                <label>Email<input type="email" name="customer_email" maxlength="255" value="{{ old('customer_email') }}"></label>
+                <label>Phone<input type="tel" name="customer_phone" maxlength="50" value="{{ old('customer_phone') }}"></label>
+            </fieldset>
+
+            <fieldset>
+                <legend>Manual quote type</legend>
+                <label>Request type <span aria-hidden="true">*</span>
+                    <select name="intake[task_type]" required>
+                        <option value="">Select request type</option>
+                        @foreach($taskOptions as $optionValue => $optionLabel)
+                            <option value="{{ $optionValue }}" @selected(old('intake.task_type') === $optionValue)>{{ $optionLabel }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                @if($serviceSlug === 'personal-task-errand')
+                    <label>Store name, if this is store pickup<input name="intake[store_name]" maxlength="255" value="{{ old('intake.store_name') }}" placeholder="Biltema, POWER, Elkjøp, Jysk..."></label>
+                    <label>Product link or item number<textarea name="intake[product_link_or_item_number]" maxlength="1000" placeholder="Paste product link or item number. No official store API/partnership is claimed.">{{ old('intake.product_link_or_item_number') }}</textarea></label>
+                    <label>Estimated item price (NOK)<input type="number" step="any" min="0" name="intake[estimated_item_price]" value="{{ old('intake.estimated_item_price') }}"></label>
+                @endif
+            </fieldset>
+
+            <fieldset>
+                <legend>Addresses and timing</legend>
+                @if($serviceSlug !== 'personal-task-errand')
+                    <label>Pickup address <span aria-hidden="true">*</span><input name="intake[pickup_address]" required maxlength="500" value="{{ old('intake.pickup_address') }}"></label>
+                    <label>Drop-off address <span aria-hidden="true">*</span><input name="intake[dropoff_address]" required maxlength="500" value="{{ old('intake.dropoff_address') }}"></label>
+                @endif
+
+                @foreach($scenario->fields as $field)
+                    @continue(in_array($field->field_key, $skipScenarioFields, true))
+                    @php($name = "intake[{$field->field_key}]")
+                    @php($value = old("intake.{$field->field_key}"))
+                    @if($field->type === 'textarea')
+                        <label>{{ $field->label }} @if($field->required)<span aria-hidden="true">*</span>@endif
+                            <textarea name="{{ $name }}" maxlength="5000" @required($field->required)>{{ $value }}</textarea>
+                        </label>
+                    @else
+                        <label>{{ $field->label }} @if($field->required)<span aria-hidden="true">*</span>@endif
+                            <input
+                                type="{{ match($field->type) { 'email' => 'email', 'phone' => 'tel', 'number' => 'number', 'date' => 'date', 'datetime' => 'datetime-local', default => 'text' } }}"
+                                name="{{ $name }}"
+                                value="{{ $value }}"
+                                @required($field->required)
+                                @if($field->type === 'number') step="any" @else maxlength="500" @endif
+                            >
+                        </label>
+                    @endif
+                @endforeach
+            </fieldset>
+
+            @if($serviceSlug === 'delivery-bulky')
+                <fieldset>
+                    <legend>Bulky item details</legend>
+                    <label>Item description <span aria-hidden="true">*</span><textarea name="intake[item_description]" required maxlength="5000">{{ old('intake.item_description') }}</textarea></label>
+                    <label>Dimensions, if known<input name="intake[item_dimensions]" maxlength="500" value="{{ old('intake.item_dimensions') }}" placeholder="Example: 180 x 80 x 70 cm"></label>
+                    <label>Estimated weight (kg)<input type="number" step="any" min="0" name="intake[item_weight_estimate]" value="{{ old('intake.item_weight_estimate') }}"></label>
+                    <label>Number of items<input type="number" min="1" max="99" name="intake[number_of_items]" value="{{ old('intake.number_of_items') }}"></label>
+                    <label>Helpers needed<input name="intake[helpers_needed]" maxlength="255" value="{{ old('intake.helpers_needed') }}" placeholder="Unknown / one helper / two helpers"></label>
+                    <label>Stairs / elevator notes<textarea name="intake[stairs_elevator_notes]" maxlength="1000">{{ old('intake.stairs_elevator_notes') }}</textarea></label>
+                    <label>Fragile / disassembly notes<textarea name="intake[fragile_disassembly_notes]" maxlength="1000">{{ old('intake.fragile_disassembly_notes') }}</textarea></label>
+                </fieldset>
+            @endif
+
+            @if($serviceSlug === 'moving-home')
+                <fieldset>
+                    <legend>Small moving details</legend>
+                    <label>Inventory / what needs moving <span aria-hidden="true">*</span><textarea name="intake[inventory_notes]" required maxlength="5000">{{ old('intake.inventory_notes') }}</textarea></label>
+                    <label>Rooms / size estimate<input type="number" step="any" min="0" name="intake[rooms_count]" value="{{ old('intake.rooms_count') }}"></label>
+                    <label>Helpers needed<input name="intake[helpers_needed]" maxlength="255" value="{{ old('intake.helpers_needed') }}"></label>
+                    <label>Stairs / elevator notes<textarea name="intake[stairs_elevator_notes]" maxlength="1000">{{ old('intake.stairs_elevator_notes') }}</textarea></label>
+                    <label>Fragile / disassembly notes<textarea name="intake[fragile_disassembly_notes]" maxlength="1000">{{ old('intake.fragile_disassembly_notes') }}</textarea></label>
+                    <label class="request-checkbox"><input type="checkbox" name="intake[small_move_confirm]" value="1" required @checked(old('intake.small_move_confirm'))><span>I confirm this is a small move request, not a large moving company/truck &gt;3.5t job.</span></label>
+                </fieldset>
+            @endif
+
+            @if($serviceSlug === 'personal-task-errand')
+                <fieldset>
+                    <legend>Errand / pickup details</legend>
+                    <label>Pickup or task address<input name="intake[pickup_address]" maxlength="500" value="{{ old('intake.pickup_address') }}"></label>
+                    <label>Drop-off address, if needed<input name="intake[dropoff_address]" maxlength="500" value="{{ old('intake.dropoff_address') }}"></label>
+                    <label>Task description <span aria-hidden="true">*</span><textarea name="intake[task_description]" required maxlength="5000">{{ old('intake.task_description') }}</textarea></label>
+                    <label>Photos or extra item notes<textarea name="intake[fragile_disassembly_notes]" maxlength="1000">{{ old('intake.fragile_disassembly_notes') }}</textarea></label>
+                </fieldset>
+            @endif
+
+            <fieldset>
+                <legend>Safety and quote confirmation</legend>
+                <label>Additional notes<textarea name="customer_notes" maxlength="5000">{{ old('customer_notes') }}</textarea></label>
+                <label class="request-checkbox"><input type="checkbox" name="intake[blocked_goods_confirm]" value="1" required @checked(old('intake.blocked_goods_confirm'))><span>I confirm this request does not include blocked categories.</span></label>
+                <label class="request-checkbox"><input type="checkbox" name="intake[manual_quote_confirm]" value="1" required @checked(old('intake.manual_quote_confirm'))><span>I understand this is manual review only. Dispatcher confirms price and availability before execution/payment.</span></label>
+            </fieldset>
+
+            <button type="submit">Submit manual quote request</button>
         </form>
     @endif
-
 </article>
-
 <style>
-.bkb-request-page {
-    max-width: 46rem;
-    margin: 0 auto;
-    padding: 0 0 4rem;
-}
-.bkb-request-hero { margin-bottom: 2rem; }
-.bkb-request-hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 950; line-height: 1.05; margin: .5rem 0 1rem; letter-spacing: -.02em; color: #fff; }
-.bkb-request-blocker {
-    display: flex;
-    align-items: flex-start;
-    gap: .6rem;
-    margin-top: 1rem;
-    padding: .75rem 1rem;
-    background: rgba(255, 200, 60, .07);
-    border: 1px solid rgba(255, 200, 60, .25);
-    border-radius: 8px;
-    font-size: .85rem;
-    color: #d4ae5c;
-    line-height: 1.5;
-}
-.bkb-request-blocker__icon { flex-shrink: 0; font-size: 1rem; }
-
-.bkb-form-errors {
-    margin-bottom: 1.5rem;
-    padding: 1rem 1.2rem;
-    background: rgba(255, 100, 100, .08);
-    border: 1px solid rgba(255, 100, 100, .3);
-    border-radius: 8px;
-    color: #ff9c9c;
-    font-size: .9rem;
-}
-.bkb-form-errors__title { font-weight: 800; margin: 0 0 .5rem; }
-.bkb-form-errors ul { margin: 0; padding-left: 1.2rem; }
-.bkb-form-errors li { margin-bottom: .3rem; }
-
-.bkb-request-form { display: flex; flex-direction: column; gap: 1.5rem; }
-
-.bkb-fieldset {
-    border: 1px solid rgba(137, 165, 194, .18);
-    border-radius: 14px;
-    background: rgba(8, 24, 40, .7);
-    padding: 1.6rem;
-    margin: 0;
-}
-.bkb-fieldset__legend {
-    color: #33e49d;
-    font-size: .75rem;
-    font-weight: 950;
-    text-transform: uppercase;
-    letter-spacing: .1em;
-    padding: 0 .5rem;
-}
-.bkb-field-grid {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-    margin-top: 1rem;
-}
-.bkb-label {
-    display: flex;
-    flex-direction: column;
-    gap: .4rem;
-    font-size: .88rem;
-    font-weight: 700;
-    color: #c8dde8;
-}
-.bkb-label--full { grid-column: 1 / -1; }
-.bkb-label--checkbox { flex-direction: row; align-items: center; gap: .6rem; cursor: pointer; }
-.bkb-required { color: #ff9c9c; margin-left: .15rem; }
-.bkb-input {
-    width: 100%;
-    border: 1px solid rgba(100, 140, 175, .25);
-    border-radius: 8px;
-    background: rgba(4, 14, 28, .9);
-    color: #f0f7ff;
-    padding: .7rem .9rem;
-    font-size: .9rem;
-    font-family: inherit;
-    transition: border-color .2s;
-    outline: none;
-}
-.bkb-input:focus { border-color: rgba(51, 228, 157, .5); box-shadow: 0 0 0 3px rgba(51, 228, 157, .08); }
-.bkb-input--textarea { min-height: 8rem; resize: vertical; }
-.bkb-input--select { cursor: pointer; }
-.bkb-field-hint { margin-top: .8rem; font-size: .8rem; color: #6b8299; line-height: 1.5; }
-
-.bkb-request-submit { display: flex; flex-direction: column; gap: .75rem; }
-.bkb-submit-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 3.2rem;
-    padding: 0 2rem;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #1ab07e, #0b7657);
-    color: #fff;
-    font-weight: 850;
-    font-size: 1rem;
-    border: 1px solid rgba(47, 229, 157, .5);
-    cursor: pointer;
-    transition: filter .2s, transform .2s;
-    box-shadow: 0 12px 36px rgba(23, 207, 142, .2);
-    align-self: flex-start;
-}
-.bkb-submit-btn:hover { filter: brightness(1.1); transform: translateY(-2px); }
-.bkb-submit-hint { font-size: .8rem; color: #6b8299; line-height: 1.5; }
+.manual-quote-hero{border-left:4px solid var(--accent);padding-left:1rem}.manual-quote-intro{display:grid;gap:1rem}.manual-quote-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.75rem;margin-top:.35rem}.manual-quote-cards article,.manual-quote-checklist{border:1px solid var(--line);border-radius:.85rem;background:rgba(37,220,145,.07);padding:.9rem}.manual-quote-cards strong{display:block;color:var(--text);font-size:1rem}.manual-quote-cards span{display:block;color:var(--muted);font-size:.92rem;margin-top:.25rem}.manual-quote-checklist strong{display:block;color:var(--accent);margin-bottom:.45rem}.manual-quote-checklist ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.35rem .9rem;margin:0;padding-left:1.1rem;color:#d9e4e8}.manual-quote-hero--delivery-bulky + .manual-quote-intro .manual-quote-cards article{background:rgba(255,184,77,.08)}.manual-quote-hero--moving-home + .manual-quote-intro .manual-quote-cards article{background:rgba(80,170,255,.08)}
 </style>
 @endsection

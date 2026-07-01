@@ -41,12 +41,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 Route::get('/p/{slug}', [PublicCmsController::class, 'page'])->name('public.cms.page');
 Route::get('/services', [PublicCmsController::class, 'servicesIndex'])->name('public.services.index');
 Route::get('/services/social-help', fn () => view('public.social'))->name('public.social');
-Route::get('/classifieds', fn () => view('public.classifieds'))->name('public.classifieds-landing');
-    Route::get('/services/food', fn () => view('public.food'))->name('public.food');
-    Route::get('/services/tow', fn () => view('public.tow'))->name('public.tow');
-    Route::get('/services/personal-task', fn () => view('public.personal-task'))->name('public.personal-task');
-Route::get('/services/moving', fn () => view('public.moving'))->name('public.moving');
-Route::get('/services/eco', fn () => view('public.eco'))->name('public.eco');
+Route::get('/classifieds', [PublicCmsController::class, 'unavailableCategory'])->name('public.classifieds-landing');
+Route::get('/services/food', [PublicCmsController::class, 'unavailableCategory'])->name('public.food');
+Route::get('/services/tow', [PublicCmsController::class, 'unavailableCategory'])->name('public.tow');
+Route::get('/services/personal-task', [PublicCmsController::class, 'personalTaskCategory'])->name('public.personal-task');
+Route::get('/services/moving', [PublicCmsController::class, 'movingCategory'])->name('public.moving');
+Route::get('/services/eco', [PublicCmsController::class, 'unavailableCategory'])->name('public.eco');
 Route::get('/services/it', fn () => view('public.wash'))->name('public.wash');
 Route::get('/services/{serviceSlug}', [PublicCmsController::class, 'servicePage'])->name('public.cms.service-page');
 Route::get('/services/{serviceSlug}/request', [PublicOrderRequestController::class, 'create'])->name('public.orders.request');
