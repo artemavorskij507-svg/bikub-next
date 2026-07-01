@@ -13,12 +13,19 @@
         <div class="legal-draft-warning">
             ⚠ <strong>DRAFT — NOT LEGALLY VERIFIED.</strong>
             This privacy policy has not been reviewed by a Norwegian lawyer or Data Protection Officer.
-            Do not treat this as a final GDPR-compliant document.
+            Do not treat this as a final GDPR-compliant document or legal guarantee.
             Owner must verify all sections and confirm technical implementations before accepting real paying customers.
         </div>
 
+        <h2>0. Controller details — current verified state</h2>
+        <p><strong>Platform name:</strong> BiKuBe.</p>
+        <p><strong>Pilot area:</strong> Narvik / Ballangen, Norway.</p>
+        <p><strong>Public privacy contact:</strong> <a href="mailto:support@bikube.no">support@bikube.no</a>.</p>
+        <p><strong>Legal controller/entity details:</strong> not yet published in this pilot draft. Owner must insert verified legal entity name, organisation number and registered address before accepting a paid public customer.</p>
+        <p><strong>GDPR status:</strong> BiKuBe has basic access controls and privacy-aware design, but a formal GDPR compliance review is not completed. This policy is not a final compliance guarantee.</p>
+
         <h2>1. Who we are</h2>
-        <p>BiKuBe is a local service coordination platform operating in Narvik and Ballangen, Norway. Questions about this policy: <a href="mailto:support@bikube.no">support@bikube.no</a></p>
+        <p>BiKuBe is a local service coordination platform operating in Narvik and Ballangen, Norway. Questions about this draft policy: <a href="mailto:support@bikube.no">support@bikube.no</a></p>
         <p><strong>NEEDS OWNER VERIFY:</strong> Legal entity name, organisation number and registered address must be added here before public launch.</p>
 
         <h2>2. What data we collect</h2>

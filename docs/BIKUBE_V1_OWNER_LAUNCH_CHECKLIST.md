@@ -8,6 +8,10 @@
 
 ## SECTION A — Legal and compliance (BEFORE first real customer)
 
+- [ ] **A0. Real company data inserted**
+  Add verified legal name, organisation number, registered address, support email and optional real monitored phone to Terms, Privacy and footer. Do not launch real paid customer flow with placeholders.
+
+
 - [ ] **A1. Legal entity verified**
   Confirm company name, organisation number and registered address.
   Add to Terms of Service and Privacy Policy.
@@ -45,7 +49,7 @@
 
 - [ ] **B2. Support contact published**
   Verify `support@bikube.no` is active, monitored and responds within agreed SLA.
-  Phone number on footer (`+47 732 45 678`) must be a working number.
+  No public phone number is currently verified. If owner wants phone support, add only a real monitored number. Do not publish placeholder phone numbers.
 
 - [ ] **B3. Weight and size limits published**
   Define and publish maximum weight (e.g. 100 kg) and maximum dimensions

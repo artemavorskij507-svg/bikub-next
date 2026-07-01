@@ -17,6 +17,14 @@
             Owner must verify all sections before accepting the first real paying customer.
         </div>
 
+
+        <h2>0. Operator details — current verified state</h2>
+        <p><strong>Platform name:</strong> BiKuBe.</p>
+        <p><strong>Pilot area:</strong> Narvik / Ballangen, Norway.</p>
+        <p><strong>Public support contact:</strong> <a href="mailto:support@bikube.no">support@bikube.no</a>.</p>
+        <p><strong>Legal entity / organisation number / registered address:</strong> not yet published in this pilot draft. This is a real-customer launch blocker. Owner must insert verified company details before accepting a paid public customer.</p>
+        <p><strong>Current legal status statement:</strong> this document is a pilot draft for owner review. It is not a final consumer contract until legal entity, organisation number, address, terms version and legal/accounting review are completed.</p>
+
         <h2>1. Service description</h2>
         <p>BiKuBe provides a local delivery coordination service for large and bulky items in the Narvik and Ballangen area of Norway. The service operates on a <strong>manual quote basis only</strong>. No instant booking, automatic pricing or guaranteed delivery time is offered in the V1 pilot period.</p>
 
@@ -86,12 +94,28 @@
             <li>False or inaccurate information may result in order cancellation without refund of any processing costs.</li>
         </ul>
 
-        <h2>9. Contact</h2>
+
+        <h2>9. Platform use / service agreement</h2>
+        <p>BiKuBe gives the customer a limited, non-exclusive right to use the platform to request local services, review quotes, reserve payment and communicate about an order. This is not a software licence for resale, copying or commercial reuse of BiKuBe systems, design, content or code.</p>
+        <p>The customer may not misuse the platform, submit false requests, attempt to access other customers' orders, bypass payment flows, scrape private data, or use BiKuBe to coordinate prohibited goods or services.</p>
+        <p>BiKuBe may block, cancel or manually review requests that appear unsafe, fraudulent, incomplete, outside pilot area, or outside V1 scope.</p>
+
+        <h2>10. What must be approved before first real customer</h2>
+        <ul>
+            <li>Verified legal entity name, organisation number and registered address</li>
+            <li>Norwegian lawyer review of Terms and Privacy Policy</li>
+            <li>Accountant/MVA review</li>
+            <li>Transport and goods-in-transit insurance review</li>
+            <li>Final cancellation/refund policy</li>
+            <li>Worker agreement and insurance/liability verification</li>
+        </ul>
+
+        <h2>11. Contact</h2>
         <p>For questions about your order or these terms: <a href="mailto:support@bikube.no">support@bikube.no</a></p>
         <p>BiKuBe operates from Narvik, Norway.</p>
 
         <div class="legal-draft-warning" style="margin-top:2rem">
-            <strong>DRAFT STATUS:</strong> This document requires review by a Norwegian lawyer and accountant before BiKuBe accepts real paying customers.
+            <strong>DRAFT STATUS:</strong> This document requires verified company details plus review by a Norwegian lawyer and accountant before BiKuBe accepts real paying customers.
             Sections marked NEEDS VERIFY are placeholders only.
         </div>
     </div>

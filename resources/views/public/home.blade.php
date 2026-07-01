@@ -281,9 +281,9 @@ $benefits = [
             </div>
             <div>
                 <h4>Контакты</h4>
-                <a href="tel:+4773256678">+47 732 45 678</a>
                 <a href="mailto:support@bikube.no">support@bikube.no</a>
-                <span>Narvik, Norway</span>
+                <span>Support: contact BiKuBe before confirming a delivery if anything is unclear.</span>
+                <span>Narvik / Ballangen pilot, Norway</span>
             </div>
         </div>
         <div class="bk-footer-bottom">
