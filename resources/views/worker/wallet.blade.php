@@ -1,5 +1,5 @@
 @extends('worker.layout')
-@section('title', 'Finances')
+@section('title', __('bikube.wallet.title'))
 @section('content')
 <style>
 /* ── Ledger rows ── */
@@ -115,13 +115,13 @@
 
 <div class="worker-page-head">
     <div>
-        <p class="worker-hero-eyebrow">Settlement</p>
-        <h1>Finances</h1>
-        <p class="muted">Settlement ledger, earnings summary and payout readiness. No balance is held — each entry maps to a completed order.</p>
+        <p class="worker-hero-eyebrow">{{ __('bikube.wallet.eyebrow') }}</p>
+        <h1>{{ __('bikube.wallet.title') }}</h1>
+        <p class="muted">{{ __('bikube.wallet.description') }}</p>
     </div>
     <div class="actions">
-        <a class="btn" href="{{ route('worker.payout-profile.show') }}">Payout profile</a>
-        <a class="btn" href="{{ route('worker.payout-reviews.index') }}">Tax &amp; identity</a>
+        <a class="btn" href="{{ route('worker.payout-profile.show') }}">{{ __('bikube.wallet.payout_profile') }}</a>
+        <a class="btn" href="{{ route('worker.payout-reviews.index') }}">{{ __('bikube.wallet.tax_identity') }}</a>
     </div>
 </div>
 
@@ -131,12 +131,12 @@
         <div class="vcard-top">
             <div>
                 <div class="vcard-logo">BiKuBe</div>
-                <div class="vcard-type">расчётный журнал</div>
+                <div class="vcard-type">{{ __('bikube.wallet.card_type') }}</div>
             </div>
             <div class="vcard-chip"></div>
         </div>
         <div class="vcard-mid">
-            <div class="vcard-balance-label">К выплате</div>
+            <div class="vcard-balance-label">{{ __('bikube.wallet.ready_to_pay') }}</div>
             <div class="vcard-balance">
                 @php
                     $parts = explode('.', number_format($readyAmount, 2, '.', ' '));
@@ -162,14 +162,14 @@
 
 {{-- ── Bar chart: График выплат ── --}}
 <div class="chart-section">
-    <h3>График выплат</h3>
+    <h3>{{ __('bikube.wallet.chart_title') }}</h3>
     <div class="chart-container">
         @php
             $chartEntries = $entries->whereNotNull('worker_amount')->where('worker_amount', '>', 0)->take(20);
             $maxAmt = $chartEntries->max('worker_amount') ?: 1;
         @endphp
         @if($chartEntries->isEmpty())
-            <div class="chart-empty">Нет данных за период</div>
+            <div class="chart-empty">{{ __('bikube.wallet.chart_empty') }}</div>
         @else
             <div class="chart-bars">
                 @foreach($chartEntries as $ce)
@@ -185,9 +185,9 @@
                 @endforeach
             </div>
             <div class="chart-legend">
-                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--green)"></div> Ready</div>
-                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--blue)"></div> Paid</div>
-                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--amber)"></div> Blocked</div>
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--green)"></div> {{ __('bikube.wallet.legend_ready') }}</div>
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--blue)"></div> {{ __('bikube.wallet.legend_paid') }}</div>
+                <div class="chart-legend-item"><div class="chart-legend-dot" style="background:var(--amber)"></div> {{ __('bikube.wallet.legend_blocked') }}</div>
             </div>
         @endif
     </div>
@@ -197,31 +197,31 @@
 @php $profileStatus = $payoutProfile['profile']?->status ?? 'missing'; @endphp
 <div class="kpi-grid" style="margin-bottom:1rem">
     <div class="kpi-card" style="--kpi-accent:var(--green);--kpi-color:var(--green)">
-        <div class="kpi-label">К выплате</div>
+        <div class="kpi-label">{{ __('bikube.wallet.kpi_ready') }}</div>
         <div class="kpi-value">{{ number_format($readyAmount, 2) }}</div>
-        <div class="kpi-sub">NOK · одобренные записи</div>
+        <div class="kpi-sub">{{ __('bikube.wallet.kpi_ready_sub') }}</div>
     </div>
     <div class="kpi-card" style="--kpi-accent:var(--blue);--kpi-color:var(--blue)">
-        <div class="kpi-label">Выплачено</div>
+        <div class="kpi-label">{{ __('bikube.wallet.kpi_paid') }}</div>
         <div class="kpi-value">{{ number_format($paidAmount, 2) }}</div>
-        <div class="kpi-sub">NOK · всего выплачено</div>
+        <div class="kpi-sub">{{ __('bikube.wallet.kpi_paid_sub') }}</div>
     </div>
     <div class="kpi-card" style="--kpi-accent:{{ $blockedCount > 0 ? 'var(--amber)' : 'var(--line)' }};--kpi-color:{{ $blockedCount > 0 ? 'var(--amber)' : 'var(--muted)' }}">
-        <div class="kpi-label">Заблокировано</div>
+        <div class="kpi-label">{{ __('bikube.wallet.kpi_blocked') }}</div>
         <div class="kpi-value">{{ $blockedCount }}</div>
-        <div class="kpi-sub">Ожидает решения</div>
+        <div class="kpi-sub">{{ __('bikube.wallet.kpi_blocked_sub') }}</div>
     </div>
     <div class="kpi-card" style="--kpi-accent:{{ $profileStatus === 'approved' ? 'var(--green)' : ($profileStatus === 'missing' ? 'var(--danger)' : 'var(--amber)') }};--kpi-color:{{ $profileStatus === 'approved' ? 'var(--green)' : ($profileStatus === 'missing' ? 'var(--danger)' : 'var(--amber)') }}">
-        <div class="kpi-label">Профиль выплаты</div>
+        <div class="kpi-label">{{ __('bikube.wallet.kpi_profile') }}</div>
         <div class="kpi-value" style="font-size:1.15rem;margin-top:.35rem">{{ ucfirst(str_replace('_', ' ', $profileStatus)) }}</div>
-        <div class="kpi-sub">Готовность к выплате</div>
+        <div class="kpi-sub">{{ __('bikube.wallet.kpi_profile_sub') }}</div>
     </div>
 </div>
 
 <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:1rem;align-items:start">
     {{-- Ledger --}}
     <article class="worker-card">
-        <h3 style="margin:0 0 .9rem;font-size:.92rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:950">Settlement ledger</h3>
+        <h3 style="margin:0 0 .9rem;font-size:.92rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:950">{{ __('bikube.wallet.ledger_title') }}</h3>
         <div class="ledger-list">
             @forelse($entries as $entry)
             @php
@@ -235,7 +235,7 @@
                 <div class="ledger-icon {{ in_array($st,['ready']) ? 'ready' : (in_array($st,['paid']) ? 'paid' : 'blocked') }}">{{ $icon }}</div>
                 <div>
                     <p class="ledger-num">{{ $entry->entry_number }}</p>
-                    <strong style="font-size:.88rem">Order #{{ $entry->order_id }}</strong>
+                    <strong style="font-size:.88rem">{{ __('bikube.wallet.order_label') }} #{{ $entry->order_id }}</strong>
                     <div style="margin-top:.3rem">
                         <span class="ledger-status s-{{ $st }}">{{ ucfirst(str_replace('_',' ',$st)) }}</span>
                     </div>
@@ -255,28 +255,28 @@
             <div class="worker-empty">
                 <div>
                     <i style="display:grid;width:4.2rem;height:4.2rem;place-items:center;border-radius:999px;background:rgba(148,163,184,.1);font-style:normal;font-size:1.8rem;margin:0 auto 1rem">₿</i>
-                    <h3>No entries yet</h3>
-                    <p class="muted">Complete your first assignment and it will appear here once settlement is calculated.</p>
+                    <h3>{{ __('bikube.wallet.empty_title') }}</h3>
+                    <p class="muted">{{ __('bikube.wallet.empty_desc') }}</p>
                 </div>
             </div>
             @endforelse
         </div>
         @if(count($entries) >= 20)
-        <p class="muted" style="font-size:.78rem;margin:.85rem 0 0;text-align:center">Showing 20 most recent entries.</p>
+        <p class="muted" style="font-size:.78rem;margin:.85rem 0 0;text-align:center">{{ __('bikube.wallet.showing_recent') }}</p>
         @endif
 
-        {{-- ── История выплат ── --}}
+        {{-- ── Payout history ── --}}
         @php $paidEntries = $entries->where('status', 'paid'); @endphp
         @if($paidEntries->isNotEmpty())
         <div class="history-section">
-            <h3>История выплат</h3>
+            <h3>{{ __('bikube.wallet.history_title') }}</h3>
             <table class="history-table">
                 <thead>
                     <tr>
-                        <th>Дата</th>
-                        <th>Заказ</th>
-                        <th style="text-align:right">Сумма</th>
-                        <th>Статус</th>
+                        <th>{{ __('bikube.wallet.history_date') }}</th>
+                        <th>{{ __('bikube.wallet.history_order') }}</th>
+                        <th style="text-align:right">{{ __('bikube.wallet.history_amount') }}</th>
+                        <th>{{ __('bikube.wallet.history_status') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -288,7 +288,7 @@
                             {{ number_format((float)($pe->worker_amount ?? 0), 2) }}
                             <span style="font-size:.68rem;color:var(--muted);font-weight:500">{{ $pe->currency ?? 'NOK' }}</span>
                         </td>
-                        <td><span class="ledger-status s-paid">Paid</span></td>
+                        <td><span class="ledger-status s-paid">{{ __('bikube.wallet.status_paid') }}</span></td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -301,9 +301,9 @@
     <div class="grid">
         {{-- Payout readiness --}}
         <article class="worker-card" @if(!$payoutProfile['ready']) style="border-color:rgba(251,113,133,.28)" @endif>
-            <h3 style="margin:0 0 .6rem;font-size:.9rem">Payout readiness</h3>
+            <h3 style="margin:0 0 .6rem;font-size:.9rem">{{ __('bikube.wallet.readiness_title') }}</h3>
             @if($payoutProfile['ready'])
-                <p style="color:var(--green);font-size:.84rem;margin:0 0 .75rem">✓ Payout profile is approved and ready.</p>
+                <p style="color:var(--green);font-size:.84rem;margin:0 0 .75rem">✓ {{ __('bikube.wallet.readiness_ok') }}</p>
             @else
                 @if(($payoutProfile['blockers'] ?? []))
                 <div class="blocker-list">
@@ -315,19 +315,19 @@
             @endif
             <div class="actions" style="margin-top:.85rem">
                 <a class="btn {{ $payoutProfile['ready'] ? '' : 'primary' }}" href="{{ route('worker.payout-profile.show') }}" style="font-size:.82rem">
-                    {{ $payoutProfile['ready'] ? 'View payout profile' : 'Fix payout profile' }}
+                    {{ $payoutProfile['ready'] ? __('bikube.wallet.view_profile') : __('bikube.wallet.fix_profile') }}
                 </a>
             </div>
         </article>
 
         {{-- How earnings work --}}
         <article class="worker-card" style="border-color:rgba(85,217,255,.18)">
-            <h3 style="margin:0 0 .6rem;font-size:.9rem;color:var(--blue)">How settlement works</h3>
-            <div class="kv"><span>Created</span><small>Calculated from completed order evidence</small></div>
-            <div class="kv"><span>Blocked</span><small>Awaiting payment capture or compliance</small></div>
-            <div class="kv"><span>Ready</span><small>Approved, queued for next payout cycle</small></div>
-            <div class="kv"><span>Paid</span><small>Transferred to your payout profile</small></div>
-            <p class="muted" style="font-size:.75rem;margin:.75rem 0 0">Settlement amounts are only visible once a worker settlement rule has been approved for your account and attached order type.</p>
+            <h3 style="margin:0 0 .6rem;font-size:.9rem;color:var(--blue)">{{ __('bikube.wallet.how_title') }}</h3>
+            <div class="kv"><span>{{ __('bikube.wallet.how_created') }}</span><small>{{ __('bikube.wallet.how_created_desc') }}</small></div>
+            <div class="kv"><span>{{ __('bikube.wallet.how_blocked') }}</span><small>{{ __('bikube.wallet.how_blocked_desc') }}</small></div>
+            <div class="kv"><span>{{ __('bikube.wallet.how_ready') }}</span><small>{{ __('bikube.wallet.how_ready_desc') }}</small></div>
+            <div class="kv"><span>{{ __('bikube.wallet.how_paid') }}</span><small>{{ __('bikube.wallet.how_paid_desc') }}</small></div>
+            <p class="muted" style="font-size:.75rem;margin:.75rem 0 0">{{ __('bikube.wallet.how_footnote') }}</p>
         </article>
     </div>
 </div>

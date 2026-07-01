@@ -3,15 +3,19 @@
     $assignment = $order->activeDispatchAssignment() ?? $order->dispatchAssignments->first();
     $assignmentStatus = $assignment?->status;
     $intake = $order->metadata['intake'] ?? [];
-    $pickup = $intake['pickup_address'] ?? $intake['vehicle_location'] ?? $intake['task_location'] ?? null;
-    $dropoff = $intake['dropoff_address'] ?? $intake['destination_address'] ?? null;
+    $isGrocery = Str::startsWith($order->service_scenario_key, 'delivery.groceries');
+    $deliveryAddress = $order->metadata['delivery_address'] ?? null;
+    $pickup = $isGrocery ? null : ($intake['pickup_address'] ?? $intake['vehicle_location'] ?? $intake['task_location'] ?? null);
+    $dropoff = $isGrocery ? $deliveryAddress : ($intake['dropoff_address'] ?? $intake['destination_address'] ?? null);
+    $itemCount = $order->relationLoaded('items') ? $order->items->count() : null;
     $serviceTitle = $order->scenario?->title ?? Str::of($order->service_scenario_key)->replace(['.', '_', '-'], ' ')->title();
     $quote = $order->priceQuotes->first();
-    $price = $quote?->total_nok;
+    $price = $quote?->total_nok ?? ($isGrocery ? ($order->metadata['authorized_total'] ?? $order->estimated_total) : null);
     $currency = $quote?->currency ?? $order->currency ?? 'NOK';
     $paymentStatus = $order->payment_status?->value ?? (is_string($order->payment_status ?? null) ? $order->payment_status : null);
     $window = $intake['delivery_window'] ?? $order->scheduled_at?->format('d.m H:i') ?? null;
     $contactPhone = $intake['contact_phone'] ?? $order->customer_phone ?? null;
+    $contactEmail = $order->customer_email ?? null;
 
     $variant = $variant ?? match (true) {
         in_array($st, ['accepted', 'in_progress'], true) || $assignmentStatus === 'accepted' => 'active',
@@ -99,20 +103,30 @@
                 </div>
             </div>
 
-            <div class="ov2-timeline" aria-label="Pickup and drop-off">
-                <div class="ov2-timeline-row">
-                    <span class="ov2-pin" aria-hidden="true">●</span>
-                    <div><span>PICKUP</span><strong>{{ $pickup ?: 'Pickup address not provided' }}</strong></div>
+            @if($isGrocery)
+                <div class="ov2-timeline" aria-label="Delivery destination">
+                    <div class="ov2-timeline-row">
+                        <span class="ov2-pin" aria-hidden="true">◆</span>
+                        <div><span>DELIVER TO</span><strong>{{ $dropoff ?: 'Delivery address not provided' }}</strong></div>
+                    </div>
                 </div>
-                <div class="ov2-timeline-row">
-                    <span class="ov2-pin" aria-hidden="true">◆</span>
-                    <div><span>DROP-OFF</span><strong>{{ $dropoff ?: 'Drop-off address not provided' }}</strong></div>
+            @else
+                <div class="ov2-timeline" aria-label="Pickup and drop-off">
+                    <div class="ov2-timeline-row">
+                        <span class="ov2-pin" aria-hidden="true">●</span>
+                        <div><span>PICKUP</span><strong>{{ $pickup ?: 'Pickup address not provided' }}</strong></div>
+                    </div>
+                    <div class="ov2-timeline-row">
+                        <span class="ov2-pin" aria-hidden="true">◆</span>
+                        <div><span>DROP-OFF</span><strong>{{ $dropoff ?: 'Drop-off address not provided' }}</strong></div>
+                    </div>
                 </div>
-            </div>
+            @endif
 
             <div class="ov2-meta-strip">
+                @if($isGrocery)<span>{{ $itemCount !== null ? $itemCount.' item(s)' : 'Item count unavailable' }}</span>@endif
                 <span>{{ $window ? 'Window '.$window : 'Window unavailable' }}</span>
-                @if($contactPhone)<span>Contact available</span>@endif
+                @if($contactPhone || $contactEmail)<span>Contact available</span>@else<span>No contact on file (guest)</span>@endif
                 @if($completedAt && $visualVariant === 'completed')<span>Completed {{ $completedAt->format('d.m H:i') }}</span>@endif
             </div>
         </div>

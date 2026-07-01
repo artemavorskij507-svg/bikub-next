@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Catalog\KassalCatalogService;
@@ -19,27 +20,56 @@ class WorkerShoppingController extends Controller
     {
         $this->assertGroceryOrder($order, $request);
 
-        $order->load(['items', 'scenario', 'priceQuotes']);
+        $order->load(['items', 'scenario', 'priceQuotes', 'events']);
         $quote = $order->latestPriceQuote();
 
         $allowedSpend  = $order->estimated_total ?? $quote?->total ?? 0;
         $spentSoFar    = $this->spentSoFar($order);
         $remainingBudget = max(0, $allowedSpend - $spentSoFar);
 
+        $meta       = $order->metadata ?? [];
+        $recipient  = $meta['delivery_recipient'] ?? [];
+        $geo        = $meta['delivery_geo'] ?? null;
+        $deliveryAddress = $meta['delivery_address'] ?? null;
+
+        $storeNames = $order->items->pluck('metadata.store_name')->filter()->unique()->values()->all();
+
+        $city = null;
+        if ($deliveryAddress) {
+            $parts = array_map('trim', explode(',', $deliveryAddress));
+            $city  = end($parts) ?: null;
+        }
+
         return view('worker.shopping.session', [
-            'order'           => $order,
-            'items'           => $order->items,
-            'allowedSpend'    => $allowedSpend,
-            'spentSoFar'      => $spentSoFar,
-            'remainingBudget' => $remainingBudget,
-            'allFound'        => $this->allFound($order),
-            'scanRouteBase'   => route('worker.shopping.scan', $order),
+            'order'             => $order,
+            'items'             => $order->items,
+            'allowedSpend'      => $allowedSpend,
+            'spentSoFar'        => $spentSoFar,
+            'remainingBudget'   => $remainingBudget,
+            'allFound'          => $this->allFound($order),
+            'scanRouteBase'     => route('worker.shopping.scan', $order),
+            'timeline'          => $this->buildTimeline($order),
+            'statusLabel'       => $this->statusLabel($order->status),
+            'scenarioLabel'     => $this->scenarioLabel($order),
+            'locationLabel'     => ($city ?: 'Narvik') . ', Norway',
+            'recipientName'     => $recipient['name'] ?? $order->customer_name,
+            'recipientPhone'    => $recipient['phone'] ?? $order->customer_phone,
+            'deliveryAddress'   => $deliveryAddress,
+            'deliveryNotes'     => $meta['delivery_notes'] ?? null,
+            'mapsUrl'           => $this->mapsUrl($geo, $deliveryAddress),
+            'storeLabel'        => $storeNames ? implode(', ', $storeNames) : '—',
+            'paymentLabel'      => $this->paymentLabel($order->payment_status),
+            'unreadNotifications' => $request->user()->unreadNotifications()->count(),
         ]);
     }
 
     /**
      * EAN lookup — called when worker types/scans a barcode.
      * Returns JSON: product name, price, match status vs expected item.
+     *
+     * If no item_id is given, the matching order item is resolved
+     * automatically by comparing the scanned EAN against every item's
+     * expected EAN (matches the "scan first, item auto-confirms" flow).
      */
     public function scan(Request $request, Order $order)
     {
@@ -56,14 +86,24 @@ class WorkerShoppingController extends Controller
         if (!$product) {
             return response()->json([
                 'found'   => false,
-                'message' => 'Product not found in Kassal database for EAN: ' . $ean,
+                'message' => 'Штрихкод не найден в базе Kassal: ' . $ean,
                 'ean'     => $ean,
             ], 404);
         }
 
-        // If item_id provided — update that item's scan status
-        if (!empty($data['item_id'])) {
-            $item = OrderItem::where('id', $data['item_id'])
+        $itemId = $data['item_id'] ?? null;
+
+        if (!$itemId) {
+            $order->loadMissing('items');
+            $match = $order->items->first(
+                fn ($candidate) => trim((string) ($candidate->metadata['ean'] ?? '')) !== ''
+                    && hash_equals(trim((string) $candidate->metadata['ean']), $ean)
+            );
+            $itemId = $match?->id;
+        }
+
+        if ($itemId) {
+            $item = OrderItem::where('id', $itemId)
                 ->where('order_id', $order->id)
                 ->firstOrFail();
 
@@ -82,8 +122,8 @@ class WorkerShoppingController extends Controller
                     'ean_match'    => false,
                     'expected_ean' => $expectedEan ?: null,
                     'message'      => $expectedEan === ''
-                        ? 'This order item has no expected EAN. Dispatcher/support must verify manually.'
-                        : 'Wrong barcode for this item. Scan the barcode printed on the selected product.',
+                        ? 'Для этого товара не указан штрихкод. Уточните у поддержки.'
+                        : 'Штрихкод не соответствует ни одному товару в заказе.',
                 ], 422);
             }
 
@@ -105,18 +145,30 @@ class WorkerShoppingController extends Controller
                 'ean'      => $ean,
                 'match'    => $eanMatch,
             ]);
+
+            return response()->json([
+                'found'     => true,
+                'ean'       => $ean,
+                'item_id'   => $item->id,
+                'name'      => $product['name'] ?? 'Unknown',
+                'price'     => $this->extractPrice($product['current_price'] ?? null),
+                'image'     => $product['image'] ?? null,
+                'store'     => $product['store']['name'] ?? null,
+                'ean_match' => true,
+                'message'   => 'Товар подтверждён.',
+            ]);
         }
 
         return response()->json([
-            'found'         => true,
-            'ean'           => $ean,
-            'name'          => $product['name'] ?? 'Unknown',
-            'price'         => $this->extractPrice($product['current_price'] ?? null),
-            'image'         => $product['image'] ?? null,
-            'store'         => $product['store']['name'] ?? null,
-            'ean_match'     => $eanMatch ?? null,
-            'message'       => 'Product found.',
-        ]);
+            'found'      => true,
+            'ean'        => $ean,
+            'name'       => $product['name'] ?? 'Unknown',
+            'price'      => $this->extractPrice($product['current_price'] ?? null),
+            'image'      => $product['image'] ?? null,
+            'store'      => $product['store']['name'] ?? null,
+            'ean_match'  => false,
+            'message'    => 'Штрихкод не соответствует ни одному товару в этом заказе.',
+        ], 422);
     }
 
     /**
@@ -150,7 +202,14 @@ class WorkerShoppingController extends Controller
         if ($data['status'] === 'found' && ($item->metadata['ean_match'] ?? false) !== true) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Item can only be marked found after a matching barcode scan.',
+                'message' => 'Товар можно отметить найденным только после совпавшего сканирования штрихкода.',
+            ], 422);
+        }
+
+        if ($data['status'] === 'substituted' && trim((string) ($data['substitute_note'] ?? '')) === '') {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Укажите, чем заменили товар, перед сохранением.',
             ], 422);
         }
 
@@ -158,7 +217,7 @@ class WorkerShoppingController extends Controller
             'metadata' => array_merge($item->metadata ?? [], [
                 'scan_status'     => $data['status'],
                 'scanned_price'   => $data['scanned_price'] ?? ($item->metadata['scanned_price'] ?? null),
-                'substitute_note' => $data['substitute_note'] ?? null,
+                'substitute_note' => $data['substitute_note'] ?? ($data['status'] === 'substituted' ? ($item->metadata['substitute_note'] ?? null) : null),
                 'updated_at'      => now()->toIso8601String(),
             ]),
         ]);
@@ -248,5 +307,90 @@ class WorkerShoppingController extends Controller
         return $order->items->every(fn($i) =>
             in_array($i->metadata['scan_status'] ?? 'pending', ['found', 'missing', 'substituted'])
         );
+    }
+
+    /**
+     * Five-stage worker timeline derived from real order timestamps and
+     * lifecycle events — not a static mock. The first stage without a
+     * timestamp is "current"; earlier stages are "done"; later ones "pending".
+     */
+    private function buildTimeline(Order $order): array
+    {
+        $eventTimes = $order->events
+            ->sortBy('created_at')
+            ->groupBy('event_type')
+            ->map(fn ($group) => $group->first()->created_at);
+
+        $steps = [
+            ['key' => 'accepted',    'icon' => '📝', 'label' => 'Принят',            'time' => $order->accepted_at],
+            ['key' => 'to_store',    'icon' => '🏬', 'label' => 'В пути в магазин',  'time' => $eventTimes['worker.started'] ?? null],
+            ['key' => 'shopping',    'icon' => '🛒', 'label' => 'Покупки',           'time' => $eventTimes['worker.shopping_completed'] ?? null],
+            ['key' => 'to_customer', 'icon' => '🚚', 'label' => 'В пути к вам',      'time' => $eventTimes['worker.picked_up'] ?? $eventTimes['worker.arrived_dropoff'] ?? null],
+            ['key' => 'delivered',   'icon' => '📦', 'label' => 'Доставлен',         'time' => $order->completed_at],
+        ];
+
+        $currentAssigned = false;
+
+        foreach ($steps as &$step) {
+            if ($order->status === OrderStatus::Cancelled) {
+                $step['state'] = 'cancelled';
+                continue;
+            }
+            if ($step['time']) {
+                $step['state'] = 'done';
+            } elseif (!$currentAssigned) {
+                $step['state'] = 'current';
+                $currentAssigned = true;
+            } else {
+                $step['state'] = 'pending';
+            }
+        }
+
+        return $steps;
+    }
+
+    private function statusLabel(OrderStatus $status): string
+    {
+        return match ($status) {
+            OrderStatus::Draft => 'Черновик',
+            OrderStatus::Submitted => 'Отправлен',
+            OrderStatus::Accepted => 'Принят',
+            OrderStatus::InProgress => 'В работе',
+            OrderStatus::Completed => 'Завершён',
+            OrderStatus::Cancelled => 'Отменён',
+        };
+    }
+
+    private function scenarioLabel(Order $order): string
+    {
+        return match ($order->service_scenario_key) {
+            'delivery.groceries' => 'Доставка продуктов из магазинов',
+            default => $order->scenario?->title ?? 'Доставка',
+        };
+    }
+
+    private function paymentLabel(\App\Enums\PaymentStatus $status): string
+    {
+        return match ($status) {
+            \App\Enums\PaymentStatus::NotRequired => 'Не требуется',
+            \App\Enums\PaymentStatus::Pending => 'Ожидание оплаты',
+            \App\Enums\PaymentStatus::Reserved => 'Онлайн (средства зарезервированы)',
+            \App\Enums\PaymentStatus::Paid => 'Онлайн (оплачено)',
+            \App\Enums\PaymentStatus::Failed => 'Ошибка оплаты',
+            \App\Enums\PaymentStatus::Refunded => 'Возврат средств',
+        };
+    }
+
+    private function mapsUrl(?array $geo, ?string $address): ?string
+    {
+        if ($geo && isset($geo['lat'], $geo['lng'])) {
+            return "https://www.google.com/maps/search/?api=1&query={$geo['lat']},{$geo['lng']}";
+        }
+
+        if ($address) {
+            return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($address);
+        }
+
+        return null;
     }
 }
