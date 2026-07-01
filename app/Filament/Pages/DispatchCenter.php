@@ -86,8 +86,15 @@ class DispatchCenter extends AdminOsModulePage
     {
         abort_unless(auth()->user()?->can('admin.dispatch.view'), 403);
 
+        $order = Order::findOrFail($orderId);
+        $blocker = $this->dispatchBlockerMessage($order);
+        if ($blocker) {
+            Notification::make()->title($blocker)->warning()->send();
+            return;
+        }
+
         try {
-            app(DispatchEngine::class)->markReadyForDispatch(Order::findOrFail($orderId), 'Marked ready from Dispatch Center.');
+            app(DispatchEngine::class)->markReadyForDispatch($order, 'Marked ready from Dispatch Center.');
             Notification::make()->title('Order marked dispatch-ready')->success()->send();
         } catch (ValidationException $exception) {
             $this->validationWarning($exception);
@@ -98,9 +105,16 @@ class DispatchCenter extends AdminOsModulePage
     {
         abort_unless(auth()->user()?->can('admin.dispatch.view'), 403);
 
+        $order = Order::findOrFail($orderId);
+        $blocker = $this->dispatchBlockerMessage($order);
+        if ($blocker) {
+            Notification::make()->title($blocker)->warning()->send();
+            return;
+        }
+
         try {
             app(DispatchEngine::class)->assign(
-                Order::findOrFail($orderId),
+                $order,
                 User::findOrFail($userId),
                 auth()->user(),
                 'Assigned from Dispatch Center.',

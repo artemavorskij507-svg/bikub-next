@@ -95,12 +95,36 @@ class FinanceControl extends AdminOsModulePage
 
     public function createDraftInvoice(int $id): void
     {
-        $this->runFinanceAction(fn () => app(BillingDocumentService::class)->createDraftInvoiceForOrder(Order::findOrFail($id), auth()->user()), 'Draft invoice created.');
+        $order = Order::findOrFail($id);
+        $blocker = $this->getDraftInvoiceBlocker($order);
+        if ($blocker) {
+            Notification::make()->title($blocker)->warning()->send();
+            return;
+        }
+        $this->runFinanceAction(fn () => app(BillingDocumentService::class)->createDraftInvoiceForOrder($order, auth()->user()), 'Draft invoice created.');
     }
 
     public function issueLatestInvoice(int $id): void
     {
-        $document = Order::findOrFail($id)->billingDocuments()->where('status', 'draft')->latest()->firstOrFail();
+        $order = Order::findOrFail($id);
+        $document = $order->billingDocuments()->where('status', 'draft')->latest()->first();
+        if (! $document) {
+            Notification::make()->title('Invoice issuing blocked: no draft invoice exists for this order.')->warning()->send();
+            return;
+        }
+        $blocker = $this->getIssueInvoiceBlocker($order);
+        if ($blocker) {
+            Notification::make()->title($blocker)->warning()->send();
+            return;
+        }
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        if ($paymentStatus === 'reserved') {
+            Notification::make()
+                ->title('Invoice can be issued after delivery, but payment is reserved — not captured yet.')
+                ->body('Capture is a separate step. This follows BiKuBe finance policy for invoices after delivery.')
+                ->info()
+                ->send();
+        }
         $this->runFinanceAction(fn () => app(BillingDocumentService::class)->issueInvoice($document, auth()->user()), 'Invoice issued.');
     }
     public function calculateSettlement(int $id): void { $this->runFinanceAction(fn()=>app(WorkerSettlementService::class)->calculateForOrder(Order::findOrFail($id),auth()->user()),'Settlement ledger calculated; payout blockers remain enforced.'); }
@@ -155,6 +179,37 @@ class FinanceControl extends AdminOsModulePage
     private function selected(): ?Order
     {
         return $this->selectedOrderId ? $this->base()->find($this->selectedOrderId) : null;
+    }
+
+
+    private function getDraftInvoiceBlocker(Order $order): ?string
+    {
+        $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : (string) $order->status;
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        $quote = $order->latestPriceQuote();
+
+        if ($orderStatus === 'cancelled') return 'Invoice draft blocked: order is cancelled.';
+        if ($orderStatus !== 'completed') return 'Invoice draft blocked: order is not completed yet.';
+        if (! in_array($paymentStatus, ['reserved', 'paid'], true)) return 'Invoice draft blocked: payment is not reserved or paid.';
+        if (! $quote || (float) $quote->total <= 0) return 'Invoice draft blocked: no positive quote total.';
+        if (! in_array($quote->status, ['estimated', 'quote_accepted'], true)) return 'Invoice draft blocked: quote is not accepted or estimated.';
+        $proof = $order->completionProofs()->latest()->first();
+        if ($proof && $proof->status !== 'accepted') return 'Invoice draft blocked: completion proof is not accepted by the customer.';
+
+        return null;
+    }
+
+    private function getIssueInvoiceBlocker(Order $order): ?string
+    {
+        $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : (string) $order->status;
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+
+        if ($orderStatus !== 'completed') return 'Invoice issuing blocked: order is not completed yet.';
+        if (! in_array($paymentStatus, ['reserved', 'paid'], true)) return 'Invoice issuing blocked: payment is not reserved or paid.';
+        $proof = $order->completionProofs()->latest()->first();
+        if ($proof && $proof->status !== 'accepted') return 'Invoice issuing blocked: completion proof is not accepted by the customer.';
+
+        return null;
     }
 
     private function runFinanceAction(callable $action, string $success): void

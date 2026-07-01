@@ -120,6 +120,37 @@ class DispatchEngine
             throw ValidationException::withMessages(['dispatch' => 'Refunded or failed-payment orders cannot enter dispatch.']);
         }
 
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        $estimatedTotal = (float) ($order->estimated_total ?? 0);
+        $quote = $order->latestPriceQuote();
+        $quoteStatus = $quote?->status;
+        $quoteTotal = (float) ($quote?->total ?? 0);
+
+        if ($quoteStatus === 'manual_review_required') {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: manual quote review is still required.']);
+        }
+        if ($quoteStatus === 'quote_prepared') {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: quote is prepared but customer has not accepted it.']);
+        }
+        if ($quoteStatus === 'quote_declined') {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: quote was declined.']);
+        }
+        if ($quoteStatus === 'quote_accepted' && $paymentStatus === 'pending') {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: quote was accepted but payment reservation is still pending.']);
+        }
+        if ($paymentStatus === 'pending') {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: payment reservation is pending.']);
+        }
+        if ($paymentStatus === 'not_required' && (($estimatedTotal > 0) || ($quoteTotal > 0))) {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: not_required payment is only allowed for zero-total/internal orders.']);
+        }
+        if ($paymentStatus !== 'not_required' && $estimatedTotal <= 0 && $quoteTotal <= 0) {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: quote or total is missing.']);
+        }
+        if ($order->supportTickets()->whereNotIn('status', ['resolved', 'closed'])->exists()) {
+            throw ValidationException::withMessages(['dispatch' => 'Dispatch blocked: open support issue must be resolved first.']);
+        }
+
         $this->assertPaymentReadyForDispatch($order);
 
         if ($order->dispatchAssignments()->active()->exists()) {

@@ -14,9 +14,30 @@ class BillingDocumentService
 
     public function createDraftInvoiceForOrder(Order $order, User $actor): BillingDocument
     {
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : (string) $order->status;
+
+        if ($orderStatus === 'cancelled') {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: order is cancelled.']);
+        }
+        if ($orderStatus !== 'completed') {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: order is not completed yet. Invoice may only be created after service delivery.']);
+        }
+        if (! in_array($paymentStatus, ['reserved', 'paid'], true)) {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: payment is not reserved or paid.']);
+        }
+
         $quote = $order->latestPriceQuote();
-        if (! $quote || $quote->status !== 'estimated' || (float) $quote->total <= 0) {
-            throw ValidationException::withMessages(['quote' => 'Create a real quote before invoice issuance.']);
+        if (! $quote || (float) $quote->total <= 0) {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: no positive quote total.']);
+        }
+        if (! in_array($quote->status, ['estimated', 'quote_accepted'], true)) {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: quote is not accepted or estimated.']);
+        }
+
+        $latestProof = $order->completionProofs()->latest()->first();
+        if ($latestProof && $latestProof->status !== 'accepted') {
+            throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: completion proof is not accepted by the customer.']);
         }
         if (BillingDocument::where('order_price_quote_id', $quote->id)->where('document_type', 'invoice')->whereNotIn('status', ['void', 'cancelled'])->exists()) {
             throw ValidationException::withMessages(['invoice' => 'An active invoice already exists for the latest quote.']);
@@ -28,15 +49,40 @@ class BillingDocumentService
             'currency' => $quote->currency, 'subtotal_amount' => $quote->subtotal, 'tax_amount' => $quote->tax_total,
             'total_amount' => $quote->total, 'created_by_id' => $actor->id, 'updated_by_id' => $actor->id,
         ]);
-        $this->event($document, $actor, 'created', null, 'draft', 'Draft invoice created from real quote.');
+        $this->event($document, $actor, 'created', null, 'draft', 'Draft invoice created after order completion and payment reservation.');
 
         return $document;
     }
 
     public function issueInvoice(BillingDocument $document, User $actor): BillingDocument
     {
-        if ($document->status !== 'draft') throw ValidationException::withMessages(['invoice' => 'Only a draft invoice can be issued.']);
-        if (! $document->customer_id || (float) $document->total_amount <= 0) throw ValidationException::withMessages(['invoice' => 'Customer owner and positive total are required.']);
+        if ($document->status !== 'draft') {
+            throw ValidationException::withMessages(['invoice' => 'Only a draft invoice can be issued.']);
+        }
+        if (! $document->customer_id || (float) $document->total_amount <= 0) {
+            throw ValidationException::withMessages(['invoice' => 'Customer owner and positive total are required.']);
+        }
+
+        $order = $document->order;
+        if ($order) {
+            $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : (string) $order->status;
+            $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+
+            if ($orderStatus !== 'completed') {
+                throw ValidationException::withMessages(['invoice' => 'Invoice issuing blocked: order is not completed yet. Delivery must occur before invoice issuance.']);
+            }
+            if (! in_array($paymentStatus, ['reserved', 'paid'], true)) {
+                throw ValidationException::withMessages(['invoice' => 'Invoice issuing blocked: payment is not reserved or paid.']);
+            }
+
+            $latestProof = $order->completionProofs()->latest()->first();
+            if ($latestProof && $latestProof->status !== 'accepted') {
+                throw ValidationException::withMessages(['invoice' => 'Invoice issuing blocked: completion proof is not accepted by the customer.']);
+            }
+        }
+
+        // If payment_status = reserved (not captured), invoice issuance after delivery
+        // is allowed by BiKuBe business policy. Capture remains a separate owner-approved step.
         $document->update(['status' => 'issued', 'issued_at' => now(), 'updated_by_id' => $actor->id]);
         $this->event($document, $actor, 'issued', 'draft', 'issued');
         return $document;
