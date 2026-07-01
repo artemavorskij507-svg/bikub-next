@@ -1,0 +1,114 @@
+@php
+  $t = fn (string $key, array $replace = []) => __("account_order.$key", $replace);
+
+  $commandSteps = [
+    ['key' => 'created', 'label' => $t('steps.created'), 'icon' => '✓'],
+    ['key' => 'dispatcher', 'label' => $t('steps.dispatcher'), 'icon' => '◎'],
+    ['key' => 'courier', 'label' => $t('steps.courier'), 'icon' => '♞'],
+    ['key' => 'en_route', 'label' => $t('steps.en_route'), 'icon' => '➤'],
+    ['key' => 'proof', 'label' => $t('steps.proof'), 'icon' => '▣'],
+    ['key' => 'completed', 'label' => $t('steps.completed'), 'icon' => '⚑'],
+  ];
+
+  $commandIndex = match (true) {
+    $sv === 'submitted' => 1,
+    $sv === 'accepted' => 2,
+    $sv === 'in_progress' => 3,
+    $completionProof && $completionProof->status === 'submitted' => 4,
+    $sv === 'completed' => 5,
+    default => 0,
+  };
+
+  $nowTitle = match($sv) {
+    'submitted' => $t('now.submitted_title'),
+    'accepted' => $t('now.accepted_title'),
+    'in_progress' => $t('now.in_progress_title'),
+    'completed' => $t('now.completed_title'),
+    'cancelled' => $t('now.cancelled_title'),
+    default => $t('now.default_title'),
+  };
+
+  $nowText = match($sv) {
+    'submitted' => $t('now.submitted_text'),
+    'accepted' => $t('now.accepted_text'),
+    'in_progress' => $t('now.in_progress_text'),
+    'completed' => $t('now.completed_text'),
+    'cancelled' => $t('now.cancelled_text'),
+    default => $msgs[$sv] ?? $t('now.default_text'),
+  };
+
+  $nextActionCommand = $completionProof?->status === 'submitted'
+    ? $t('next.proof_review')
+    : ($isActive ? $t('next.active') : $t('next.closed'));
+
+  $paymentCommand = $paymentValue === 'reserved'
+    ? $t('metrics.payment_reserved')
+    : str($paymentValue ?? $t('metrics.pending'))->replace('_',' ')->title();
+
+  $proofCommand = $proofLabel ?? $proofTruth;
+@endphp
+
+<section class="bkb-order-command-panel fade-up" aria-labelledby="order-command-title">
+  <div class="bkb-ocp-bg" aria-hidden="true"></div>
+  <div class="bkb-ocp-scan" aria-hidden="true"></div>
+
+  <header class="bkb-ocp-header">
+    <div>
+      <span class="bkb-ocp-kicker">{{ $t('kicker') }}</span>
+      <h2 id="order-command-title">{{ $order->order_number }}</h2>
+      <p>{{ $order->scenario?->title ?? $order->service_scenario_key }}</p>
+    </div>
+    <div class="bkb-ocp-status {{ $isActive ? 'is-live' : 'is-closed' }}">
+      <span></span>
+      {{ $statusLabel ?? str($sv)->replace('_',' ')->title() }}
+    </div>
+  </header>
+
+  <div class="bkb-ocp-body bkb-ocp-body-live">
+    <div class="bkb-ocp-map bkb-ocp-map-live" aria-label="{{ $t('map.label') }}">
+      <div id="bkb-command-map" class="bkb-command-map"></div>
+      <div class="bkb-map-live-badge">● LIVE</div>
+      <div class="map-pulse" id="command-map-loading">
+        <span>⌖</span>
+        <span>{{ $hasGps ? $t('map.checking_gps') : $t('map.waiting_dispatcher') }}</span>
+      </div>
+    </div>
+
+    <div class="bkb-ocp-primary">
+      <div class="bkb-ocp-now bkb-ocp-now-hero">
+        <div class="bkb-ocp-now-icon" aria-hidden="true">◎</div>
+        <div>
+          <span>{{ $t('now.label') }}</span>
+          <strong>{{ $nowTitle }}</strong>
+          <p>{{ $nowText }}</p>
+          <small id="gps-age">{{ $hasGps ? $t('map.awaiting_real_ping') : $t('map.dispatcher_estimate') }}</small>
+        </div>
+      </div>
+
+      <div class="bkb-ocp-timeline" aria-label="{{ $t('steps.aria') }}">
+        @foreach($commandSteps as $i => $step)
+          @php $state = $i < $commandIndex ? 'done' : ($i === $commandIndex ? 'current' : 'pending'); @endphp
+          <div class="bkb-ocp-step {{ $state }}">
+            <i>{{ $step['icon'] }}</i>
+            <b>{{ $step['label'] }}</b>
+          </div>
+        @endforeach
+      </div>
+    </div>
+  </div>
+
+  <div class="bkb-ocp-metrics" aria-label="{{ $t('metrics.aria') }}">
+    <div><span>{{ $t('metrics.payment') }}</span><strong>{{ $paymentCommand }}</strong></div>
+    <div><span>{{ $t('metrics.courier') }}</span><strong>{{ $workerTruth }}</strong></div>
+    <div><span>{{ $t('metrics.tracking') }}</span><strong>{{ $trackingTruth }}</strong></div>
+    <div><span>{{ $t('metrics.proof') }}</span><strong>{{ $proofCommand }}</strong></div>
+    <div><span>{{ $t('metrics.confirmation') }}</span><strong>{{ $confirmationTruth }}</strong></div>
+  </div>
+
+  <div class="bkb-ocp-next">
+    <span>✧</span>
+    <b>{{ $t('next.title') }}</b>
+    <p>{{ $nextActionCommand }}</p>
+    <a href="{{ route('account.support.create', ['order_id'=>$order->id]) }}">{{ $t('next.support') }} →</a>
+  </div>
+</section>
