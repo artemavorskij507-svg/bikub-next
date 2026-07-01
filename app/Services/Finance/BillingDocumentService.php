@@ -97,6 +97,53 @@ class BillingDocumentService
         return $document;
     }
 
+    /**
+     * Chain 6 — Owner-approved capture readiness only.
+     * Returns list of blockers. Empty list = eligible for capture.
+     * Capture itself requires separate explicit owner approval.
+     * This method never captures, refunds, or issues any payment/invoice.
+     */
+    public function getCaptureReadiness(Order $order): array
+    {
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        $orderStatus   = $order->status instanceof \BackedEnum ? $order->status->value : (string) $order->status;
+        $blockers = [];
+
+        $payment = $order->paymentRecords()->where('provider', 'stripe')->where('status', 'reserved')->whereNotNull('provider_reference')->latest('id')->first();
+        if (! $payment) {
+            $blockers[] = 'CAPTURE BLOCKED: No reserved Stripe payment record found.';
+        } else {
+            if (! str_starts_with((string) $payment->provider_reference, 'pi_')) {
+                $blockers[] = 'CAPTURE BLOCKED: Payment record has no valid Stripe PaymentIntent reference.';
+            }
+            if ($paymentStatus !== 'reserved') {
+                $blockers[] = 'CAPTURE BLOCKED: Order payment status is not reserved.';
+            }
+        }
+
+        $proof = $order->completionProofs()->latest()->first();
+        if (! $proof) {
+            $blockers[] = 'CAPTURE BLOCKED: No completion proof submitted.';
+        } elseif ($proof->status !== 'accepted') {
+            $blockers[] = 'CAPTURE BLOCKED: Completion proof is not accepted by customer (status: '.$proof->status.').';
+        }
+
+        if ($order->completionProofs()->where('status', 'disputed')->exists()) {
+            $blockers[] = 'CAPTURE BLOCKED: An open completion dispute exists.';
+        }
+        if ($order->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
+            $blockers[] = 'CAPTURE BLOCKED: An unresolved completion dispute support ticket exists.';
+        }
+
+        if ($orderStatus === 'cancelled') {
+            $blockers[] = 'CAPTURE BLOCKED: Order is cancelled.';
+        }
+
+        $blockers[] = 'CAPTURE REQUIRES EXPLICIT OWNER APPROVAL — do not capture without a separate owner decision prompt.';
+
+        return $blockers;
+    }
+
     public function createReceiptForPayment(PaymentRecord $payment, User $actor): BillingDocument
     {
         if ($payment->status !== 'captured') throw ValidationException::withMessages(['payment' => 'Receipt requires a real captured payment.']);

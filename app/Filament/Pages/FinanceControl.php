@@ -150,6 +150,7 @@ class FinanceControl extends AdminOsModulePage
             'paymentTicket' => $paymentTicket,
             'completion' => $selected ? app(OrderCompletionService::class)->getCompletionState($selected) : null,
             'settlement' => $selected ? app(WorkerSettlementService::class)->getSettlementReadiness($selected) : null,
+            'captureReadiness' => $selected ? app(BillingDocumentService::class)->getCaptureReadiness($selected) : null,
             'payoutReadiness' => $selected ? app(PayoutReadinessService::class)->forOrder($selected) : null,
             'orderUrl' => $selected ? OrderResource::getUrl('edit', ['record' => $selected]) : null,
             'pricingRulesUrl' => PricingRuleResource::getUrl(),
