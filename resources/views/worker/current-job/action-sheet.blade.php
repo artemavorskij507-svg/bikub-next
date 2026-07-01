@@ -39,6 +39,9 @@
     @endif
   @elseif($nextActionAvailable && filled($nextActionRoute))
     <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
+    @if($activeAssignment?->status === 'assigned')
+      <form method="post" action="{{ route('worker.orders.reject', $order) }}" style="margin-top:.45rem">@csrf<button class="worker-btn cjx-secondary-action" type="submit">Reject assignment</button><p class="muted">Reject only if you cannot do this job. Dispatcher will reassign manually.</p></form>
+    @endif
   @else
     <p class="muted">{{ $executionState['next_action']['reason'] ?? 'Customer/admin confirmation may be required before lifecycle completion.' }}</p>
   @endif

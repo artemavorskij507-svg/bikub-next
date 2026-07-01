@@ -174,6 +174,7 @@ class WorkerCockpitController extends Controller
     }
 
     public function accept(Request $r, Order $order, WorkerOrderWorkflowService $s)      { return $this->run($r, $order, $s, 'acceptAssignment'); }
+    public function reject(Request $r, Order $order, WorkerOrderWorkflowService $s)      { return $this->run($r, $order, $s, 'rejectAssignment'); }
     public function start(Request $r, Order $order, WorkerOrderWorkflowService $s)       { return $this->run($r, $order, $s, 'startOrder'); }
     public function arrivedPickup(Request $r, Order $order, WorkerOrderWorkflowService $s) { return $this->run($r, $order, $s, 'markArrivedPickup'); }
     public function pickedUp(Request $r, Order $order, WorkerOrderWorkflowService $s)    { return $this->run($r, $order, $s, 'markPickedUp'); }

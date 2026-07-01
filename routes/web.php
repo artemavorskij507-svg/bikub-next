@@ -72,6 +72,7 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
     Route::get('/orders', [WorkerCockpitController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [WorkerCockpitController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/accept', [WorkerCockpitController::class, 'accept'])->name('orders.accept');
+    Route::post('/orders/{order}/reject', [WorkerCockpitController::class, 'reject'])->name('orders.reject');
     Route::post('/orders/{order}/start', [WorkerCockpitController::class, 'start'])->name('orders.start');
     Route::post('/orders/{order}/arrived-pickup', [WorkerCockpitController::class, 'arrivedPickup'])->name('orders.arrived-pickup');
     Route::post('/orders/{order}/picked-up', [WorkerCockpitController::class, 'pickedUp'])->name('orders.picked-up');

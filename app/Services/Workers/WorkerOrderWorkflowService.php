@@ -15,6 +15,28 @@ class WorkerOrderWorkflowService
         $this->transition($worker, $order, 'worker.accepted', OrderStatus::Accepted);
         $order->activeDispatchAssignment()?->update(['status' => 'accepted', 'accepted_at' => now()]);
     }
+
+    public function rejectAssignment(User $worker, Order $order): void
+    {
+        $this->assertOwnership($worker, $order);
+        $assignment = $order->activeDispatchAssignment();
+        if (! $assignment || $assignment->status !== 'assigned') {
+            throw ValidationException::withMessages(['dispatch' => 'Only a newly assigned job can be rejected.']);
+        }
+
+        DB::transaction(function () use ($worker, $order, $assignment) {
+            $assignment->update(['status' => 'rejected', 'rejected_at' => now()]);
+            $order->dispatchEvents()->create([
+                'dispatch_assignment_id' => $assignment->id,
+                'actor_type' => User::class,
+                'actor_id' => $worker->id,
+                'event_type' => 'worker.rejected',
+                'from_status' => 'assigned',
+                'to_status' => 'rejected',
+                'note' => 'Worker rejected pilot assignment. No payment, capture, invoice or payout mutation.',
+            ]);
+        });
+    }
     public function startOrder(User $worker, Order $order): void { $this->transition($worker, $order, 'worker.started', OrderStatus::InProgress); }
     public function markArrivedPickup(User $worker, Order $order): void { $this->milestone($worker, $order, 'worker.arrived_pickup', 'worker.started'); }
     public function markPickedUp(User $worker, Order $order): void { $this->milestone($worker, $order, 'worker.picked_up', 'worker.arrived_pickup'); }
@@ -64,6 +86,7 @@ class WorkerOrderWorkflowService
 
         $steps = [
             ['key' => 'accept', 'label' => 'Accept assignment', 'event' => 'worker.accepted', 'route' => 'worker.orders.accept', 'complete' => $status !== OrderStatus::Submitted, 'available' => $status === OrderStatus::Submitted, 'reason' => $status === OrderStatus::Submitted ? null : 'Assignment is already accepted or no longer awaiting acceptance.'],
+            ['key' => 'reject', 'label' => 'Reject assignment', 'event' => 'worker.rejected', 'route' => 'worker.orders.reject', 'complete' => false, 'available' => $status === OrderStatus::Submitted && $order->activeDispatchAssignment()?->status === 'assigned', 'reason' => 'Reject only if you cannot do this job. Dispatcher will reassign manually.'],
             ['key' => 'start', 'label' => 'Start job', 'event' => 'worker.started', 'route' => 'worker.orders.start', 'complete' => $status === OrderStatus::InProgress || $has('worker.started'), 'available' => $status === OrderStatus::Accepted, 'reason' => $status === OrderStatus::Accepted ? null : 'Accept the assignment before starting the job.'],
             ['key' => 'arrived-pickup', 'label' => 'Arrived at pickup', 'event' => 'worker.arrived_pickup', 'route' => 'worker.orders.arrived-pickup', 'complete' => $has('worker.arrived_pickup'), 'available' => $status === OrderStatus::InProgress && $has('worker.started') && ! $has('worker.arrived_pickup'), 'reason' => $has('worker.started') ? 'Pickup arrival is already recorded or the job is not in progress.' : 'Start the job before recording pickup arrival.'],
             ['key' => 'picked-up', 'label' => 'Confirm pickup', 'event' => 'worker.picked_up', 'route' => 'worker.orders.picked-up', 'complete' => $has('worker.picked_up'), 'available' => $status === OrderStatus::InProgress && $has('worker.arrived_pickup') && ! $has('worker.picked_up'), 'reason' => $has('worker.arrived_pickup') ? 'Pickup is already confirmed or the job is not in progress.' : 'Record arrival at pickup first.'],
