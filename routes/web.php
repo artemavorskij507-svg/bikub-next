@@ -17,6 +17,7 @@ use App\Http\Controllers\AccountBillingController;
 use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\AccountOrderController;
 use App\Http\Controllers\AccountManualQuoteController;
+use App\Http\Controllers\AccountManualQuotePaymentController;
 use App\Http\Controllers\OrderCompletionController;
 use App\Http\Controllers\ThemePaletteController;
 use App\Http\Controllers\WorkerPayoutProfileController;
@@ -127,6 +128,9 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::get('/orders/{order}/location', [AccountOrderController::class, 'location'])->whereNumber('order')->name('orders.location');
     Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
     Route::post('/orders/{order}/manual-quote/decline', [AccountManualQuoteController::class, 'decline'])->whereNumber('order')->name('orders.manual-quote.decline');
+    Route::get('/orders/{order}/manual-quote/payment', [AccountManualQuotePaymentController::class, 'show'])->whereNumber('order')->name('orders.manual-quote.payment.show');
+    Route::post('/orders/{order}/manual-quote/payment/reserve', [AccountManualQuotePaymentController::class, 'reserve'])->whereNumber('order')->name('orders.manual-quote.payment.reserve');
+    Route::post('/orders/{order}/manual-quote/payment/verify', [AccountManualQuotePaymentController::class, 'verify'])->whereNumber('order')->name('orders.manual-quote.payment.verify');
 });
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('theme-palette')->name('theme-palette.')->group(function () {

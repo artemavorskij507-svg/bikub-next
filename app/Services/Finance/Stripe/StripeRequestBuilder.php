@@ -11,12 +11,24 @@ class StripeRequestBuilder
             'amount'         => (int) round($payment->amount * 100),
             'currency'       => strtolower($payment->currency ?? 'nok'),
             'capture_method' => 'manual',
-            'metadata'       => [
-                'order_id'      => $payment->order_id,
-                'payment_id'    => $payment->id,
-                'payment_number'=> $payment->payment_number,
-            ],
+            'metadata'       => $this->metadata($payment),
         ];
+    }
+
+    private function metadata(PaymentRecord $payment): array
+    {
+        $base = [
+            'order_id' => (string) $payment->order_id,
+            'payment_id' => (string) $payment->id,
+            'payment_number' => (string) $payment->payment_number,
+        ];
+        $safe = [];
+        foreach (($payment->metadata['stripe_metadata'] ?? []) as $key => $value) {
+            if (in_array($key, ['source', 'environment', 'quote_id', 'quote_number', 'quote_accepted_at', 'order_number', 'customer_id'], true)) {
+                $safe[$key] = (string) $value;
+            }
+        }
+        return array_merge($base, $safe);
     }
 
     public function capture(PaymentRecord $payment): array

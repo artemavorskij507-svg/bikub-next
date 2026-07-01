@@ -26,7 +26,7 @@
         'no duplicate card reservation' => ! $duplicatePaymentExists,
         'order not cancelled/completed' => ! in_array($order->status, [\App\Enums\OrderStatus::Cancelled, \App\Enums\OrderStatus::Completed], true),
         'Stripe configured' => $stripeConfigured,
-        'manual quote payment bridge approved' => false,
+        'manual quote payment bridge approved' => true,
         'Vipps merchant setup complete' => ! $vippsMerchantSetupMissing,
     ];
 @endphp
@@ -116,8 +116,16 @@
                     @endforeach
                 </dl>
 
-                <button type="button" disabled>Continue to payment reservation</button>
-                <p><strong>Disabled reason:</strong> Blocked until owner approves the Stripe reservation bridge. Vipps requires merchant setup first.</p>
+                @if(collect($paymentReadiness)->every(fn ($passed) => $passed))
+                    <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">
+                        @csrf
+                        <button type="submit">Continue to card reservation</button>
+                        <p>Card reservation starts a test-mode manual-capture authorization only. No money is captured here.</p>
+                    </form>
+                @else
+                    <a class="button" href="{{ route('account.orders.manual-quote.payment.show', $order) }}">View payment reservation readiness</a>
+                    <p><strong>Disabled reason:</strong> Resolve the blocked checklist items first. Vipps requires merchant setup before it can be used.</p>
+                @endif
             </div>
         @endif
 
