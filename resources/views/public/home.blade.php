@@ -14,34 +14,34 @@
 @php
 $categories = [
     ['title' => 'Доставка',               'image' => asset('images/bikube/home/v2/category-delivery.jpg'),    'href' => '/services/delivery'],
-    ['title' => 'Переезд под ключ',        'image' => asset('images/bikube/home/v2/category-moving.jpg'),    'href' => '/services/moving'],
-    ['title' => 'Мастер на час',           'image' => asset('images/bikube/home/v2/category-handyman.jpg'),  'href' => '/services/handyman'],
-    ['title' => 'Эко-утилизация',          'image' => asset('images/bikube/home/v2/category-eco.jpg'),       'href' => '/services/eco'],
-    ['title' => 'Социальная помощь',       'image' => asset('images/bikube/home/v2/category-social.jpg'),    'href' => '/services/social-help'],
+    ['title' => 'Переезд — позже',        'image' => asset('images/bikube/home/v2/category-moving.jpg'),    'href' => '/services/moving'],
+    ['title' => 'Мастер — позже',           'image' => asset('images/bikube/home/v2/category-handyman.jpg'),  'href' => '/services/handyman'],
+    ['title' => 'Эко — позже',          'image' => asset('images/bikube/home/v2/category-eco.jpg'),       'href' => '/services/eco'],
+    ['title' => 'Соц./health — недоступно',       'image' => asset('images/bikube/home/v2/category-social.jpg'),    'href' => '/services/social-help'],
     ['title' => 'Индивидуальный помощник', 'image' => asset('images/bikube/home/v2/category-assistant.jpg'), 'href' => '/services/personal-task'],
-    ['title' => 'Эвакуатор',              'image' => asset('images/bikube/home/v2/category-tow.jpg'),        'href' => '/services/tow'],
+    ['title' => 'Эвакуатор — недоступно',              'image' => asset('images/bikube/home/v2/category-tow.jpg'),        'href' => '/services/tow'],
     ['title' => 'Доска объявлений',        'image' => asset('images/bikube/home/v2/category-classifieds.jpg'),'href' => '/classifieds'],
-    ['title' => 'IT & Маркетинг',          'image' => asset('images/bikube/home/v2/category-it.jpg'),        'href' => '/services/it'],
-    ['title' => 'GLF MaT',                'image' => asset('images/bikube/home/v2/category-food.jpg'),       'href' => '/services/food'],
+    ['title' => 'IT — позже',          'image' => asset('images/bikube/home/v2/category-it.jpg'),        'href' => '/services/it'],
+    ['title' => 'Еда — недоступно в V1',                'image' => asset('images/bikube/home/v2/category-food.jpg'),       'href' => '/services/food'],
 ];
 
 $popularScenarios = [
     ['title' => 'Доставка продуктов',       'image' => asset('images/bikube/home/v2/category-delivery.jpg'),    'href' => '/services/delivery'],
-    ['title' => 'Доставка готовых блюд',    'image' => asset('images/bikube/home/v2/category-food.jpg'),        'href' => '/services/food'],
+    ['title' => 'Готовые блюда — недоступно',    'image' => asset('images/bikube/home/v2/category-food.jpg'),        'href' => '/services/food'],
     ['title' => 'Крупногабаритная доставка','image' => asset('images/bikube/home/v2/category-moving.jpg'),      'href' => '/services/delivery'],
-    ['title' => 'Переезд квартиры',         'image' => asset('images/bikube/home/v2/category-moving.jpg'),      'href' => '/services/moving'],
-    ['title' => 'Сборка мебели',            'image' => asset('images/bikube/home/v2/category-handyman.jpg'),    'href' => '/services/handyman'],
-    ['title' => 'Вывоз мебели',             'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/services/eco'],
-    ['title' => 'Эвакуатор 24/7',           'image' => asset('images/bikube/home/v2/banner-roadside.png'),      'href' => '/services/tow'],
-    ['title' => 'Доставка из объявлений',   'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/classifieds'],
+    ['title' => 'Переезд квартиры — позже',         'image' => asset('images/bikube/home/v2/category-moving.jpg'),      'href' => '/services/moving'],
+    ['title' => 'Сборка мебели — позже',            'image' => asset('images/bikube/home/v2/category-handyman.jpg'),    'href' => '/services/handyman'],
+    ['title' => 'Вывоз мебели — позже',             'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/services/eco'],
+    ['title' => 'Эвакуатор — недоступно',           'image' => asset('images/bikube/home/v2/banner-roadside.png'),      'href' => '/services/tow'],
+    ['title' => 'Доставка из объявлений — позже',   'image' => asset('images/bikube/home/v2/category-classifieds.jpg'), 'href' => '/classifieds'],
 ];
 
 $benefits = [
     ['title' => 'Прозрачные цены',      'text' => 'Без скрытых сборов и переплат'],
     ['title' => 'Проверенные исполнители','text' => 'Учитываем отзывы и верификацию'],
-    ['title' => 'Онлайн-оплата',        'text' => 'Быстро и безопасно'],
-    ['title' => 'Поддержка 24/7',       'text' => 'Мы на связи круглосуточно'],
-    ['title' => 'Статус заказа live',   'text' => 'Контроль каждого этапа'],
+    ['title' => 'Резерв после quote',    'text' => 'Карта резервируется только после принятия цены'],
+    ['title' => 'Ручная поддержка',     'text' => 'Свяжитесь с BiKuBe перед подтверждением, если что-то неясно'],
+    ['title' => 'Честный статус',       'text' => 'Без fake GPS/ETA; этапы обновляются по реальным действиям'],
     ['title' => 'Локальный сервис',     'text' => 'Narvik, Ballangen, Ofoten'],
 ];
 @endphp
