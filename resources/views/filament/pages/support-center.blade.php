@@ -43,7 +43,7 @@
                 @endforeach
             </div>
             <div class="sc-filters" aria-label="Ticket categories">
-                @foreach(['all'=>'All','order_issue'=>'Orders','payment_issue'=>'Payments','worker_issue'=>'Workers','document_issue'=>'Documents','system_issue'=>'Technical'] as $key=>$label)
+                @foreach(['all'=>'All','order_issue'=>'Orders','order_completion_dispute'=>'Proof disputes','payment_issue'=>'Payments','worker_issue'=>'Workers','document_issue'=>'Documents','system_issue'=>'Technical'] as $key=>$label)
                     <button type="button" wire:click="setCategoryFilter('{{ $key }}')" class="{{ $categoryFilter === $key ? 'is-active' : '' }}" aria-pressed="{{ $categoryFilter === $key ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
             </div>

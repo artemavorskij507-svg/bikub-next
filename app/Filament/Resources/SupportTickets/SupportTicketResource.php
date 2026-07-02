@@ -191,7 +191,7 @@ class SupportTicketResource extends Resource
 
     public static function categories(): array
     {
-        $values = ['order_issue', 'delivery_issue', 'worker_issue', 'payment_issue', 'document_issue', 'customer_question', 'system_issue', 'other'];
+        $values = ['order_issue', 'order_completion_dispute', 'delivery_issue', 'worker_issue', 'payment_issue', 'document_issue', 'customer_question', 'system_issue', 'other'];
 
         return array_combine($values, array_map(fn ($value) => str($value)->replace('_', ' ')->title()->toString(), $values));
     }

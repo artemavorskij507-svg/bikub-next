@@ -137,7 +137,7 @@ class SupportCenter extends Page
 
     public function setCategoryFilter(string $category): void
     {
-        abort_unless(in_array($category, ['all', 'order_issue', 'payment_issue', 'worker_issue', 'document_issue', 'system_issue'], true), 422);
+        abort_unless(in_array($category, ['all', 'order_issue', 'order_completion_dispute', 'payment_issue', 'worker_issue', 'document_issue', 'system_issue'], true), 422);
         $this->categoryFilter = $category;
         $this->selectedTicketId = null;
         $this->selectedTicketId = $this->getViewData()['activeQueue']->first()?->id;
