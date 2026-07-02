@@ -180,7 +180,6 @@
     <div class="bkb-kv"><span class="bkb-kv-key">Номер</span><span class="bkb-kv-val">{{ $order->order_number }}</span></div>
     <div class="bkb-kv"><span class="bkb-kv-key">Создан</span><span class="bkb-kv-val">{{ $order->created_at?->format('d M Y, H:i') }}</span></div>
     <div class="bkb-kv"><span class="bkb-kv-key">Стоимость</span><span class="bkb-kv-val">{{ $latestQuote?->total ? number_format((float)$latestQuote->total,2).' NOK' : 'По согласованию' }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Payment truth</span><span class="bkb-kv-val">{{ match(->payment_status?->value ?? ->payment_status) { "reserved" => "Card reservation is confirmed. No money has been captured yet.", "paid", "captured" => "Payment captured. No payout until owner approval.", "pending" => "Card reservation not started yet. Accept the quote first.", default => "Payment is not active for this order." } }}</span></div>
     <div class="bkb-kv"><span class="bkb-kv-key">Оплата</span><span class="bkb-kv-val" style="color:{{ $paymentValue === 'reserved' ? 'var(--green)' : 'var(--muted)' }}">{{ $paymentValue === 'reserved' ? '✓ Зарезервировано — capture не автоматический' : str($paymentValue ?? 'В ожидании')->replace('_',' ')->title() }}</span></div>
     @if($paymentValue === 'reserved')
     <div style="margin:-.35rem 0 .45rem;color:var(--muted);font-size:.74rem">Средства только зарезервированы. Финальный capture выполняется отдельно после проверки BiKuBe.</div>
