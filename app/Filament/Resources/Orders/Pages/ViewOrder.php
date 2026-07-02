@@ -6,7 +6,6 @@ use App\Filament\Resources\Orders\OrderResource;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
-use App\Services\Finance\BillingDocumentService;
 use App\Services\Finance\QuoteCalculationService;
 use App\Enums\OrderStatus;
 use App\Services\Orders\OrderEngine;
@@ -21,7 +20,7 @@ class ViewOrder extends ViewRecord
         return [
             Action::make('calculate_quote')->label('Calculate quote')->action(fn () => app(QuoteCalculationService::class)->calculateForOrder($this->record, auth()->user()))->visible(fn () => ! $this->record->latestPriceQuote()),
             Action::make('recalculate_quote')->label('Recalculate quote')->schema([Textarea::make('reason')->required()])->action(fn (array $data) => app(QuoteCalculationService::class)->recalculateForOrder($this->record, auth()->user(), $data['reason']))->visible(fn () => (bool) $this->record->latestPriceQuote()),
-            Action::make('create_invoice')->label('Create draft invoice')->action(fn () => app(BillingDocumentService::class)->createDraftInvoiceForOrder($this->record, auth()->user())),
+            Action::make('invoice_blocked')->label('Invoice blocked in UAT')->disabled()->tooltip('Invoice creation requires a separate owner-approved finance slice.'),
             Action::make('finance_control')->label('Open Finance Control')->url(route('filament.admin.pages.finance-control')),
             Action::make('complete_after_customer_confirmation')
                 ->label('Mark completed after customer confirmation')

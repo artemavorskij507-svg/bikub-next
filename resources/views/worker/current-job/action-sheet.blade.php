@@ -40,7 +40,7 @@
   @elseif($nextActionAvailable && filled($nextActionRoute))
     <form method="post" action="{{ route($nextActionRoute, $order) }}">@csrf<button class="worker-btn is-primary cjx-primary" type="submit">{{ $primaryLabel }}</button></form>
     @if($activeAssignment?->status === 'assigned')
-      <form method="post" action="{{ route('worker.orders.reject', $order) }}" style="margin-top:.45rem">@csrf<button class="worker-btn cjx-secondary-action" type="submit">Reject assignment</button><p class="muted">Reject only if you cannot do this job. Dispatcher will reassign manually.</p></form>
+      <form method="post" action="{{ route('worker.orders.reject', $order) }}" style="margin-top:.45rem">@csrf<label class="muted" for="reject-reason">Reject reason</label><textarea id="reject-reason" name="reason" required maxlength="1000" rows="3" placeholder="Why can you not safely take this job?"></textarea><button class="worker-btn cjx-secondary-action" type="submit">Reject assignment</button><p class="muted">Reject only if you cannot do this job safely. Dispatcher will reassign manually. No payment, capture, invoice or payout is triggered.</p></form>
     @endif
   @else
     <p class="muted">{{ $executionState['next_action']['reason'] ?? 'Customer/admin confirmation may be required before lifecycle completion.' }}</p>

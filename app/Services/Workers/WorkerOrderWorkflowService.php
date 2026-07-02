@@ -16,7 +16,7 @@ class WorkerOrderWorkflowService
         $order->activeDispatchAssignment()?->update(['status' => 'accepted', 'accepted_at' => now()]);
     }
 
-    public function rejectAssignment(User $worker, Order $order): void
+    public function rejectAssignment(User $worker, Order $order, string $reason): void
     {
         $this->assertOwnership($worker, $order);
         $assignment = $order->activeDispatchAssignment();
@@ -24,8 +24,13 @@ class WorkerOrderWorkflowService
             throw ValidationException::withMessages(['dispatch' => 'Only a newly assigned job can be rejected.']);
         }
 
-        DB::transaction(function () use ($worker, $order, $assignment) {
-            $assignment->update(['status' => 'rejected', 'rejected_at' => now()]);
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'Rejection reason is required so dispatch can safely reassign the order.']);
+        }
+
+        DB::transaction(function () use ($worker, $order, $assignment, $reason) {
+            $assignment->update(['status' => 'rejected', 'rejected_at' => now(), 'cancellation_reason' => $reason]);
             $order->dispatchEvents()->create([
                 'dispatch_assignment_id' => $assignment->id,
                 'actor_type' => User::class,
@@ -33,7 +38,8 @@ class WorkerOrderWorkflowService
                 'event_type' => 'worker.rejected',
                 'from_status' => 'assigned',
                 'to_status' => 'rejected',
-                'note' => 'Worker rejected pilot assignment. No payment, capture, invoice or payout mutation.',
+                'payload' => ['reason' => $reason],
+                'note' => $reason.' — No payment, capture, invoice or payout mutation.',
             ]);
         });
     }

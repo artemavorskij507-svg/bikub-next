@@ -174,7 +174,7 @@ class WorkerCockpitController extends Controller
     }
 
     public function accept(Request $r, Order $order, WorkerOrderWorkflowService $s)      { return $this->run($r, $order, $s, 'acceptAssignment'); }
-    public function reject(Request $r, Order $order, WorkerOrderWorkflowService $s)      { return $this->run($r, $order, $s, 'rejectAssignment'); }
+    public function reject(Request $r, Order $order, WorkerOrderWorkflowService $s)      { $d = $r->validate(['reason' => 'required|string|max:1000']); return $this->run($r, $order, $s, 'rejectAssignment', $d['reason']); }
     public function start(Request $r, Order $order, WorkerOrderWorkflowService $s)       { return $this->run($r, $order, $s, 'startOrder'); }
     public function arrivedPickup(Request $r, Order $order, WorkerOrderWorkflowService $s) { return $this->run($r, $order, $s, 'markArrivedPickup'); }
     public function pickedUp(Request $r, Order $order, WorkerOrderWorkflowService $s)    { return $this->run($r, $order, $s, 'markPickedUp'); }
@@ -185,10 +185,10 @@ class WorkerCockpitController extends Controller
         return back()->withErrors(['completion' => 'Submit a completion proof note first. Customer must confirm before lifecycle completion.']);
     }
 
-    private function run(Request $request, Order $order, WorkerOrderWorkflowService $service, string $method)
+    private function run(Request $request, Order $order, WorkerOrderWorkflowService $service, string $method, mixed ...$args)
     {
         try {
-            $service->{$method}($request->user(), $order);
+            $service->{$method}($request->user(), $order, ...$args);
             return back()->with('status', 'Worker action recorded and audited.');
         } catch (ValidationException $e) {
             return back()->withErrors($e->errors());
