@@ -18,6 +18,7 @@ class AccountManualQuotePaymentController extends Controller
             'quote' => $order->priceQuotes()->latest('id')->first(),
             'blockers' => $payments->getReservationBlockers($order, $request->user()),
             'payment' => $payments->activeManualQuotePayment($order),
+            'latestPayment' => $order->paymentRecords()->where('provider', 'stripe')->latest('id')->first(),
             'stripePublishableKey' => config('services.stripe.key'),
         ]);
     }

@@ -2,8 +2,10 @@
 @section('title', 'Manual quote payment reservation')
 @section('content')
 @php
+    $displayPayment = $payment ?? ($latestPayment ?? null);
     $clientSecret = $payment?->metadata['stripe_client_secret'] ?? null;
     $canConfirm = $payment && $payment->status === 'intent_created' && $clientSecret && empty($blockers);
+    $cleanupNote = $displayPayment?->metadata['uat_cleanup'] ?? false;
 @endphp
 <section class="shell-stack">
     <article class="shell-card">
@@ -17,11 +19,14 @@
             <div><dt>Quote status</dt><dd>{{ str($quote?->status ?? 'missing')->replace('_',' ')->title() }}</dd></div>
             <div><dt>Amount to reserve</dt><dd>{{ number_format((float) ($quote?->total ?? 0), 2) }} {{ $quote?->currency ?? $order->currency }}</dd></div>
             <div><dt>Order payment status</dt><dd>{{ $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : $order->payment_status }}</dd></div>
-            <div><dt>Card reservation status</dt><dd>{{ $payment?->status ? str($payment->status)->replace('_',' ')->title() : 'Not started' }}</dd></div>
+            <div><dt>Card reservation status</dt><dd>{{ $displayPayment?->status ? str($displayPayment->status)->replace('_',' ')->title() : 'Not started' }}</dd></div>
         </dl>
     </article>
     <article class="shell-card">
         <h2>Readiness</h2>
+        @if($cleanupNote)
+            <div class="shell-alert"><strong>Test reservation canceled.</strong> This UAT card reservation was canceled after rehearsal and is not capturable. No payment can be taken from this test order.</div>
+        @endif
         @if($blockers)<ul>@foreach($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>@else<p>Ready to start card reservation. Confirmation uses Stripe test mode and manual capture.</p>@endif
         @if(!$payment && empty($blockers))
             <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">@csrf<button type="submit">Start card reservation</button><p>No capture, dispatch, invoice, payout or settlement happens here.</p></form>
@@ -31,6 +36,8 @@
             <div id="payment-element"></div><button type="button" id="confirm-card-reservation">Confirm card reservation</button><p id="payment-message">Use a Stripe test card only. No capture will happen.</p>
         @elseif($payment)
             <p>Card reservation exists but is not ready for confirmation. Current status: {{ $payment->status }}.</p>
+        @elseif($displayPayment && $displayPayment->status === 'failed')
+            <p><strong>Card reservation canceled or failed.</strong> This order is not capturable. Contact BiKuBe support if this was not expected.</p>
         @endif
     </article>
     <p><a href="{{ route('account.orders.show', $order) }}">Back to order</a></p>
