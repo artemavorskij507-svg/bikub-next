@@ -56,6 +56,10 @@ class BillingDocumentService
 
     public function issueInvoice(BillingDocument $document, User $actor): BillingDocument
     {
+        throw ValidationException::withMessages([
+            'invoice' => 'Invoice issuing is blocked for V1 UAT. A separate owner approval and accounting decision is required before any invoice can be issued.',
+        ]);
+
         if ($document->status !== 'draft') {
             throw ValidationException::withMessages(['invoice' => 'Only a draft invoice can be issued.']);
         }
@@ -81,8 +85,8 @@ class BillingDocumentService
             }
         }
 
-        // If payment_status = reserved (not captured), invoice issuance after delivery
-        // is allowed by BiKuBe business policy. Capture remains a separate owner-approved step.
+        // Kept as unreachable historical guard logic: V1 UAT blocks invoice issuing above
+        // until owner/accounting approval is implemented explicitly.
         $document->update(['status' => 'issued', 'issued_at' => now(), 'updated_by_id' => $actor->id]);
         $this->event($document, $actor, 'issued', 'draft', 'issued');
         return $document;
@@ -99,8 +103,9 @@ class BillingDocumentService
 
     /**
      * Chain 6 — Owner-approved capture readiness only.
-     * Returns list of blockers. Empty list = eligible for capture.
-     * Capture itself requires separate explicit owner approval.
+     * Returns list of blockers. This method intentionally always includes
+     * the explicit owner-approval blocker; an empty blocker list must never
+     * be treated as implicit permission to capture.
      * This method never captures, refunds, or issues any payment/invoice.
      */
     public function getCaptureReadiness(Order $order): array
