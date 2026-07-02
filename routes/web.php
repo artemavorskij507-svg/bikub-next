@@ -115,6 +115,7 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
 })->whereNumber('order');
 
 Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
+Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
     Route::get('/orders', [AccountOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [AccountOrderController::class, 'show'])->whereNumber('order')->name('orders.show');
