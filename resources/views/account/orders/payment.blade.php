@@ -3,15 +3,20 @@
 @section('content')
 @php
     $displayPayment = $payment ?? ($latestPayment ?? null);
+    $testModeRealCustomerBlocked = ($stripeIsTestMode ?? false) && !($isUatOrder ?? false);
+    $effectiveBlockers = $blockers;
+    if ($testModeRealCustomerBlocked) {
+        $effectiveBlockers[] = 'Real customer card reservation is blocked while Stripe is in test mode. Use only approved UAT orders until owner approves Stripe live mode.';
+    }
     $clientSecret = $payment?->metadata['stripe_client_secret'] ?? null;
-    $canConfirm = $payment && $payment->status === 'intent_created' && $clientSecret && empty($blockers);
+    $canConfirm = $payment && $payment->status === 'intent_created' && $clientSecret && empty($effectiveBlockers) && ! $testModeRealCustomerBlocked;
     $cleanupNote = $displayPayment?->metadata['uat_cleanup'] ?? false;
 @endphp
 <section class="shell-stack">
     <article class="shell-card">
         <span class="shell-eyebrow">Manual quote payment</span>
         <h1>Card reservation for quote {{ $quote?->quote_number }}</h1>
-        <p>This page can reserve the accepted quote amount by card. The payment is manual-capture only: no money is captured here, no invoice is created, and no worker is dispatched from this payment step.</p>
+        <p>This page can reserve an accepted quote by card only when the order is approved for payment reservation. Reservation is not capture: no money is captured here, no invoice is created, and no worker is dispatched from this payment step.</p>
         @if(session('status'))<p><strong>{{ session('status') }}</strong></p>@endif
         @if($errors->any())<div class="shell-alert"><strong>Blocked:</strong> {{ $errors->first() }}</div>@endif
         <dl class="request-summary">
@@ -27,13 +32,13 @@
         @if($cleanupNote)
             <div class="shell-alert"><strong>Test reservation canceled.</strong> This UAT card reservation was canceled after rehearsal and is not capturable. No payment can be taken from this test order.</div>
         @endif
-        @if($blockers)<ul>@foreach($blockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>@else<p>Ready to start card reservation. Confirmation uses Stripe test mode and manual capture.</p>@endif
-        @if(!$payment && empty($blockers))
+        @if($effectiveBlockers)<ul>@foreach($effectiveBlockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>@else<p>Ready to start card reservation. Confirmation uses manual capture. No capture happens on this page.</p>@endif
+        @if(!$payment && empty($effectiveBlockers))
             <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">@csrf<button type="submit">Start card reservation</button><p>No capture, dispatch, invoice, payout or settlement happens here.</p></form>
         @elseif($payment && $payment->status === 'reserved')
             <p><strong>Card reservation confirmed.</strong> No money has been captured yet. Dispatch is a separate operational step.</p>
         @elseif($canConfirm)
-            <div id="payment-element"></div><button type="button" id="confirm-card-reservation">Confirm card reservation</button><p id="payment-message">Use a Stripe test card only. No capture will happen.</p>
+            <div id="payment-element"></div><button type="button" id="confirm-card-reservation">Confirm card reservation</button><p id="payment-message">Confirm the card reservation. No capture will happen here.</p>
         @elseif($payment)
             <p>Card reservation exists but is not ready for confirmation. Current status: {{ $payment->status }}.</p>
         @elseif($displayPayment && $displayPayment->status === 'failed')

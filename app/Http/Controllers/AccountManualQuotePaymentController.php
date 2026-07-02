@@ -13,12 +13,19 @@ class AccountManualQuotePaymentController extends Controller
     public function show(Request $request, Order $order, CustomerOwnershipService $ownership, ManualQuotePaymentService $payments)
     {
         abort_unless($ownership->canViewOrder($request->user(), $order), 403);
+        $isUatOrder = str_contains(strtolower((string) $order->source), 'uat')
+            || str_contains(strtolower((string) $order->source), 'rehearsal')
+            || str_contains(strtolower((string) data_get($order->metadata, 'uat_label')), 'test');
+        $isTestMode = $payments->stripeIsTestMode();
+
         return view('account.orders.payment', [
             'order' => $order->load(['scenario', 'priceQuotes', 'paymentRecords']),
             'quote' => $order->priceQuotes()->latest('id')->first(),
             'blockers' => $payments->getReservationBlockers($order, $request->user()),
             'payment' => $payments->activeManualQuotePayment($order),
             'latestPayment' => $order->paymentRecords()->where('provider', 'stripe')->latest('id')->first(),
+            'stripeIsTestMode' => $isTestMode,
+            'isUatOrder' => $isUatOrder,
             'stripePublishableKey' => config('services.stripe.key'),
         ]);
     }
