@@ -105,7 +105,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         </div>
 
         {{-- Reply form --}}
-        @if(in_array($ticket->status, ['open','in_progress']))
+        @if(in_array($ticket->status, ['open','in_progress','pending_customer','pending_worker','pending_internal','escalated']))
         <div class="tp">
             <div class="tp-inner reply-form">
                 <p class="tp-title">Ответить</p>
