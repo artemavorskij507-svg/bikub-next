@@ -477,7 +477,7 @@ $page = [
     'benefits' => [
         ['title'=>'Secure payment','subtitle'=>'Payment coming soon','icon'=>'lock'],
         ['title'=>'Careful packing','subtitle'=>'Freshness preserved','icon'=>'gift'],
-        ['title'=>'Support 24/7','subtitle'=>'Always online','icon'=>'phone'],
+        ['title'=>'Manual support','subtitle'=>'Contact before confirmation','icon'=>'phone'],
         ['title'=>'Bonuses and offers','subtitle'=>'Useful promotions','icon'=>'spark'],
     ],
 ];

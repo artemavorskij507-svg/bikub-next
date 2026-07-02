@@ -22,7 +22,7 @@
 
 <div class="bkb-card fade-up" style="border-color:rgba(245,189,84,.25);background:rgba(245,189,84,.05);margin-bottom:1.25rem;display:flex;gap:.75rem;align-items:center">
   <span style="font-size:1.1rem">💳</span>
-  <div><div style="font-weight:700;font-size:.88rem">Онлайн-оплата скоро</div><div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Интеграция Vipps MobilePay в процессе. Счета отслеживаются, вы получите уведомление.</div></div>
+  <div><div style="font-weight:700;font-size:.88rem">Оплата после quote</div><div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Оплата включается только после принятия quote и owner-approved payment step. Сейчас счета отображаются без автоматического списания.</div></div>
 </div>
 
 <div class="fade-up fade-up-2">

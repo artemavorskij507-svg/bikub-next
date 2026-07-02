@@ -83,7 +83,7 @@ $benefits = [
                 </div>
                 <div class="bk-kpis">
                     <div><strong>10+</strong><span>категорий</span></div>
-                    <div><strong>24/7</strong><span>поддержка</span></div>
+                    <div><strong>Manual</strong><span>поддержка</span></div>
                     <div><strong>Безопасно</strong><span>онлайн-заказы</span></div>
                     <div><strong>Локально</strong><span>исполнители Narvik</span></div>
                 </div>

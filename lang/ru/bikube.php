@@ -275,7 +275,7 @@ return array (
     'footer_become_driver' => 'Стать курьером',
     'footer_apply' => 'Подать заявку',
     'footer_worker_portal' => 'Портал исполнителя',
-    'footer_support_title' => 'Поддержка 24/7',
+    'footer_support_title' => 'Ручная поддержка',
     'footer_support_desc' => 'Заказы, диспетчеризация и статус доставки.',
     'footer_tagline' => 'Местная доставка продуктов, готовой еды и крупных вещей в Нарвике и окрестностях.',
     'locale_label' => 'Язык',

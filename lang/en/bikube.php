@@ -275,7 +275,7 @@ return array (
     'footer_become_driver' => 'Become a driver',
     'footer_apply' => 'Apply now',
     'footer_worker_portal' => 'Worker portal',
-    'footer_support_title' => 'Support 24/7',
+    'footer_support_title' => 'Manual support',
     'footer_support_desc' => 'Orders, dispatch and delivery status.',
     'footer_tagline' => 'Local delivery of groceries, ready meals and large items in Narvik and surroundings.',
     'locale_label' => 'Language',

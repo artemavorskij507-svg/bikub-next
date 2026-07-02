@@ -275,7 +275,7 @@ return array (
     'footer_become_driver' => 'Стати кур\'єром',
     'footer_apply' => 'Подати заявку',
     'footer_worker_portal' => 'Портал виконавця',
-    'footer_support_title' => 'Підтримка 24/7',
+    'footer_support_title' => 'Ручна підтримка',
     'footer_support_desc' => 'Замовлення, диспетчеризація та статус доставки.',
     'footer_tagline' => 'Місцева доставка продуктів, готової їжі та великих речей у Нарвіку та околицях.',
     'locale_label' => 'Мова',

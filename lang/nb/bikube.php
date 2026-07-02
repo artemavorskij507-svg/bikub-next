@@ -275,7 +275,7 @@ return array (
     'footer_become_driver' => 'Bli sjåfør',
     'footer_apply' => 'Søk nå',
     'footer_worker_portal' => 'Worker portal',
-    'footer_support_title' => 'Support 24/7',
+    'footer_support_title' => 'Manuell support',
     'footer_support_desc' => 'Bestilling, dispatch og leveringsstatus.',
     'footer_tagline' => 'Lokal levering av dagligvarer, ferdigmat og store varer i Narvik og omegn.',
     'locale_label' => 'Språk',
