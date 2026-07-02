@@ -29,11 +29,13 @@
     };
     $gpsFresh = $lastPing?->captured_at?->gt(now()->subMinutes(10)) ?? false;
     $gpsState = $lastPing ? ($gpsFresh ? 'Fresh' : 'Stale') : 'No ping';
+    $hasRealMapCenter = (bool) (($pickupLat && $pickupLng) || ($dropoffLat && $dropoffLng) || $lastPing);
     $executionLabel = $executionState['state_label'] ?? $nextAction['state_label'] ?? ($executionState['next_action']['label'] ?? 'Current Job');
     $primaryLabel = $executionState['next_action']['label'] ?? 'No worker action available';
     $mapPayload = [
         'center' => [(float)($pickupLat ?: $dropoffLat ?: $lastPing?->latitude ?: 68.4385), (float)($pickupLng ?: $dropoffLng ?: $lastPing?->longitude ?: 17.4272)],
-        'zoom' => 13,
+        'hasRealCenter' => $hasRealMapCenter,
+        'zoom' => $hasRealMapCenter ? 13 : 10,
         'csrf' => csrf_token(),
         'pingUrl' => route('worker.location-pings.store'),
         'orderId' => $order->id,
@@ -63,6 +65,7 @@ html,body{overflow:hidden!important}body.current-job-fullscreen{background:#0611
  const el=document.getElementById('cjx-map');
  if(el && window.L){
   el.style.width='100vw'; el.style.height='100dvh'; const map=L.map(el,{zoomControl:true,attributionControl:true}).setView(cfg.center,cfg.zoom||13);
+  if(!cfg.hasRealCenter){ const note=L.control({position:'topright'}); note.onAdd=()=>{const d=L.DomUtil.create('div','cjx-glass'); d.style.padding='.55rem .7rem'; d.style.borderRadius='14px'; d.style.maxWidth='260px'; d.innerHTML='<strong>No real coordinates stored</strong><br><small>No marker, route, ETA or worker movement is generated.</small>'; return d}; note.addTo(map); }
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   const refresh=()=>{el.style.setProperty('width','100vw','important');el.style.setProperty('height','100dvh','important');map.getContainer().style.setProperty('width','100vw','important');map.getContainer().style.setProperty('height','100dvh','important');map.invalidateSize(true)}; if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',refresh,{once:true})}else{refresh()} requestAnimationFrame(refresh); setTimeout(refresh,0); setTimeout(refresh,250); setTimeout(refresh,1000); window.addEventListener('resize',refresh);
   const icon=(cls,txt)=>L.divIcon({className:'',html:'<span class="'+cls+'">'+txt+'</span>',iconSize:[30,30],iconAnchor:[15,15]}); let bounds=[];
