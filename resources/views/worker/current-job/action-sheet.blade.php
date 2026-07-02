@@ -10,10 +10,10 @@
   <div class="cjx-action-head">
     <div>
       <p class="cjx-kicker">One next safe action</p>
-      <h1>{{ $proofIsPrimary ? 'Submit completion proof' : ($shoppingSessionAvailable ? 'Open shopping list' : $primaryLabel) }}</h1>
-      <p>{{ $proofIsPrimary ? 'Shopping is complete. Submit real text proof only after handoff.' : ($shoppingSessionAvailable ? 'Handle real items, receipt and barcode checks before completion proof.' : 'No fake route, ETA, GPS movement or completion is generated.') }}</p>
+      <h1>{{ $proofIsPrimary ? 'Submit completion proof' : ($shoppingSessionAvailable ? 'Open shopping list' : ($nextActionAvailable ? $primaryLabel : 'Awaiting safe next step')) }}</h1>
+      <p>{{ $proofIsPrimary ? 'Shopping is complete. Submit real text proof only after handoff.' : ($shoppingSessionAvailable ? 'Handle real items, receipt and barcode checks before completion proof.' : ($nextActionAvailable ? 'No fake route, ETA, GPS movement or completion is generated.' : 'Dispatcher, support, payment or customer review is required before the next worker action.')) }}</p>
     </div>
-    <span class="status-pill ok">{{ $executionLabel }}</span>
+    <span class="status-pill ok">{{ $nextActionAvailable ? $executionLabel : 'Hold' }}</span>
   </div>
 
   @if($proofIsPrimary && filled($nextActionRoute))
@@ -43,7 +43,11 @@
       <form method="post" action="{{ route('worker.orders.reject', $order) }}" style="margin-top:.45rem">@csrf<label class="muted" for="reject-reason">Reject reason</label><textarea id="reject-reason" name="reason" required maxlength="1000" rows="3" placeholder="Why can you not safely take this job?"></textarea><button class="worker-btn cjx-secondary-action" type="submit">Reject assignment</button><p class="muted">Reject only if you cannot do this job safely. Dispatcher will reassign manually. No payment, capture, invoice or payout is triggered.</p></form>
     @endif
   @else
-    <p class="muted">{{ $executionState['next_action']['reason'] ?? 'Customer/admin confirmation may be required before lifecycle completion.' }}</p>
+    <div class="cjx-hold-card">
+      <strong>No worker action is currently safe</strong>
+      <p class="muted">Customer/admin confirmation or support review may be required before lifecycle completion.</p>
+      <p class="muted">Use Support if payment, address, goods or proof truth is unclear. Do not create fake completion, GPS, route or payment state.</p>
+    </div>
   @endif
 
   <div class="cjx-secondary">

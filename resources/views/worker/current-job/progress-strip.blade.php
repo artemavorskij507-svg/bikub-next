@@ -5,6 +5,7 @@
     @endforeach
   @else
     @foreach($executionState['steps'] as $step)
+      @continue(($step['key'] ?? null) === 'reject' && $order->activeDispatchAssignment()?->status !== 'assigned')
       @php $state = $step['complete'] ? 'is-done' : ($step['available'] ? 'is-current' : 'is-locked'); @endphp
       <span class="cjx-step {{ $state }}">{{ $step['complete'] ? '✓' : ($step['available'] ? '●' : '○') }} {{ $step['label'] }}</span>
     @endforeach
