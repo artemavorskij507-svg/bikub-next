@@ -10,5 +10,5 @@ class WorkerApplication extends Model {
  public function user(){return $this->belongsTo(User::class);} public function reviewer(){return $this->belongsTo(User::class,'reviewed_by_user_id');}
  public function documents(){return $this->hasMany(WorkerDocument::class);} public function events(){return $this->hasMany(WorkerApplicationEvent::class);}
  public function invitations(){return $this->hasMany(WorkerAccountInvitation::class);}
- public function getActivitylogOptions():LogOptions{return LogOptions::defaults()->logOnly(['user_id','status','reviewed_by_user_id','decision_reason'])->logOnlyDirty()->dontSubmitEmptyLogs();}
+ public function getActivitylogOptions():LogOptions{return LogOptions::defaults()->logOnly(['user_id','status','reviewed_by_user_id','decision_reason'])->logOnlyDirty();}
 }
