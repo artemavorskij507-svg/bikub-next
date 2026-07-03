@@ -51,3 +51,16 @@ Runtime: production `/var/www/bikube-next`, branch `main`
 2. Approve/deny applicant account invitation phase.
 3. Verify Norway legal/accounting/insurance checklist wording before making it public.
 4. Decide if worker onboarding should remain admin-only until first controlled pilot worker.
+
+## W1/W2 lifecycle matrix
+
+| State | Admin sees | Applicant sees | Next safe action | Blocked action | Dispatch / activation |
+|---|---|---|---|---|---|
+| `application_submitted` | New application in queue | Receipt only | Mark under review | approve/invite/profile/upload | none / inactive |
+| `under_admin_review` | Review cockpit | No portal yet | Reject, withdraw, or prepare W2A checklist | activation/account/payout/dispatch | none / inactive |
+| `rejected` | Closed/rejected application | No approval claim | No action unless reopened later | dispatch/profile/payout | none / inactive |
+| `withdrawn` | Archived application | No approval claim | Archive | dispatch/profile/payout | none / inactive |
+| legacy `approved` | Beyond-W1 historical profile state | Not a W1 result | Treat as existing profile audit item | legal/insurance/payout claims | only if profile+availability guards pass |
+| documents `pending` | W2A checklist rows | No upload portal yet | Wait for later approved upload/review phase | public upload/approval/activation | none / inactive |
+
+W1/W2A never grants worker role, WorkerProfile, payout readiness, or dispatch eligibility.
