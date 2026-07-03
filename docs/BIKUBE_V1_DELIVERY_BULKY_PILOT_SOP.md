@@ -4,6 +4,7 @@
 **Corridor:** Delivery-Bulky — Narvik/Ballangen only
 **Status:** Internal operational guide — not public
 **Date:** 2026-07-01
+> Controlled pilot operations note: This SOP is for owner-controlled internal pilot operations only. No public recruitment, no real customer dispatch, no payout promise, and no high-risk service expansion without owner approval and required verification.
 
 ---
 

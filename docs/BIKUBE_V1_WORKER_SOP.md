@@ -4,6 +4,7 @@
 **Corridor:** Delivery-Bulky — Narvik/Ballangen only
 **Status:** Internal — for assigned workers only
 
+> Controlled pilot SOP note: This SOP is for selected internal pilot worker partners only. It does not activate a worker, does not create dispatch eligibility, and does not approve real customer dispatch without owner approval. Follow safety, customer property care, blocked-items, and support escalation rules.
 ---
 
 ## 1. You receive a job

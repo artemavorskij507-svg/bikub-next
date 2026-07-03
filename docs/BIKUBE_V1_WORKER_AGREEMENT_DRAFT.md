@@ -4,6 +4,7 @@
 **Status:** DRAFT — must be reviewed by owner and legal before signing
 **Date:** 2026-07-01
 
+> Controlled pilot terms note: This draft is for selected internal pilot worker partners only, not public recruitment. Worker model is intended as self-employed / ENK / partner, not employee — NEEDS LEGAL/ACCOUNTANT VERIFY. No promise of work volume, no payout promise, no salary/employment promise, no coverage guarantee, no legal/right-to-work guarantee, no BankID/e-sign claim. Manual payout/accountant review needed before any payout promise.
 ---
 
 ## 1. Purpose
@@ -119,7 +120,7 @@ Workers must not accept or request cash from customers.
 
 **NEEDS INSURANCE VERIFY:** Goods-in-transit insurance coverage, personal accident insurance and vehicle insurance for delivery work must be confirmed before workers carry goods for BiKuBe customers.
 
-The worker is responsible for ensuring their vehicle is appropriately insured for delivery use.
+The worker is responsible for ensuring their vehicle has appropriate vehicle/coverage arrangements for delivery use, subject to verification.
 
 ---
 
