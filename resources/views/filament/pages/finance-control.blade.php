@@ -60,15 +60,16 @@
                         <div><dt>PaymentRecord status</dt><dd>{{ str($paymentReadModel['payment_record_status'] ?? 'missing')->replace('_',' ')->title() }}</dd></div>
                         <div><dt>Provider</dt><dd>{{ $paymentReadModel['provider'] ?? 'missing' }}</dd></div>
                         <div><dt>Provider reference</dt><dd>{{ $paymentReadModel['provider_reference_present'] ? 'Present · '.$paymentReadModel['provider_reference_label'] : 'Missing' }}</dd></div>
-                        <div><dt>Stripe PI status</dt><dd>{{ $paymentReadModel['stripe_status'] ?? 'unavailable' }}</dd></div>
+                        <div><dt>{{ $paymentReadModel['provider_metadata_is_stale'] ? 'Provider metadata' : 'Stripe PI status' }}</dt><dd>{{ $paymentReadModel['stripe_status'] ?? 'unavailable' }}</dd></div>
                         <div><dt>Capture method</dt><dd>{{ $paymentReadModel['capture_method'] ?? 'unavailable' }}</dd></div>
                         <div><dt>Amount reserved</dt><dd>{{ $paymentReadModel['amount_reserved'] === null ? 'Unavailable' : number_format($paymentReadModel['amount_reserved'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
                         <div><dt>Amount captured</dt><dd>{{ number_format($paymentReadModel['amount_captured'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
-                        <div><dt>Amount capturable</dt><dd>{{ $paymentReadModel['amount_capturable'] === null ? 'Unavailable' : number_format($paymentReadModel['amount_capturable'], 2).' '.$paymentReadModel['currency'] }}</dd></div>
+                        <div><dt>Amount capturable</dt><dd>{{ $paymentReadModel['provider_metadata_is_stale'] ? 'Not actionable — failed/cancelled UAT' : ($paymentReadModel['amount_capturable'] === null ? 'Unavailable' : number_format($paymentReadModel['amount_capturable'], 2).' '.$paymentReadModel['currency']) }}</dd></div>
                         <div><dt>Dispatch assignment</dt><dd>{{ str($paymentReadModel['dispatch_assignment_status'])->replace('_',' ')->title() }}</dd></div>
                         <div><dt>Proof/completion</dt><dd>{{ $paymentReadModel['proof_count'] > 0 ? $paymentReadModel['proof_count'].' proof record(s)' : 'Missing' }}</dd></div>
                         <div><dt>Settlement ledger</dt><dd>{{ $paymentReadModel['settlement_count'] > 0 ? $paymentReadModel['settlement_count'].' record(s)' : 'Missing' }}</dd></div>
                     </dl>
+                    @if($paymentReadModel['provider_metadata_is_stale'])<article class="fc-blocker fc-blocker--note"><strong>Historical UAT provider metadata</strong><p>Stripe metadata is retained for audit only. BiKuBe payment truth is failed/cancelled, so this order is not capturable, dispatchable, invoiceable or worker-actionable.</p></article>@endif
                     <div class="fc-actions fc-safe-actions"><button disabled title="{{ implode(' ', $paymentReadModel['capture_blockers']) }}">Capture blocked</button><button disabled title="Refund action is not enabled in F1A.">Refund unavailable</button><button disabled title="{{ implode(' ', $paymentReadModel['payout_blockers']) }}">Payout blocked</button></div>
                     <div class="fc-blocker-grid">
                         <article class="fc-review-card"><strong>Capture blockers</strong><ul>@foreach($paymentReadModel['capture_blockers'] as $reason)<li>{{ $reason }}</li>@endforeach</ul></article>

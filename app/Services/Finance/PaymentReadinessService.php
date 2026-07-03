@@ -39,17 +39,28 @@ class PaymentReadinessService
         $amountCapturableOre = $metadata['amount_capturable'] ?? null;
         $amountCaptured = is_numeric($amountReceivedOre) ? ((float) $amountReceivedOre / 100) : 0.0;
         $amountCapturable = is_numeric($amountCapturableOre) ? ((float) $amountCapturableOre / 100) : null;
-        $captureMethod = $metadata['capture_method'] ?? null;
-        $stripeStatus = $metadata['stripe_pi_status'] ?? $metadata['stripe_status'] ?? $metadata['payment_intent_status'] ?? null;
+        $captureMethod = $metadata['capture_method'] ?? $metadata['stripe_capture_method'] ?? null;
+        $rawStripeStatus = $metadata['stripe_final_status'] ?? $metadata['stripe_pi_status'] ?? $metadata['stripe_status'] ?? $metadata['payment_intent_status'] ?? null;
         $paymentStatus = $payment?->status instanceof \BackedEnum ? $payment->status->value : $payment?->status;
         $orderPaymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : $order->payment_status;
         $orderStatus = $order->status instanceof \BackedEnum ? $order->status->value : $order->status;
-        $isReserved = $orderPaymentStatus === 'reserved' && $paymentStatus === 'reserved' && filled($payment?->provider_reference);
-        $isPendingIntent = in_array($orderPaymentStatus, ['pending'], true)
-            || in_array($paymentStatus, ['intent_created', 'pending'], true);
+        $failedOrClosed = in_array($orderPaymentStatus, ['failed', 'cancelled', 'canceled', 'refunded'], true)
+            || in_array($paymentStatus, ['failed', 'cancelled', 'canceled', 'refunded'], true);
+        $hasStaleUatProviderMetadata = $failedOrClosed && filled($rawStripeStatus) && filled($payment?->provider_reference);
+        $stripeStatus = $hasStaleUatProviderMetadata
+            ? 'Historical provider metadata: '.$rawStripeStatus.' — app payment truth is '.($paymentStatus ?? $orderPaymentStatus)
+            : $rawStripeStatus;
+        $isReserved = ! $failedOrClosed && $orderPaymentStatus === 'reserved' && $paymentStatus === 'reserved' && filled($payment?->provider_reference);
+        $isPendingIntent = ! $failedOrClosed && (in_array($orderPaymentStatus, ['pending'], true)
+            || in_array($paymentStatus, ['intent_created', 'pending'], true));
+        if ($failedOrClosed) {
+            $amountCapturable = null;
+        }
 
         $captureBlockers = [];
-        if (! $isReserved) {
+        if ($failedOrClosed) {
+            $captureBlockers[] = 'Payment failed/cancelled in BiKuBe; historical Stripe metadata is not capture readiness.';
+        } elseif (! $isReserved) {
             $captureBlockers[] = 'Payment is not in reserved state with a provider reference.';
         }
         if (! in_array($orderStatus, ['completed'], true)) {
@@ -97,7 +108,9 @@ class PaymentReadinessService
             'provider_reference_present' => filled($payment?->provider_reference),
             'provider_reference_label' => filled($payment?->provider_reference) ? str($payment->provider_reference)->limit(18, '…')->toString() : 'missing',
             'stripe_status' => $stripeStatus,
-            'capture_method' => $captureMethod,
+            'raw_stripe_status' => $rawStripeStatus,
+            'provider_metadata_is_stale' => $hasStaleUatProviderMetadata,
+            'capture_method' => $hasStaleUatProviderMetadata ? 'Historical only — not actionable' : $captureMethod,
             'amount_reserved' => $amountReserved,
             'amount_capturable' => $amountCapturable,
             'amount_captured' => $amountCaptured,
@@ -109,15 +122,17 @@ class PaymentReadinessService
             'invoice_count' => $invoiceCount,
             'settlement_count' => $settlementCount,
             'is_reserved_manual_capture' => $isReserved && $stripeStatus === 'requires_capture' && $captureMethod === 'manual',
-            'safe_payment_copy' => $isReserved
-                ? ($orderStatus === 'completed' && ($latestProof?->status ?? null) === 'accepted'
-                    ? 'Payment reserved — manual capture approval required'
-                    : 'Payment reserved — capture blocked until delivery/proof/completion')
-                : ($isPendingIntent
-                    ? 'Payment not ready — customer has not authorized payment yet'
-                    : 'Payment is not ready for capture.'),
-            'payment_truth_tone' => $isReserved ? 'reserved' : ($isPendingIntent ? 'pending' : 'review'),
-            'queue_payment_label' => $isReserved ? 'Reserved' : ($isPendingIntent ? 'Pending authorization' : str((string) ($paymentStatus ?? $orderPaymentStatus ?? 'unknown'))->replace('_', ' ')->title()->toString()),
+            'safe_payment_copy' => $failedOrClosed
+                ? 'Payment failed/cancelled — historical UAT provider data is not actionable'
+                : ($isReserved
+                    ? ($orderStatus === 'completed' && ($latestProof?->status ?? null) === 'accepted'
+                        ? 'Payment reserved — manual capture approval required'
+                        : 'Payment reserved — capture blocked until delivery/proof/completion')
+                    : ($isPendingIntent
+                        ? 'Payment not ready — customer has not authorized payment yet'
+                        : 'Payment is not ready for capture.')),
+            'payment_truth_tone' => $failedOrClosed ? 'review' : ($isReserved ? 'reserved' : ($isPendingIntent ? 'pending' : 'review')),
+            'queue_payment_label' => $failedOrClosed ? 'Failed/cancelled UAT — not actionable' : ($isReserved ? 'Reserved' : ($isPendingIntent ? 'Pending authorization' : str((string) ($paymentStatus ?? $orderPaymentStatus ?? 'unknown'))->replace('_', ' ')->title()->toString())),
             'legacy_provider_note' => $this->getProviderStatus()['connected']
                 ? null
                 : 'Legacy provider readiness service is disabled, but this order has an existing '.($payment?->provider ?? 'unknown').' PaymentRecord. Finance actions remain blocked.',

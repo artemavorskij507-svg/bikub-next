@@ -61,6 +61,19 @@ class WorkerOrderWorkflowService
         $events = $order->events()->pluck('event_type')->all();
         $has = fn (string $event): bool => in_array($event, $events, true);
         $status = $order->status;
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        if (in_array($paymentStatus, ['failed', 'cancelled', 'canceled', 'refunded'], true)) {
+            $steps = [
+                ['key' => 'payment-hold', 'label' => 'Payment failed/cancelled', 'complete' => false, 'available' => false, 'reason' => 'Payment failed/cancelled in UAT. Dispatcher/support review is required before any worker action.'],
+            ];
+            return [
+                'state_label' => 'Payment hold',
+                'steps' => $steps,
+                'next_action' => $steps[0],
+                'events' => $events,
+                'assignment' => $order->activeDispatchAssignment(),
+            ];
+        }
 
         if (str_starts_with((string) $order->service_scenario_key, 'delivery.groceries')
             && in_array($status, [OrderStatus::Accepted, OrderStatus::InProgress], true)
@@ -143,6 +156,7 @@ class WorkerOrderWorkflowService
     private function transition(User $worker, Order $order, string $event, OrderStatus $next): void
     {
         $this->assertOwnership($worker, $order);
+        $this->assertPaymentAllowsWorkerAction($order);
 
         DB::transaction(function () use ($worker, $order, $event, $next) {
             $from = $order->status->value;
@@ -165,11 +179,20 @@ class WorkerOrderWorkflowService
     private function milestone(User $worker, Order $order, string $event, string $requiredEvent): void
     {
         $this->assertOwnership($worker, $order);
+        $this->assertPaymentAllowsWorkerAction($order);
         if ($order->status !== OrderStatus::InProgress) throw ValidationException::withMessages(['status' => 'Start the order before recording delivery milestones.']);
         $this->requireEvent($order, $requiredEvent);
         if ($this->hasEvent($order, $event)) throw ValidationException::withMessages(['status' => 'This delivery milestone is already recorded.']);
         $order->events()->create(['actor_type' => User::class, 'actor_id' => $worker->id, 'event_type' => $event, 'from_status' => $order->status->value, 'to_status' => $order->status->value, 'created_at' => now()]);
         $order->dispatchEvents()->create(['dispatch_assignment_id' => $order->activeDispatchAssignment()?->id, 'actor_type' => User::class, 'actor_id' => $worker->id, 'event_type' => $event]);
+    }
+
+    private function assertPaymentAllowsWorkerAction(Order $order): void
+    {
+        $paymentStatus = $order->payment_status instanceof \BackedEnum ? $order->payment_status->value : (string) $order->payment_status;
+        if (in_array($paymentStatus, ['failed', 'cancelled', 'canceled', 'refunded'], true)) {
+            throw ValidationException::withMessages(['payment' => 'Worker action blocked: payment failed/cancelled and dispatcher/support review is required.']);
+        }
     }
 
     private function hasEvent(Order $order, string $event): bool { return $order->events()->where('event_type', $event)->exists(); }
