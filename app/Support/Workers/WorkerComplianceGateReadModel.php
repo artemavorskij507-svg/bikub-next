@@ -12,9 +12,9 @@ class WorkerComplianceGateReadModel
     {
         if (! $application) return 'NOT STARTED / NEEDS VERIFY';
         $docs = $application->documents()->get()->groupBy('document_type');
-        $identity = self::documentGate($docs, ['identity'], 'Identity verification');
-        $right = self::documentGate($docs, ['work_permission'], 'Right-to-work verification', 'not_required until admin/legal says required');
-        $insurance = self::documentGate($docs, ['insurance'], 'Insurance verification', 'not_required for non-vehicle tasks until review');
+        $identity = self::metadataOrDocumentGate($application->metadata ?? [], 'identity_verification_status', $docs, ['identity'], 'Identity verification');
+        $right = self::metadataOrDocumentGate($application->metadata ?? [], 'right_to_work_status', $docs, ['work_permission'], 'Right-to-work verification', 'not_required until admin/legal says required');
+        $insurance = self::metadataOrDocumentGate($application->metadata ?? [], 'insurance_verification_status', $docs, ['insurance'], 'Insurance verification', 'not_required for non-vehicle tasks until review');
         $contract = self::metadataGate($application->metadata ?? [], 'partner_contract_status', 'Partner contract', 'BankID_not_integrated');
         $sop = self::metadataGate($application->metadata ?? [], 'sop_training_status', 'SOP/training acceptance', 'pending');
         $payout = self::metadataGate($application->metadata ?? [], 'payout_readiness_status', 'Payout readiness', 'manual_only / accountant_review_needed');
@@ -49,7 +49,7 @@ class WorkerComplianceGateReadModel
     {
         if (! $profile) return 'NOT STARTED / NEEDS VERIFY';
         return $profile->status === 'approved'
-            ? 'Existing approved profile — still not a legal/insurance/payout guarantee'
+            ? 'Existing internal/admin profile — not compliance-clean pilot worker'
             : 'Profile not active / needs gate review';
     }
 
@@ -73,7 +73,7 @@ class WorkerComplianceGateReadModel
     private static function activationLine(bool $profileApproved): string
     {
         return $profileApproved
-            ? 'Owner activation approval: existing profile approved — verify all gates before dispatch capability claims'
+            ? 'Owner activation approval: existing internal/admin profile — not compliance-clean pilot worker; verify all gates before dispatch capability claims'
             : 'Owner activation approval: blocked / not active / not dispatch eligible';
     }
 
