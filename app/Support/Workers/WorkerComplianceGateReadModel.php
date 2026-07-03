@@ -38,6 +38,31 @@ class WorkerComplianceGateReadModel
         return self::render([$identity, $right, $insurance, $contract, $sop, $payout, $activation]);
     }
 
+
+    public static function typedAcceptancePreview(?WorkerApplication $application): string
+    {
+        $terms = base_path('docs/BIKUBE_V1_WORKER_AGREEMENT_DRAFT.md');
+        $sop = base_path('docs/BIKUBE_V1_WORKER_SOP.md');
+        $safety = base_path('docs/BIKUBE_V1_DELIVERY_BULKY_PILOT_SOP.md');
+        $hash = fn (string $path) => file_exists($path) ? hash_file('sha256', $path) : 'missing';
+        return "Typed acceptance pending — not BankID signature\n"
+            . "Typed acceptance can be recorded only after real worker confirmation.\n"
+            . "BankID not integrated. Not activation. Not dispatch eligibility. Not payout approval.\n\n"
+            . "Required fields for a future guarded admin action:\n"
+            . "- typed worker full name\n"
+            . "- terms version: BIKUBE_V1_WORKER_AGREEMENT_DRAFT\n"
+            . "- SOP version: BIKUBE_V1_WORKER_SOP\n"
+            . "- safety rules version: BIKUBE_V1_DELIVERY_BULKY_PILOT_SOP\n"
+            . "- checkbox: worker accepted partner terms\n"
+            . "- checkbox: worker accepted SOP/training\n"
+            . "- checkbox: worker understands this is not BankID/e-sign, activation, dispatch eligibility, or payout approval\n"
+            . "- admin note\n\n"
+            . "Prepared event payload only (not recorded): worker.typed_acceptance_recorded\n"
+            . "terms_hash=" . $hash($terms) . "\n"
+            . "sop_hash=" . $hash($sop) . "\n"
+            . "safety_rules_hash=" . $hash($safety);
+    }
+
     public static function summaryForApplication(?WorkerApplication $application): string
     {
         if (! $application) return 'NOT STARTED / NEEDS VERIFY';
