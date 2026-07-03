@@ -53,6 +53,13 @@ class WorkerComplianceGateReadModel
             : 'Profile not active / needs gate review';
     }
 
+    private static function metadataOrDocumentGate(array $metadata, string $key, $docs, array $types, string $label, string $fallback = 'NOT STARTED / NEEDS VERIFY'): string
+    {
+        $value = data_get($metadata, $key);
+        if (filled($value)) return "$label: $value";
+        return self::documentGate($docs, $types, $label, $fallback);
+    }
+
     private static function documentGate($docs, array $types, string $label, string $fallback = 'NOT STARTED / NEEDS VERIFY'): string
     {
         $rows = collect($types)->flatMap(fn ($type) => $docs->get($type, collect()));
