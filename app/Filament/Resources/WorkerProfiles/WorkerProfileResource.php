@@ -29,9 +29,10 @@ class WorkerProfileResource extends Resource
     protected static ?string $model = WorkerProfile::class;
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
     protected static string|\UnitEnum|null $navigationGroup = 'People';
-    protected static ?string $navigationLabel = 'Worker Profiles';
+    protected static ?string $navigationLabel = 'Worker Profiles (post-onboarding)';
+    public static function canCreate(): bool { return false; }
     public static function form(Schema $schema): Schema { return $schema->components([
-        Section::make('Real worker identity')->columns(2)->schema([
+        Section::make('Worker profile — post-onboarding only')->description('WorkerProfile records are not created by W1/W2A applications. A profile does not by itself guarantee legal eligibility, insurance, payout readiness, or dispatch availability.')->columns(2)->schema([
             Select::make('user_id')->relationship('user','email')->required()->searchable()->preload()->unique(ignoreRecord:true),
             TextInput::make('display_name')->maxLength(255), Select::make('worker_type')->options(['courier'=>'Courier','worker'=>'Worker','driver'=>'Driver'])->required(),
             Select::make('status')->options(['pending'=>'Pending','approved'=>'Approved','rejected'=>'Rejected','suspended'=>'Suspended'])->disabled()->dehydrated(false)->helperText('Approval and suspension require the audited onboarding workflow.'),
@@ -41,11 +42,11 @@ class WorkerProfileResource extends Resource
     ]); }
     public static function table(Table $table): Table { return $table->columns([
         TextColumn::make('user.email')->label('Existing user')->searchable(), TextColumn::make('display_name')->placeholder('Not set'),
-        TextColumn::make('worker_type')->badge(), TextColumn::make('status')->badge(), TextColumn::make('availability.status')->label('Availability')->badge()->placeholder('Offline / not set'),
+        TextColumn::make('worker_type')->badge(), TextColumn::make('status')->badge()->formatStateUsing(fn($s)=>match($s){'approved'=>'Approved profile — not legal verification','suspended'=>'Suspended','rejected'=>'Rejected','pending'=>'Pending / not active',default=>str((string)$s)->replace('_',' ')->title()->toString()}), TextColumn::make('availability.status')->label('Availability')->badge()->placeholder('Offline / not set'),
         IconColumn::make('can_deliver')->boolean(), TextColumn::make('service_area')->placeholder('Not set'),
     ])->recordActions([ViewAction::make(), EditAction::make()]); }
     public static function infolist(Schema $schema): Schema { return $schema->components([
-        Section::make('Worker location telemetry')->schema([
+        Section::make('Worker location telemetry')->description('Read-only operational telemetry for existing profiles only. This page does not activate applicants or create dispatch eligibility.')->schema([
             TextEntry::make('user.email')->label('Worker account'),
             TextEntry::make('availability.status')->label('Presence')->badge()->placeholder('Offline / not set'),
             TextEntry::make('last_ping')->label('Latest real GPS ping')->state(fn(WorkerProfile $record)=>$record->latestLocationPing()?->captured_at?->format('Y-m-d H:i:s') ?? 'No real GPS ping yet'),
