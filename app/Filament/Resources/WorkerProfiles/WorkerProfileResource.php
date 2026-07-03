@@ -13,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -38,12 +39,13 @@ class WorkerProfileResource extends Resource
             Select::make('status')->options(['pending'=>'Pending','approved'=>'Approved','rejected'=>'Rejected','suspended'=>'Suspended'])->disabled()->dehydrated(false)->helperText('Approval and suspension require the audited onboarding workflow.'),
             TextInput::make('phone')->tel()->maxLength(255), TextInput::make('vehicle_type')->maxLength(255), TextInput::make('service_area')->maxLength(255),
             Checkbox::make('can_deliver'), Checkbox::make('can_move'), Checkbox::make('can_handle_eco'), Checkbox::make('can_do_handyman'), Checkbox::make('can_tow'), Checkbox::make('can_run_errands'),
+            Textarea::make('compliance_gate_readiness')->label('MAX compliance gates — read-only')->formatStateUsing(fn($record)=>\App\Support\Workers\WorkerComplianceGateReadModel::forProfile($record))->disabled()->dehydrated(false)->columnSpanFull(),
         ]),
     ]); }
     public static function table(Table $table): Table { return $table->columns([
         TextColumn::make('user.email')->label('Existing user')->searchable(), TextColumn::make('display_name')->placeholder('Not set'),
         TextColumn::make('worker_type')->badge(), TextColumn::make('status')->badge()->formatStateUsing(fn($s)=>match($s){'approved'=>'Approved profile — not legal verification','suspended'=>'Suspended','rejected'=>'Rejected','pending'=>'Pending / not active',default=>str((string)$s)->replace('_',' ')->title()->toString()}), TextColumn::make('availability.status')->label('Availability')->badge()->placeholder('Offline / not set'),
-        IconColumn::make('can_deliver')->boolean(), TextColumn::make('service_area')->placeholder('Not set'),
+        IconColumn::make('can_deliver')->boolean(), TextColumn::make('service_area')->placeholder('Not set'), TextColumn::make('compliance_gate_summary')->label('Compliance gates')->state(fn(WorkerProfile $record)=>\App\Support\Workers\WorkerComplianceGateReadModel::summaryForProfile($record))->badge()->color('warning')->wrap(),
     ])->recordActions([ViewAction::make(), EditAction::make()]); }
     public static function infolist(Schema $schema): Schema { return $schema->components([
         Section::make('Worker location telemetry')->description('Read-only operational telemetry for existing profiles only. This page does not activate applicants or create dispatch eligibility.')->schema([
