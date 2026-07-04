@@ -12,6 +12,9 @@ class WorkerAvailabilityService
     public function setOnline(User $user, ?string $note = null): WorkerAvailability
     {
         if ($user->workerProfile?->status !== 'approved') throw ValidationException::withMessages(['worker' => 'Only approved workers can go online.']);
+        if (data_get($user->workerProfile?->metadata, 'dispatch_eligibility_intended') === false) {
+            throw ValidationException::withMessages(['worker' => 'Controlled pilot worker is not enabled for dispatch availability.']);
+        }
         return $this->setStatus($user, 'online', $note);
     }
     public function setOffline(User $user, ?string $note = null): WorkerAvailability { return $this->setStatus($user, 'offline', $note); }
