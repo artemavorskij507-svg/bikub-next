@@ -4,6 +4,8 @@
 @section('content')
 @php
     $profile = $user->workerProfile;
+    $isControlledPilot = data_get($profile?->metadata, 'activation_type') === 'controlled_internal_pilot';
+    $dispatchAvailabilityDisabled = $isControlledPilot && data_get($profile?->metadata, 'dispatch_eligibility_intended') === false;
     $availabilityStatus = $availability?->status ?? 'offline';
     $actualOnline = in_array($availabilityStatus, ['online', 'available'], true);
     $pilotCenter = [(float)($mapConfig['center_lat'] ?? 68.4385), (float)($mapConfig['center_lng'] ?? 17.4272)];
@@ -11,11 +13,11 @@
     $gpsAgeLabel = $lastPing ? $lastPing->created_at->diffForHumans() : 'No real GPS ping yet';
     $locationState = request()->secure() ? ($hasLastPing ? 'Last real GPS: '.$gpsAgeLabel : 'Location not shared yet') : 'HTTPS required for browser GPS';
     $capabilities = [
-        ['icon'=>'🛒','label'=>'Grocery delivery','state'=>$profile?->can_deliver ? '✅ Active' : '❌ Not configured', 'on'=>(bool)($profile?->can_deliver)],
-        ['icon'=>'🍔','label'=>'Ready food','state'=>$profile?->can_deliver ? '✅ Active' : '❌ Not configured', 'on'=>(bool)($profile?->can_deliver)],
-        ['icon'=>'🏗','label'=>'Bulky / materials','state'=>$profile?->can_move ? '✅ Active' : '⚠️ Pending', 'on'=>(bool)($profile?->can_move)],
-        ['icon'=>'🤝','label'=>'Errands','state'=>$profile?->can_run_errands ? '✅ Active' : '❌ Not configured', 'on'=>(bool)($profile?->can_run_errands)],
-        ['icon'=>'🛠','label'=>'GLF ByGG','state'=>'🔍 Review', 'on'=>false],
+        ['icon'=>'🛒','label'=>'Grocery delivery','state'=>$profile?->can_deliver ? '✅ Active' : '🚫 Disabled for controlled pilot', 'on'=>(bool)($profile?->can_deliver)],
+        ['icon'=>'🍔','label'=>'Food delivery','state'=>'🚫 Disabled for controlled pilot', 'on'=>false],
+        ['icon'=>'🏗','label'=>'Bulky / materials','state'=>'🚫 Disabled for no-vehicle pilot', 'on'=>false],
+        ['icon'=>'🤝','label'=>'Errands','state'=>$profile?->can_run_errands ? '✅ Internal pilot scope only' : '❌ Not configured', 'on'=>(bool)($profile?->can_run_errands)],
+        ['icon'=>'🛠','label'=>'Handyman','state'=>'🚫 Disabled for controlled pilot', 'on'=>false],
     ];
     $activeNextAction = $activeOrder ? app(\App\Services\Workers\WorkerOrderWorkflowService::class)->nextAction($activeOrder) : null;
     $currentState = ! $actualOnline ? 'offline' : 'waiting';
@@ -70,7 +72,7 @@
         ? 'A real dispatch assignment is active. Keep the map visible and open Current Job.'
         : ($actualOnline
             ? 'You are visible to dispatch. BiKuBe does not invent demand, ETA or bonuses.'
-            : 'Go online when you are physically ready to accept real Narvik / Ballangen work.');
+            : ($dispatchAvailabilityDisabled ? 'Controlled pilot worker is not enabled for dispatch availability.' : 'Go online when you are physically ready to accept real Narvik / Ballangen work.'));
 
     // CTA button
     if ($activeOrder) {
@@ -84,9 +86,9 @@
         $ctaAction = 'go-offline';
         $ctaUrl    = '';
     } else {
-        $ctaClass  = 'go-online';
-        $ctaText   = 'Go Online';
-        $ctaAction = 'go-online';
+        $ctaClass  = $dispatchAvailabilityDisabled ? 'go-offline' : 'go-online';
+        $ctaText   = $dispatchAvailabilityDisabled ? 'Dispatch availability disabled' : 'Go Online';
+        $ctaAction = $dispatchAvailabilityDisabled ? 'dispatch-disabled' : 'go-online';
         $ctaUrl    = '';
     }
 
@@ -204,6 +206,7 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
 .sheet-cta.go-online {background:linear-gradient(135deg,#27f083,#34d186);color:#03130d}
 .sheet-cta.go-offline{background:rgba(148,163,184,.15);border:1px solid rgba(148,163,184,.25);color:#94a3b8}
 .sheet-cta.open-job  {background:linear-gradient(135deg,#39ccff,#27a8ff);color:#03130d}
+.sheet-cta:disabled{opacity:.72;cursor:not-allowed;transform:none!important}
 
 /* ── SHEET BODY (scrollable, hidden when collapsed) ───────────── */
 .sheet-body{flex:1;overflow-y:auto;padding:.2rem .9rem .8rem;
@@ -302,7 +305,15 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
         </div>
     </header>
 
-    <aside class="location-card glass" id="location-card" aria-label="Location status">
+    @if($isControlledPilot)
+    <aside class="location-card glass" style="top:5.5rem;border-color:rgba(245,189,84,.36)" aria-label="Controlled pilot safety status">
+        <strong>Controlled internal pilot · no real customer dispatch</strong>
+        <p>Dispatch availability is disabled. Cannot go online. Payout is not enabled; manual/accountant review is required. BankID/e-sign is not integrated.</p>
+        <p style="margin-top:.45rem;color:#ffd166">No vehicle, bulky, moving, tow, food delivery or handyman capability is enabled.</p>
+    </aside>
+    @endif
+
+    <aside class="location-card glass" id="location-card" aria-label="Location status" @if($isControlledPilot) style="top:13.8rem" @endif>
         <strong>{{ request()->secure() ? ($hasLastPing ? 'GPS active · '.$gpsAgeLabel : 'GPS not shared yet') : 'HTTPS required for GPS' }}</strong>
         <p>{{ $locationState }}. BiKuBe never fakes worker position.</p>
         <button class="gps-btn" id="gps-enable-btn" type="button">
@@ -342,6 +353,7 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
             type="button"
             data-action="{{ $ctaAction }}"
             @if($ctaUrl) data-url="{{ $ctaUrl }}" @endif
+            @if($dispatchAvailabilityDisabled && $ctaAction === 'dispatch-disabled') disabled aria-disabled="true" title="Controlled pilot worker is not enabled for dispatch availability." @endif
         >{{ $ctaText }}</button>
 
         {{-- Scrollable body — hidden when collapsed --}}
@@ -351,6 +363,10 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
                 <small>LIVE STATE</small>
                 <strong>{{ $state['title'] }}</strong>
                 <p>{{ $state['subtitle'] }}</p>
+                @if($isControlledPilot)
+                    <p style="margin-top:.4rem;color:#ffd166;font-size:.74rem">Controlled internal pilot only: no real customer dispatch, no payout setup, no BankID/e-sign, no vehicle/bulky/moving/tow/food/handyman capability.</p>
+                    <p style="margin-top:.25rem;color:#ffd166;font-size:.74rem">Controlled pilot worker is not enabled for dispatch availability.</p>
+                @endif
                 <p style="margin-top:.4rem;color:#86f7c7;font-size:.7rem">{{ $activeOrder ? 'Order #'.$activeOrder->id : 'No active order' }}</p>
             </div>
 
@@ -381,7 +397,7 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
                 <div class="work-link work-link-empty">
                     <span>
                         <b>{{ $actualOnline ? 'Waiting for assignment' : 'Not on the line' }}</b>
-                        <small>{{ $actualOnline ? 'Dispatch has not assigned a real order yet.' : 'Go online when ready for real work.' }}</small>
+                        <small>{{ $actualOnline ? 'Dispatch has not assigned a real order yet.' : ($dispatchAvailabilityDisabled ? 'Dispatch availability disabled for controlled pilot.' : 'Go online when ready for real work.') }}</small>
                     </span>
                 </div>
             @endif
@@ -568,6 +584,10 @@ body.worker-dashboard-mapfirst .worker-content{padding:0}
 
       if (action === 'open-job' && mainCta.dataset.url) {
         window.location.href = mainCta.dataset.url;
+        return;
+      }
+      if (action === 'dispatch-disabled') {
+        alert('Controlled pilot worker is not enabled for dispatch availability.');
         return;
       }
       if (action === 'go-online') {

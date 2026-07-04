@@ -113,6 +113,18 @@
 .history-table tbody tr:hover td{background:rgba(255,255,255,.025)}
 </style>
 
+
+@php
+    $workerProfile = auth()->user()?->workerProfile;
+    $isControlledPilotWallet = data_get($workerProfile?->metadata, 'activation_type') === 'controlled_internal_pilot';
+@endphp
+@if($isControlledPilotWallet)
+<section class="worker-card" style="border-color:rgba(245,189,84,.35);margin-bottom:1rem">
+    <h2 style="margin:0 0 .45rem;font-size:1rem">Payout not enabled for controlled internal pilot</h2>
+    <p class="muted" style="margin:0">Manual/accountant review is required before any payout setup. No payout profile exists for this pilot worker, no automatic payout is available, and there is no salary or payout promise.</p>
+</section>
+@endif
+
 <div class="worker-page-head">
     <div>
         <p class="worker-hero-eyebrow">{{ __('bikube.wallet.eyebrow') }}</p>
