@@ -4,6 +4,7 @@ use App\Http\Controllers\PublicCmsController;
 use App\Http\Controllers\PublicOrderRequestController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PublicWorkerApplicationController;
+use App\Http\Controllers\WorkerApplicantPortalController;
 use App\Http\Controllers\PublicWorkerInvitationController;
 use App\Http\Controllers\WorkerCockpitController;
 use App\Http\Controllers\WorkerShoppingController;
@@ -68,6 +69,16 @@ Route::get('/worker-invitations/{token}', [PublicWorkerInvitationController::cla
 Route::post('/worker-invitations/{token}', [PublicWorkerInvitationController::class, 'store'])->name('public.worker-invitations.store');
 
 Route::get('/worker', fn () => redirect()->route('worker.dashboard'))->name('worker.entry');
+
+
+Route::middleware('auth')->prefix('worker/applicant')->name('worker.applicant.')->group(function () {
+    Route::get('/dashboard', [WorkerApplicantPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/documents', [WorkerApplicantPortalController::class, 'documents'])->name('documents');
+    Route::post('/documents/{workerDocument}/upload', [WorkerApplicantPortalController::class, 'uploadDocument'])->whereNumber('workerDocument')->name('documents.upload');
+    Route::get('/terms', [WorkerApplicantPortalController::class, 'terms'])->name('terms');
+    Route::post('/terms', [WorkerApplicantPortalController::class, 'acceptTerms'])->name('terms.accept');
+    Route::get('/status', [WorkerApplicantPortalController::class, 'status'])->name('status');
+});
 
 Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.')->group(function () {
     Route::get('/dashboard', [WorkerCockpitController::class, 'dashboard'])->name('dashboard');
