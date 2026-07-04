@@ -5,77 +5,59 @@ namespace App\Support\Workers;
 use App\Models\WorkerApplication;
 use App\Models\WorkerDocument;
 use App\Models\WorkerProfile;
+use App\Services\Workers\WorkerOnboardingRecommendationService;
+use App\Services\Workers\WorkerTypedAcceptanceService;
 
 class WorkerComplianceGateReadModel
 {
     public static function forApplication(?WorkerApplication $application): string
     {
         if (! $application) return 'NOT STARTED / NEEDS VERIFY';
-        $docs = $application->documents()->get()->groupBy('document_type');
-        $identity = self::metadataOrDocumentGate($application->metadata ?? [], 'identity_verification_status', $docs, ['identity'], 'Identity verification');
-        $right = self::metadataOrDocumentGate($application->metadata ?? [], 'right_to_work_status', $docs, ['work_permission'], 'Right-to-work verification', 'not_required until admin/legal says required');
-        $insurance = self::metadataOrDocumentGate($application->metadata ?? [], 'insurance_verification_status', $docs, ['insurance'], 'Insurance verification', 'not_required for non-vehicle tasks until review');
-        $contract = self::metadataGate($application->metadata ?? [], 'partner_contract_status', 'Partner contract', 'BankID_not_integrated');
-        $sop = self::metadataGate($application->metadata ?? [], 'sop_training_status', 'SOP/training acceptance', 'pending');
-        $payout = self::metadataGate($application->metadata ?? [], 'payout_readiness_status', 'Payout readiness', 'manual_only / accountant_review_needed');
-        $activation = self::activationLine(false);
-        return self::render([$identity, $right, $insurance, $contract, $sop, $payout, $activation]);
+        $data = app(WorkerOnboardingRecommendationService::class)->forApplication($application);
+        return self::render([
+            'Identity verification: ' . $data['gates']['identity'],
+            'Right-to-work verification: ' . $data['gates']['right_to_work'],
+            'Insurance verification: ' . $data['gates']['insurance'],
+            'Partner contract: ' . $data['gates']['contract'],
+            'SOP/training acceptance: ' . $data['gates']['sop'],
+            'Payout readiness: ' . $data['gates']['payout'],
+            'Owner activation approval: ' . $data['gates']['activation'],
+            'Recommended next action: ' . $data['next_action'],
+        ]);
     }
 
     public static function forProfile(?WorkerProfile $profile): string
     {
         if (! $profile) return 'NOT STARTED / NEEDS VERIFY';
-        $docs = WorkerDocument::query()->where(function ($q) use ($profile) {
-            $q->where('worker_profile_id', $profile->id)->orWhere('user_id', $profile->user_id);
-        })->get()->groupBy('document_type');
-        $identity = self::documentGate($docs, ['identity'], 'Identity verification');
-        $right = self::documentGate($docs, ['work_permission'], 'Right-to-work verification', 'NEEDS VERIFY unless explicitly not required');
-        $insurance = self::documentGate($docs, ['insurance'], 'Insurance verification', 'NEEDS VERIFY for enabled vehicle/bulky/moving capabilities');
-        $contract = self::metadataGate($profile->metadata ?? [], 'partner_contract_status', 'Partner contract', 'BankID_not_integrated');
-        $sop = self::metadataGate($profile->metadata ?? [], 'sop_training_status', 'SOP/training acceptance', 'pending');
-        $payout = self::metadataGate($profile->metadata ?? [], 'payout_readiness_status', 'Payout readiness', 'manual_only / accountant_review_needed');
-        $activation = self::activationLine($profile->status === 'approved');
-        return self::render([$identity, $right, $insurance, $contract, $sop, $payout, $activation]);
+        $data = app(WorkerOnboardingRecommendationService::class)->forProfile($profile);
+        return self::render([
+            'Identity verification: ' . $data['gates']['identity'],
+            'Right-to-work verification: ' . $data['gates']['right_to_work'],
+            'Insurance verification: ' . $data['gates']['insurance'],
+            'Partner contract: ' . $data['gates']['contract'],
+            'SOP/training acceptance: ' . $data['gates']['sop'],
+            'Payout readiness: ' . $data['gates']['payout'],
+            'Owner activation approval: ' . $data['gates']['activation'],
+            'Recommended next action: ' . $data['next_action'],
+        ]);
     }
 
 
     public static function typedAcceptancePreview(?WorkerApplication $application): string
     {
-        $terms = base_path('docs/BIKUBE_V1_WORKER_AGREEMENT_DRAFT.md');
-        $sop = base_path('docs/BIKUBE_V1_WORKER_SOP.md');
-        $safety = base_path('docs/BIKUBE_V1_DELIVERY_BULKY_PILOT_SOP.md');
-        $hash = fn (string $path) => file_exists($path) ? hash_file('sha256', $path) : 'missing';
-        return "Typed acceptance pending — not BankID signature\n"
-            . "Typed acceptance can be recorded only after real worker confirmation.\n"
-            . "BankID not integrated. Not activation. Not dispatch eligibility. Not payout approval.\n\n"
-            . "Required fields for a future guarded admin action:\n"
-            . "- typed worker full name\n"
-            . "- terms version: BIKUBE_V1_WORKER_AGREEMENT_DRAFT\n"
-            . "- SOP version: BIKUBE_V1_WORKER_SOP\n"
-            . "- safety rules version: BIKUBE_V1_DELIVERY_BULKY_PILOT_SOP\n"
-            . "- checkbox: worker accepted partner terms\n"
-            . "- checkbox: worker accepted SOP/training\n"
-            . "- checkbox: worker understands this is not BankID/e-sign, activation, dispatch eligibility, or payout approval\n"
-            . "- admin note\n\n"
-            . "Prepared event payload only (not recorded): worker.typed_acceptance_recorded\n"
-            . "terms_hash=" . $hash($terms) . "\n"
-            . "sop_hash=" . $hash($sop) . "\n"
-            . "safety_rules_hash=" . $hash($safety);
+        return $application ? app(WorkerTypedAcceptanceService::class)->preview($application) : 'Typed acceptance pending — not BankID signature';
     }
 
     public static function summaryForApplication(?WorkerApplication $application): string
     {
         if (! $application) return 'NOT STARTED / NEEDS VERIFY';
-        if ($application->documents()->exists()) return 'Compliance gates visible: documents pending review — no activation';
-        return 'Compliance gates visible: NOT STARTED / NEEDS VERIFY — no activation';
+        return app(WorkerOnboardingRecommendationService::class)->forApplication($application)['summary'];
     }
 
     public static function summaryForProfile(?WorkerProfile $profile): string
     {
         if (! $profile) return 'NOT STARTED / NEEDS VERIFY';
-        return $profile->status === 'approved'
-            ? 'Existing internal/admin profile — not compliance-clean pilot worker'
-            : 'Profile not active / needs gate review';
+        return app(WorkerOnboardingRecommendationService::class)->forProfile($profile)['summary'];
     }
 
     private static function metadataOrDocumentGate(array $metadata, string $key, $docs, array $types, string $label, string $fallback = 'NOT STARTED / NEEDS VERIFY'): string
