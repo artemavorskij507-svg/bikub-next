@@ -1,6 +1,6 @@
 # BiKuBe Worker Onboarding V1-K — Production Legal/Accounting Checklist
 
-Status: **controlled internal pilot only**. This checklist is not legal advice and does not make any worker legally verified, insured, payout approved, or publicly launched.
+Status: **controlled internal pilot only**. This checklist is not legal advice and does not make any worker legally cleared, coverage-confirmed, payout approved, or publicly launched.
 
 ## Current pilot truth
 
@@ -18,7 +18,7 @@ Status: **controlled internal pilot only**. This checklist is not legal advice a
 - Confirm BiKuBe operating legal entity and data controller details from official registers.
 - Confirm self-employed / ENK / partner model with Norwegian accountant/lawyer.
 - Prepare worker agreement for production review.
-- Do not use broad public wording such as “approved to work”, “legally verified”, or “employment confirmed”.
+- Do not use broad public wording such as broad labour/legal clearance or employment confirmation wording.
 
 ### Right-to-work / residence / labour compliance
 
