@@ -1,7 +1,9 @@
 @extends($portal === 'account' ? 'layouts.account-shell' : 'worker.layout')
 @section('title', $ticket->ticket_number)
 @section('content')
-@php($isWorker = $portal === 'worker')
+@php
+$isWorker = ($portal ?? 'account') === 'worker';
+@endphp
 <style>
 .ticket-shell{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem;align-items:start}
 .ticket-main{display:grid;gap:.75rem}

@@ -73,7 +73,7 @@
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span>
           <span class="bkb-nav-text">Новый заказ</span>
         </a>
-        <a href="/services/delivery/request" class="bkb-nav-item">
+        <a href="/services/delivery-bulky/request" class="bkb-nav-item">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-truck"/></svg></span>
           <span class="bkb-nav-text">Доставка</span>
         </a>
