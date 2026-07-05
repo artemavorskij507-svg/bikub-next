@@ -16,7 +16,7 @@
     <article class="shell-card">
         <span class="shell-eyebrow">Manual quote payment</span>
         <h1>Card reservation for quote {{ $quote?->quote_number }}</h1>
-        <p>This page can reserve an accepted quote by card only when the order is approved for payment reservation. Reservation is not capture: no money is captured here, no invoice is created, and no worker is dispatched from this payment step.</p>
+        <p>This page can reserve an accepted quote by card only when the order is approved for payment reservation. A reservation is not a charge: no money is taken here, no invoice is created, and no worker is assigned from this payment step.</p>
         @if(session('status'))<p><strong>{{ session('status') }}</strong></p>@endif
         @if($errors->any())<div class="shell-alert"><strong>Blocked:</strong> {{ $errors->first() }}</div>@endif
         <dl class="request-summary">
@@ -32,13 +32,13 @@
         @if($cleanupNote)
             <div class="shell-alert"><strong>Test reservation canceled.</strong> This UAT card reservation was canceled after rehearsal and is not capturable. No payment can be taken from this test order.</div>
         @endif
-        @if($effectiveBlockers)<ul>@foreach($effectiveBlockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>@else<p>Ready to start card reservation. Confirmation uses manual capture. No capture happens on this page.</p>@endif
+        @if($effectiveBlockers)<ul>@foreach($effectiveBlockers as $blocker)<li>{{ $blocker }}</li>@endforeach</ul>@else<p>Ready to start card reservation. Your card is not charged on this page — only reserved.</p>@endif
         @if(!$payment && empty($effectiveBlockers))
-            <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">@csrf<button type="submit">Start card reservation</button><p>No capture, dispatch, invoice, payout or settlement happens here.</p></form>
+            <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">@csrf<button type="submit">Start card reservation</button><p>No money is taken at this step.</p></form>
         @elseif($payment && $payment->status === 'reserved')
-            <p><strong>Card reservation confirmed.</strong> No money has been captured yet. Dispatch is a separate operational step.</p>
+            <p><strong>Card reservation confirmed.</strong> No money has been taken yet. You will be notified about the next step.</p>
         @elseif($canConfirm)
-            <div id="payment-element"></div><button type="button" id="confirm-card-reservation">Confirm card reservation</button><p id="payment-message">Confirm the card reservation. No capture will happen here.</p>
+            <div id="payment-element"></div><button type="button" id="confirm-card-reservation">Confirm card reservation</button><p id="payment-message">Confirm the card reservation. Your card will not be charged at this step.</p>
         @elseif($payment)
             <p>Card reservation exists but is not ready for confirmation. Current status: {{ $payment->status }}.</p>
         @elseif($displayPayment && $displayPayment->status === 'failed')
@@ -67,7 +67,7 @@
         const verify = await fetch(@json(route('account.orders.manual-quote.payment.verify', $order)), { method: 'POST', headers: {'Content-Type': 'application/json','X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || @json(csrf_token()),'Accept': 'application/json'}, body: JSON.stringify({ payment_intent: intentId }) });
         const data = await verify.json();
         if (! verify.ok || ! data.ok) { message.textContent = data.message || 'Reservation verification failed.'; button.disabled = false; return; }
-        message.textContent = data.message || 'Card reservation confirmed. No money has been captured.'; window.location.reload();
+        message.textContent = data.message || 'Card reservation confirmed. No money has been taken.'; window.location.reload();
     });
 })();
 </script>

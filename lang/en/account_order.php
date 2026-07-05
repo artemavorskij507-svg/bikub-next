@@ -51,7 +51,7 @@ return array (
     'tracking' => 'Tracking',
     'proof' => 'Proof',
     'confirmation' => 'Confirmation',
-    'payment_reserved' => 'Reserved · manual capture',
+    'payment_reserved' => 'Payment reserved',
     'pending' => 'pending',
   ),
   'next' =>

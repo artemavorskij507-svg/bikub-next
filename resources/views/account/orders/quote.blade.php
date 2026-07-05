@@ -39,7 +39,7 @@
     @if(in_array($quote->status, ['quote_prepared', 'quote_sent'], true))
         <p>This quote is prepared for your review. It is not accepted yet, payment is not reserved yet, and no worker is dispatched from this quote display.</p>
     @elseif($quote->status === 'quote_accepted')
-        <p><strong>Quote accepted.</strong> Next step is payment reservation. This page did not reserve payment, did not capture money, and did not dispatch a worker.</p>
+        <p><strong>Quote accepted.</strong> Next step is payment reservation. This page did not reserve payment and did not charge any money.</p>
     @elseif($quote->status === 'quote_declined')
         <p><strong>Quote declined.</strong> Dispatcher may contact you or cancel the request manually. No payment was reserved.</p>
     @endif
@@ -90,7 +90,7 @@
                 <li>Accepting the quote and payment reservation are separate next steps.</li>
             @endif
             <li>No worker is dispatched from this quote action.</li>
-            <li>No capture, payout, settlement or invoice readiness is implied.</li>
+            <li>No charge is made at this stage.</li>
         </ul>
 
         @if($quote->status === 'quote_accepted')
@@ -101,7 +101,7 @@
                 <dl class="request-summary">
                     <div>
                         <dt>Card reservation</dt>
-                        <dd><strong>Ready after owner approval of Stripe reservation bridge</strong><br>Card payment can reserve the quoted amount first. The money is not captured until the service is completed and owner-approved.</dd>
+                        <dd><strong>Ready after owner approval of Stripe reservation bridge</strong><br>Card payment can reserve the quoted amount first. The money is not taken until the service is completed and confirmed.</dd>
                     </div>
                     <div>
                         <dt>Vipps</dt>
@@ -120,7 +120,7 @@
                     <form method="post" action="{{ route('account.orders.manual-quote.payment.reserve', $order) }}">
                         @csrf
                         <button type="submit">Continue to card reservation</button>
-                        <p>Card reservation starts a test-mode manual-capture authorization only. No money is captured here.</p>
+                        <p>Card reservation places a hold only. No money is taken here.</p>
                     </form>
                 @else
                     <a class="button" href="{{ route('account.orders.manual-quote.payment.show', $order) }}">View payment reservation readiness</a>

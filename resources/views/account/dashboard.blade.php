@@ -293,7 +293,7 @@
       </div>
       <div class="bkb-truth-row"><span>🔐</span><div><b>Личный кабинет закрыт авторизацией</b><small>Заказы и GPS доступны только владельцу заказа.</small></div></div>
       <div class="bkb-truth-row"><span>🛰️</span><div><b>No fake tracking</b><small>Live GPS появляется только из реального WorkerLocationPing.</small></div></div>
-      <div class="bkb-truth-row"><span>💳</span><div><b>Payment reserved ≠ captured</b><small>Capture выполняется отдельно после проверки BiKuBe.</small></div></div>
+      <div class="bkb-truth-row"><span>💳</span><div><b>Оплата резервируется, не списывается сразу</b><small>Списание выполняется отдельно после проверки BiKuBe.</small></div></div>
     </div>
 
     {{-- Support — real account support actions only --}}
