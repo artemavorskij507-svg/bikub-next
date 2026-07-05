@@ -4,6 +4,7 @@
 @php($userInitial = strtoupper(substr($userName, 0, 1)))
 @php($currentRoute = request()->route()?->getName() ?? '')
 @php($currentPath = request()->path())
+@php($unreadNotifications = rescue(fn () => $user?->unreadNotifications()->count() ?? 0, 0, report: false))
 <!doctype html>
 <html lang="ru">
 <head>
@@ -70,12 +71,12 @@
       {{-- КОММУНИКАЦИИ --}}
       <div class="bkb-nav-section">
         <span class="bkb-nav-label">Коммуникации</span>
-        <a href="{{ route('account.support.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
+        <a href="{{ route('account.notifications.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.notifications') ? 'active' : '' }}">
           <span class="bkb-nav-icon">🔔</span>
           <span class="bkb-nav-text">Уведомления</span>
-          <span class="bkb-nav-badge">3</span>
+          @if($unreadNotifications > 0)<span class="bkb-nav-badge">{{ $unreadNotifications }}</span>@endif
         </a>
-        <a href="{{ route('account.support.index') }}" class="bkb-nav-item">
+        <a href="{{ route('account.support.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
           <span class="bkb-nav-icon">📢</span>
           <span class="bkb-nav-text">Служба поддержки</span>
         </a>
@@ -84,11 +85,15 @@
       {{-- ПРОФИЛЬ --}}
       <div class="bkb-nav-section">
         <span class="bkb-nav-label">Профиль</span>
-        <a href="#" class="bkb-nav-item">
+        <a href="{{ route('account.profile.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.profile.index' ? 'active' : '' }}">
+          <span class="bkb-nav-icon">👤</span>
+          <span class="bkb-nav-text">Профиль</span>
+        </a>
+        <a href="{{ route('account.settings.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.settings.index' ? 'active' : '' }}">
           <span class="bkb-nav-icon">⚙️</span>
           <span class="bkb-nav-text">Настройки</span>
         </a>
-        <a href="#" class="bkb-nav-item">
+        <a href="{{ route('account.security.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.security.index' ? 'active' : '' }}">
           <span class="bkb-nav-icon">🔒</span>
           <span class="bkb-nav-text">Безопасность</span>
         </a>
@@ -124,9 +129,9 @@
           <span>Narvik, Norway</span>
           <span style="opacity:.5">▾</span>
         </div>
-        <a href="{{ route('account.support.index') }}" class="bkb-bell" aria-label="Уведомления">
+        <a href="{{ route('account.notifications.index') }}" class="bkb-bell" aria-label="Уведомления">
           🔔
-          <span class="bkb-bell-badge">3</span>
+          @if($unreadNotifications > 0)<span class="bkb-bell-badge">{{ $unreadNotifications }}</span>@endif
         </a>
         <div class="bkb-topbar-avatar">{{ $userInitial }}</div>
       </div>
@@ -149,8 +154,8 @@
     <footer class="bkb-footer">
       <span>© 2025 {{ $brand }} AS. Все права защищены.</span>
       <nav>
-        <a href="#">Условия использования</a>
-        <a href="#">Политика конфиденциальности</a>
+        <a href="{{ route('public.legal.terms') }}">Условия использования</a>
+        <a href="{{ route('public.legal.privacy') }}">Политика конфиденциальности</a>
       </nav>
     </footer>
 
@@ -159,6 +164,25 @@
 
 {{-- Mobile overlay --}}
 <div class="bkb-overlay" id="sidebar-overlay"></div>
+
+{{-- Mobile bottom nav --}}
+<nav class="bkb-mobile-nav" aria-label="Mobile navigation">
+  <a href="{{ route('account.dashboard') }}" class="bkb-mnav-item {{ $currentRoute === 'account.dashboard' ? 'active' : '' }}">
+    <span class="bkb-mnav-icon">🏠</span><span>Главная</span>
+  </a>
+  <a href="{{ route('account.orders.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.orders') ? 'active' : '' }}">
+    <span class="bkb-mnav-icon">📋</span><span>Заказы</span>
+  </a>
+  <a href="{{ route('account.support.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
+    <span class="bkb-mnav-icon">📢</span><span>Поддержка</span>
+  </a>
+  <a href="{{ route('account.billing.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.billing') ? 'active' : '' }}">
+    <span class="bkb-mnav-icon">💳</span><span>Платежи</span>
+  </a>
+  <button type="button" class="bkb-mnav-item" id="bkb-mnav-more">
+    <span class="bkb-mnav-icon">☰</span><span>Ещё</span>
+  </button>
+</nav>
 
 @stack('scripts')
 <script>
@@ -174,6 +198,13 @@ if(toggle && sidebar) {
   overlay.addEventListener('click', () => {
     sidebar.classList.remove('open');
     overlay.classList.remove('show');
+  });
+}
+const mnavMore = document.getElementById('bkb-mnav-more');
+if(mnavMore && sidebar && overlay) {
+  mnavMore.addEventListener('click', () => {
+    sidebar.classList.add('open');
+    overlay.classList.add('show');
   });
 }
 </script>
