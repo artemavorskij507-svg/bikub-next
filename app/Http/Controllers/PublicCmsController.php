@@ -56,6 +56,11 @@ class PublicCmsController extends Controller
         return view('public.cms.page', compact('page'))->with('seo', $seo->resolve($page, $path, $locale));
     }
 
+    public function deliveryCategory(SeoMetadataResolver $seo): View
+    {
+        return $this->servicePage('delivery', $seo);
+    }
+
     public function personalTaskCategory(SeoMetadataResolver $seo): View
     {
         return $this->servicePage('personal-task', $seo);
