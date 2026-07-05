@@ -36,23 +36,23 @@
 @endif
 
 {{-- HERO BANNER --}}
-<div class="bkb-hero fade-up" style="margin-bottom:1.25rem">
+<div class="bkb-hero bkb-hero-compact fade-up" style="margin-bottom:1.25rem">
   <div class="bkb-hero-bg" style="background-image:url('{{ asset('images/lk/hero-narvik.jpg') }}');background-size:cover;background-position:center 40%;"></div>
   <div class="bkb-hero-aurora"></div>
   {{-- Real Narvik photo + CSS aurora only. No decorative fake SVG scenery. --}}
   {{-- Water reflection --}}
   <div style="position:absolute;bottom:0;left:0;right:0;height:35px;background:linear-gradient(to top,rgba(0,40,80,.8),transparent);z-index:1;filter:blur(1px)"></div>
   <div class="bkb-hero-content">
-    <h1 class="bkb-hero-greeting">Здравствуйте, {{ $firstName }}! 👋</h1>
+    <h1 class="bkb-hero-greeting">Здравствуйте, {{ $firstName }}!</h1>
     <p class="bkb-hero-sub">Ваши заказы, платежи и поддержка — всё в одном месте. Narvik, Norway</p>
     <div class="bkb-hero-actions">
-      <a href="/" class="btn-primary">➕ Новый заказ</a>
+      <a href="/" class="btn-primary">+ Новый заказ</a>
       @if($activeOrder)
-        <a href="{{ route('account.orders.show', $activeOrder) }}" class="btn-secondary">🔍 Отследить заказ</a>
+        <a href="{{ route('account.orders.show', $activeOrder) }}" class="btn-secondary">Отследить заказ →</a>
       @else
-        <a href="{{ route('account.orders.index') }}" class="btn-secondary">🔍 Мои заказы</a>
+        <a href="{{ route('account.orders.index') }}" class="btn-secondary">Мои заказы →</a>
       @endif
-      <a href="{{ route('account.support.create') }}" class="btn-secondary">🤝 Поддержка</a>
+      <a href="{{ route('account.support.create') }}" class="btn-secondary">Поддержка</a>
     </div>
   </div>
 </div>
@@ -120,14 +120,14 @@
       <img src="{{ asset('images/lk/empty-orders.jpg') }}" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:var(--radius-sm);margin-bottom:.75rem;opacity:.7">
       <div style="font-weight:700;margin-bottom:.35rem">Нет активных заказов</div>
       <div style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">Закажите доставку или услугу прямо сейчас.</div>
-      <a href="/" class="btn-primary">➕ Новый заказ</a>
+      <a href="/" class="btn-primary">+ Новый заказ</a>
     </div>
     @endif
 
     {{-- STATS ROW --}}
     <div class="bkb-grid bkb-grid-3">
       <div class="bkb-stat">
-        <div class="bkb-stat-icon bkb-stat-icon-green">🚚</div>
+        <div class="bkb-stat-icon bkb-stat-icon-green"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-truck"/></svg></div>
         <div>
           <div class="bkb-stat-value" data-count="{{ $activeCount }}">{{ $activeCount }}</div>
           <div class="bkb-stat-label">Активные заказы</div>
@@ -135,7 +135,7 @@
         </div>
       </div>
       <div class="bkb-stat">
-        <div class="bkb-stat-icon bkb-stat-icon-blue">✅</div>
+        <div class="bkb-stat-icon bkb-stat-icon-blue"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-orders"/></svg></div>
         <div>
           <div class="bkb-stat-value" data-count="{{ $completedCount }}">{{ $completedCount }}</div>
           <div class="bkb-stat-label">Завершённые</div>
@@ -143,7 +143,7 @@
         </div>
       </div>
       <div class="bkb-stat">
-        <div class="bkb-stat-icon bkb-stat-icon-amber">📦</div>
+        <div class="bkb-stat-icon bkb-stat-icon-amber"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-home"/></svg></div>
         <div>
           <div class="bkb-stat-value" data-count="{{ $orders->count() }}">{{ $orders->count() }}</div>
           <div class="bkb-stat-label">Всего заказов</div>
@@ -276,12 +276,12 @@
     <div class="bkb-card bkb-action-dock">
       <div class="bkb-section-title" style="margin-bottom:.75rem">Быстрый доступ</div>
       <div class="bkb-quick-grid">
-        <a href="/services/delivery/request" class="bkb-quick-item"><span class="bkb-quick-icon">🚚</span>Доставка</a>
-        <a href="{{ route('account.orders.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon">📋</span>Мои заказы</a>
-        <a href="{{ route('account.billing.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon">💳</span>Платежи</a>
-        <a href="{{ route('account.support.create') }}" class="bkb-quick-item"><span class="bkb-quick-icon">🛟</span>Проблема</a>
-        <a href="{{ route('account.support.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon">🔔</span>Поддержка</a>
-        <a href="{{ route('account.dashboard') }}" class="bkb-quick-item"><span class="bkb-quick-icon">🛡️</span>Аккаунт</a>
+        <a href="/services/delivery/request" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-truck"/></svg></span>Доставка</a>
+        <a href="{{ route('account.orders.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-orders"/></svg></span>Мои заказы</a>
+        <a href="{{ route('account.billing.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-card"/></svg></span>Платежи</a>
+        <a href="{{ route('account.support.create') }}" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-support"/></svg></span>Проблема</a>
+        <a href="{{ route('account.support.index') }}" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-bell"/></svg></span>Поддержка</a>
+        <a href="{{ route('account.dashboard') }}" class="bkb-quick-item"><span class="bkb-quick-icon"><svg viewBox="0 0 24 24" width="20" height="20"><use href="#i-lock"/></svg></span>Аккаунт</a>
       </div>
     </div>
 

@@ -912,3 +912,211 @@ html{scroll-behavior:smooth;background:#040e1a}
   .bkb-mnav-icon { font-size: 1.15rem; line-height: 1; }
   .bkb-page-content, .bkb-main-area { padding-bottom: 4.5rem; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   BiKuBe Customer LK — App Layer v4
+   Appended layer: upgrades tokens, depth, motion, mobile app feel.
+   Same class vocabulary as v3 — later rules win the cascade.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  --radius: 18px;
+  --radius-sm: 12px;
+  --card-bg: linear-gradient(160deg, rgba(13,32,54,.86), rgba(7,19,33,.94));
+  --card-line: rgba(148,190,222,.10);
+  --card-line-hover: rgba(200,255,0,.22);
+  --shadow-soft: 0 10px 34px rgba(0,0,0,.32);
+  --shadow-lift: 0 18px 46px rgba(0,0,0,.42), 0 0 0 1px rgba(200,255,0,.05) inset;
+  --ease-spring: cubic-bezier(.22,.9,.28,1.12);
+}
+
+/* ── Ambient background: subtle depth instead of flat navy ── */
+.bkb-body {
+  background:
+    radial-gradient(ellipse 90% 45% at 85% -8%, rgba(20,78,120,.32), transparent),
+    radial-gradient(ellipse 55% 32% at 8% 4%, rgba(200,255,0,.05), transparent),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ── Typography rhythm ── */
+.bkb-page-title { font-size: clamp(1.65rem, 3.2vw, 2.15rem); font-weight: 900; letter-spacing: -.035em; line-height: 1.08 }
+.bkb-page-sub { font-size: .92rem }
+
+/* ── Cards: glass depth, lift on hover, press feedback ── */
+.bkb-card {
+  background: var(--card-bg);
+  border-color: var(--card-line);
+  box-shadow: var(--shadow-soft);
+  transition: border-color .18s ease, box-shadow .22s ease, transform .18s var(--ease-spring);
+}
+a .bkb-card:hover, a.bkb-card:hover, .bkb-card:has(> a:only-child):hover {
+  border-color: var(--card-line-hover);
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-2px);
+}
+a .bkb-card:active, a.bkb-card:active { transform: translateY(0) scale(.995) }
+
+.bkb-stat {
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ── Buttons: tactile press, focus ring ── */
+.btn-primary, .btn-secondary, .btn-danger {
+  transition: transform .12s var(--ease-spring), box-shadow .15s ease, background .15s ease, border-color .15s ease;
+  will-change: transform;
+}
+.btn-primary:hover { box-shadow: 0 6px 22px rgba(200,255,0,.28) }
+.btn-primary:active, .btn-secondary:active, .btn-danger:active { transform: scale(.96) }
+.btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible,
+.bkb-nav-item:focus-visible, .bkb-mnav-item:focus-visible, a:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Sidebar: active pill indicator ── */
+.bkb-nav-item { position: relative }
+.bkb-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem; top: 20%;
+  height: 60%; width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--green);
+  box-shadow: 0 0 12px rgba(200,255,0,.5);
+}
+.bkb-nav-icon svg, .bkb-mnav-icon svg { width: 18px; height: 18px; display: block }
+.bkb-nav-icon, .bkb-mnav-icon { display: grid; place-items: center }
+
+/* ── Topbar: deeper blur, tighter mobile ── */
+.bkb-topbar { background: rgba(4,13,24,.78); backdrop-filter: blur(22px) saturate(1.3) }
+
+/* ── Mobile bottom nav: floating dock ── */
+@media (max-width: 900px) {
+  .bkb-mobile-nav {
+    left: .6rem; right: .6rem;
+    bottom: calc(.55rem + env(safe-area-inset-bottom));
+    padding: .3rem;
+    border: 1px solid rgba(148,190,222,.14);
+    border-radius: 22px;
+    background: rgba(4,14,26,.86);
+    backdrop-filter: blur(24px) saturate(1.4);
+    box-shadow: 0 12px 40px rgba(0,0,0,.55);
+  }
+  .bkb-mnav-item {
+    padding: .42rem .2rem .38rem;
+    border-radius: 16px;
+    gap: .2rem;
+    transition: color .15s ease, background .18s ease, transform .12s var(--ease-spring);
+  }
+  .bkb-mnav-item:active { transform: scale(.93) }
+  .bkb-mnav-item.active {
+    color: var(--green);
+    background: rgba(200,255,0,.10);
+  }
+  .bkb-mnav-item.active .bkb-mnav-icon { filter: drop-shadow(0 0 8px rgba(200,255,0,.55)) }
+  .bkb-page-content, .bkb-main-area { padding-bottom: 5.4rem }
+}
+
+/* ── Compact hero (dashboard) ── */
+.bkb-hero-compact {
+  min-height: 132px;
+  padding: 1.15rem 1.4rem;
+  border-radius: var(--radius);
+}
+.bkb-hero-compact .bkb-hero-greeting { font-size: clamp(1.25rem, 2.6vw, 1.6rem); margin: 0 }
+.bkb-hero-compact .bkb-hero-sub { font-size: .84rem; margin: .2rem 0 .65rem }
+.bkb-hero-compact .bkb-hero-actions { gap: .5rem }
+.bkb-hero-compact .bkb-hero-actions .btn-primary,
+.bkb-hero-compact .bkb-hero-actions .btn-secondary { padding: .5rem .85rem; font-size: .82rem }
+
+/* ── Order stepper (dashboard active-order card) ── */
+.bkb-step-row {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  margin: .85rem 0 .25rem;
+}
+.bkb-step {
+  flex: 1;
+  display: grid;
+  gap: .3rem;
+  justify-items: center;
+  min-width: 0;
+}
+.bkb-step-track { display: flex; align-items: center; width: 100%; gap: .3rem }
+.bkb-step-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(148,190,222,.35);
+  background: transparent;
+  flex-shrink: 0;
+  transition: background .25s, border-color .25s, box-shadow .25s;
+}
+.bkb-step-bar { flex: 1; height: 2px; background: rgba(148,190,222,.18); border-radius: 2px }
+.bkb-step.done .bkb-step-dot { background: var(--green); border-color: var(--green) }
+.bkb-step.done .bkb-step-bar { background: rgba(200,255,0,.45) }
+.bkb-step.current .bkb-step-dot {
+  background: var(--green); border-color: var(--green);
+  animation: stepPulse 1.8s ease-out infinite;
+}
+.bkb-step-label {
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  color: var(--muted2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.bkb-step.done .bkb-step-label { color: #b9d97a }
+.bkb-step.current .bkb-step-label { color: var(--text) }
+@keyframes stepPulse {
+  0% { box-shadow: 0 0 0 0 rgba(200,255,0,.38) }
+  70% { box-shadow: 0 0 0 8px rgba(200,255,0,0) }
+  100% { box-shadow: 0 0 0 0 rgba(200,255,0,0) }
+}
+
+/* ── Skeleton shimmer (for media/map placeholders) ── */
+.bkb-skel {
+  position: relative;
+  overflow: hidden;
+  background: rgba(148,190,222,.07);
+  border-radius: var(--radius-sm);
+}
+.bkb-skel::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.06) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: skelShimmer 1.6s ease-in-out infinite;
+}
+@keyframes skelShimmer { to { transform: translateX(100%) } }
+
+/* ── Entrance motion: smoother, more stagger steps ── */
+.fade-up { animation-timing-function: cubic-bezier(.2,.75,.25,1) }
+.fade-up-3 { animation-delay: .18s }
+.fade-up-4 { animation-delay: .24s }
+.fade-up-5 { animation-delay: .30s }
+
+/* ── Empty states: breathing icon ── */
+.bkb-empty-icon { animation: emptyFloat 4.5s ease-in-out infinite }
+@keyframes emptyFloat {
+  0%, 100% { transform: translateY(0) }
+  50% { transform: translateY(-6px) }
+}
+
+/* ── Chips: subtle ring ── */
+.chip { box-shadow: 0 0 0 1px rgba(255,255,255,.03) inset }
+
+/* ── Reduced motion: kill all v4 animation ── */
+@media (prefers-reduced-motion: reduce) {
+  .bkb-card, .btn-primary, .btn-secondary, .btn-danger, .bkb-mnav-item { transition: none !important }
+  .bkb-step.current .bkb-step-dot, .bkb-skel::after, .bkb-empty-icon { animation: none !important }
+  a .bkb-card:hover, a.bkb-card:hover { transform: none }
+}
