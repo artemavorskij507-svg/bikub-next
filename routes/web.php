@@ -66,6 +66,7 @@ Route::get('/worker', fn () => redirect()->route('worker.dashboard'))->name('wor
 
 Route::middleware('auth')->prefix('worker/applicant')->name('worker.applicant.')->group(function () {
     Route::get('/dashboard', [WorkerApplicantPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/apply', [WorkerApplicantPortalController::class, 'storeApplication'])->name('apply.store');
     Route::get('/documents', [WorkerApplicantPortalController::class, 'documents'])->name('documents');
     Route::post('/documents/{workerDocument}/upload', [WorkerApplicantPortalController::class, 'uploadDocument'])->whereNumber('workerDocument')->name('documents.upload');
     Route::get('/contract', [WorkerApplicantPortalController::class, 'contract'])->name('contract');
