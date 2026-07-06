@@ -1294,3 +1294,25 @@ a .bkb-card:active, a.bkb-card:active { transform: translateY(0) scale(.995) }
 @media (max-width: 480px) {
   .shell-header nav a:not(:last-child) { display: none }
 }
+
+.shell-pw { position: relative; display: block }
+.shell-pw input { padding-right: 2.7rem !important }
+.shell-pw-toggle {
+  position: absolute;
+  right: .3rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted, #7a96b0);
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease;
+}
+.shell-pw-toggle:hover { color: var(--text, #edf6ff); background: rgba(255,255,255,.06) }
+.shell-pw-toggle.is-visible { color: var(--green, #c8ff00) }
+.shell-pw-toggle:focus-visible { outline: 2px solid var(--green, #c8ff00); outline-offset: 1px }
