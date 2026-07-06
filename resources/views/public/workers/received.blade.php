@@ -1,2 +1,17 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Worker application received</title><style>body{margin:0;background:#05070b;color:#f7f3ea;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}.wrap{max-width:860px;margin:0 auto;padding:70px 24px}.card{border:1px solid #263247;border-radius:28px;background:#0d1420;padding:30px;box-shadow:0 24px 70px rgba(0,0,0,.25)}h1{font-size:44px;line-height:1;margin:0 0 14px}.muted{color:#aab6c7;line-height:1.55}.steps{display:grid;gap:10px;margin:22px 0}.step{border:1px solid #314056;border-radius:16px;padding:13px;background:#080e16}.warn{border-color:#f0b64b55;color:#ffe2a5;background:#2a1d09}.btn{display:inline-block;border-radius:16px;background:#55dfa6;color:#03130c;font-weight:950;padding:13px 16px;text-decoration:none}</style></head><body><main class="wrap"><section class="card"><h1>Application received</h1><p class="muted">Thank you. BiKuBe has received your worker partner application.</p><div class="steps"><div class="step">Application #{{ session('worker_application_id', 'created') }} is received and moved to admin review.</div><div class="step">Applicant account handoff is prepared for {{ session('worker_application_email', 'your email') }}. Use the password setup/reset email, then log in at <a href="/login" style="color:#55dfa6">/login</a>.</div><div class="step">After login, open <a href="/worker/applicant/dashboard" style="color:#55dfa6">/worker/applicant/dashboard</a> to continue documents and typed acceptance.</div><div class="step warn">This is not approval to work. It does not enable worker role, WorkerProfile, dispatch eligibility, payout setup, BankID or e-signature.</div><div class="step">If email is not delivered, ask BiKuBe admin to use “Send onboarding email” or password reset. Current mail transport: {{ session('worker_handoff_mail_transport', 'configured by server') }}.</div><div class="step">No employment promise, payout promise, coverage guarantee, or legal eligibility confirmation is made by this receipt.</div></div><a class="btn" href="/">Back to BiKuBe</a></section></main></body></html>
+<x-public-worker.shell :title="__('bikube.worker_apply.received_title')">
+    <section class="hero">
+        <span class="kicker">{{ __('bikube.worker_apply.received_kicker') }}</span>
+        <h1>{{ __('bikube.worker_apply.received_title') }}</h1>
+        <p class="lead">{{ __('bikube.worker_apply.received_body') }}</p>
+    </section>
+    <section class="card warn">{{ __('bikube.worker_apply.mail_log_warning') }}</section>
+    <section class="grid">
+        @foreach(['step_dashboard','step_documents','step_contract','step_owner'] as $step)
+            <article class="card"><h3>{{ __('bikube.worker_apply.'.$step) }}</h3></article>
+        @endforeach
+    </section>
+    <section class="card" style="border-color:rgba(156,255,63,.35);background:rgba(156,255,63,.06)">
+        <h3 style="margin:0 0 8px">Check your e-mail</h3>
+        <p style="margin:0;color:var(--muted)">We sent an access link to <strong>{{ session('worker_email') }}</strong>. Open it to confirm your address and enter your applicant portal — this page's dashboard link cannot log you in directly.</p>
+    </section>
+</x-public-worker.shell>

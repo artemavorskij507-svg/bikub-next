@@ -64,12 +64,15 @@ Route::post('/worker-invitations/{token}', [PublicWorkerInvitationController::cl
 
 Route::get('/worker', fn () => redirect()->route('worker.dashboard'))->name('worker.entry');
 
+// Signed magic-link: proves email ownership and logs the applicant in.
+// Deliberately outside auth middleware -- the signature IS the credential.
+Route::get('/worker/applicant/email/verify/{application}', [WorkerApplicantPortalController::class, 'verifyEmail'])->name('worker.applicant.email.verify');
+
 Route::middleware('auth')->prefix('worker/applicant')->name('worker.applicant.')->group(function () {
     Route::get('/dashboard', [WorkerApplicantPortalController::class, 'dashboard'])->name('dashboard');
     Route::post('/apply', [WorkerApplicantPortalController::class, 'storeApplication'])->name('apply.store');
     Route::post('/phone/send-code', [WorkerApplicantPortalController::class, 'sendPhoneCode'])->name('phone.send-code');
     Route::post('/phone/verify', [WorkerApplicantPortalController::class, 'verifyPhoneCode'])->name('phone.verify');
-    Route::get('/email/verify/{application}', [WorkerApplicantPortalController::class, 'verifyEmail'])->name('email.verify');
     Route::get('/documents', [WorkerApplicantPortalController::class, 'documents'])->name('documents');
     Route::post('/documents/{workerDocument}/upload', [WorkerApplicantPortalController::class, 'uploadDocument'])->whereNumber('workerDocument')->name('documents.upload');
     Route::get('/contract', [WorkerApplicantPortalController::class, 'contract'])->name('contract');
