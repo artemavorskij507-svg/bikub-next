@@ -58,6 +58,10 @@ Route::get('/order-requests/{orderNumber}/received', [PublicOrderRequestControll
 Route::get('/become-worker', [PublicWorkerApplicationController::class, 'create'])->name('public.workers.apply');
 Route::post('/become-worker', [PublicWorkerApplicationController::class, 'store'])->name('public.workers.store');
 Route::get('/become-worker/received', [PublicWorkerApplicationController::class, 'received'])->name('public.workers.received');
+Route::get('/become-worker/status', [PublicWorkerApplicationController::class, 'statusLookup'])->name('public.workers.status-lookup');
+Route::post('/become-worker/status', [PublicWorkerApplicationController::class, 'sendStatusLink'])->middleware('throttle:6,1')->name('public.workers.status-lookup.send');
+Route::post('/become-worker/phone/send-code', [PublicWorkerApplicationController::class, 'sendPhoneCode'])->middleware('throttle:8,1')->name('public.workers.phone.send-code');
+Route::post('/become-worker/phone/verify', [PublicWorkerApplicationController::class, 'verifyPhoneCode'])->middleware('throttle:12,1')->name('public.workers.phone.verify');
 Route::get('/worker-invitations/received', [PublicWorkerInvitationController::class, 'received'])->name('public.worker-invitations.received');
 Route::get('/worker-invitations/{token}', [PublicWorkerInvitationController::class, 'show'])->name('public.worker-invitations.show');
 Route::post('/worker-invitations/{token}', [PublicWorkerInvitationController::class, 'store'])->name('public.worker-invitations.store');

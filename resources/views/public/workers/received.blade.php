@@ -1,17 +1,28 @@
 <x-public-worker.shell :title="__('bikube.worker_apply.received_title')">
-    <section class="hero">
+    <section class="hero reveal" style="min-height:auto;padding:clamp(20px,4vw,34px)">
         <span class="kicker">{{ __('bikube.worker_apply.received_kicker') }}</span>
-        <h1>{{ __('bikube.worker_apply.received_title') }}</h1>
+        <h1 style="font-size:clamp(30px,5vw,52px)">{{ __('bikube.worker_apply.received_title') }}</h1>
         <p class="lead">{{ __('bikube.worker_apply.received_body') }}</p>
     </section>
-    <section class="card warn">{{ __('bikube.worker_apply.mail_log_warning') }}</section>
-    <section class="grid">
+
+    <section class="card reveal" style="margin-top:16px;border-color:rgba(156,255,63,.32);background:rgba(156,255,63,.05)">
+        <strong>{{ __('bikube.worker_apply.received_howto_title') }}</strong>
+        <p class="muted" style="margin:8px 0 0">
+            @if(session('worker_duplicate_found'))
+                Мы нашли ранее поданную заявку с этими данными — новая создана не была. Проверьте почту {{ session('worker_email') }}, туда пришла ссылка для входа в портал заявителя.
+            @elseif(auth()->check())
+                {{ __('bikube.worker_apply.received_howto_new_account') }}
+            @else
+                {{ __('bikube.worker_apply.received_howto_existing_account') }}
+            @endif
+        </p>
+    </section>
+
+    <section class="grid reveal" style="margin-top:16px">
         @foreach(['step_dashboard','step_documents','step_contract','step_owner'] as $step)
             <article class="card"><h3>{{ __('bikube.worker_apply.'.$step) }}</h3></article>
         @endforeach
     </section>
-    <section class="card" style="border-color:rgba(156,255,63,.35);background:rgba(156,255,63,.06)">
-        <h3 style="margin:0 0 8px">Check your e-mail</h3>
-        <p style="margin:0;color:var(--muted)">We sent an access link to <strong>{{ session('worker_email') }}</strong>. Open it to confirm your address and enter your applicant portal — this page's dashboard link cannot log you in directly.</p>
-    </section>
+
+    <p style="margin-top:18px"><a class="button" href="{{ route('worker.applicant.dashboard') }}">{{ __('bikube.worker_apply.open_dashboard') }}</a></p>
 </x-public-worker.shell>
