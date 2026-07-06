@@ -21,6 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'approved.worker' => \App\Http\Middleware\EnsureApprovedWorker::class,
             'admin.operator' => \App\Http\Middleware\EnsureAdminOperator::class,
         ]);
+        // Anyone hitting the private applicant portal without a session almost
+        // always means "I have not applied yet" -- send them to the public
+        // application form instead of a bare, unexplained login screen.
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('worker/applicant') || $request->is('worker/applicant/*')) {
+                return route('public.workers.apply');
+            }
+
+            return route('login');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
