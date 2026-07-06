@@ -10,7 +10,24 @@ use Illuminate\Validation\ValidationException;
 
 class ThemePaletteService
 {
+    private const SURFACES = ['admin', 'account', 'worker', 'public'];
+
     public function __construct(private ThemePaletteSettings $settings) {}
+
+    /**
+     * Unknown/dynamic surface keys (e.g. "worker-applicant") must never
+     * produce an undefined settings property. Map family-prefixed keys to
+     * their base surface, everything else to the safe public default.
+     */
+    public function normalizeSurface(string $surface): string
+    {
+        if (in_array($surface, self::SURFACES, true)) {
+            return $surface;
+        }
+        $prefix = explode('-', $surface, 2)[0];
+
+        return in_array($prefix, self::SURFACES, true) ? $prefix : 'public';
+    }
 
     public function normalizeHex(?string $hex): ?string
     {
@@ -24,7 +41,8 @@ class ThemePaletteService
 
     public function canUsePalette(?User $user, string $surface): bool
     {
-        if (! $this->settings->enabled || ! in_array($surface, ['admin', 'account', 'worker', 'public'], true)) return false;
+        $surface = $this->normalizeSurface($surface);
+        if (! $this->settings->enabled || ! in_array($surface, self::SURFACES, true)) return false;
         if (! $this->settings->{'apply_'.$surface}) return false;
         if (! $user) return $surface === 'public';
         $matches = $user->hasAnyRole($this->settings->allowed_roles);
@@ -50,6 +68,7 @@ class ThemePaletteService
 
     public function getConfigForUser(?User $user, string $surface): array
     {
+        $surface = $this->normalizeSurface($surface);
         $allowed = $this->canUsePalette($user, $surface);
         return [
             'enabled' => $this->settings->enabled && $this->settings->{'apply_'.$surface},
