@@ -1,5 +1,5 @@
 <x-public-worker.shell :title="__('bikube.worker_apply.title')">
-    <section class="hero reveal apply-hero" style="background-image:linear-gradient(115deg,rgba(6,13,25,.95) 22%,rgba(6,13,25,.62) 66%,rgba(6,13,25,.32)),url('{{ asset('images/lk/hero-narvik.jpg') }}');background-size:cover;background-position:center 62%">
+    <section class="simple-hero reveal">
         <span class="kicker">{{ __('bikube.worker_apply.kicker') }}</span>
         <h1>{{ __('bikube.worker_apply.title') }}</h1>
         <p class="lead">{{ __('bikube.worker_apply.lead') }}</p>
@@ -7,22 +7,15 @@
             <a class="button" href="#apply-flow">{{ __('bikube.worker_apply.start_application') }}</a>
             <a class="ghost-button" href="{{ route('public.workers.status-lookup') }}">{{ __('bikube.worker_apply.check_status_link') }}</a>
         </div>
-        <p class="trust-line">{{ __('bikube.worker_apply.trust_line') }}</p>
     </section>
 
-    <section class="not-grid reveal" aria-label="What this is / is not">
-        <article class="not-card is-yes"><span>&#10003;</span>{{ __('bikube.worker_apply.is_pilot') }}</article>
-        <article class="not-card"><span>&#10005;</span>{{ __('bikube.worker_apply.not_employment') }}</article>
-        <article class="not-card"><span>&#10005;</span>{{ __('bikube.worker_apply.not_dispatch') }}</article>
-        <article class="not-card"><span>&#10005;</span>{{ __('bikube.worker_apply.not_payout') }}</article>
-        <article class="not-card"><span>&#10005;</span>{{ __('bikube.worker_apply.not_bankid') }}</article>
-    </section>
+    <p class="trust-line-simple reveal">{{ __('bikube.worker_apply.trust_line') }}</p>
 
     <section class="howitworks-strip reveal" aria-label="How it works">
-        <article><span>01</span>{{ __('bikube.worker_apply.step_dashboard') }}</article>
-        <article><span>02</span>{{ __('bikube.worker_apply.step_documents') }}</article>
-        <article><span>03</span>{{ __('bikube.worker_apply.step_contract') }}</article>
-        <article><span>04</span>{{ __('bikube.worker_apply.step_owner') }}</article>
+        <article><span>1</span>{{ __('bikube.worker_apply.step_dashboard') }}</article>
+        <article><span>2</span>{{ __('bikube.worker_apply.step_documents') }}</article>
+        <article><span>3</span>{{ __('bikube.worker_apply.step_contract') }}</article>
+        <article><span>4</span>{{ __('bikube.worker_apply.step_owner') }}</article>
     </section>
 
     <section id="pilot-templates" class="template-strip reveal" aria-label="{{ __('bikube.worker_apply.choose_template') }}">
@@ -59,13 +52,29 @@
             </div>
             <div class="field-grid">
                 <label>{{ __('bikube.worker_apply.form_email') }}<input type="email" name="email" value="{{ old('email') }}" required autocomplete="email"></label>
-                <label class="pw-field">{{ __('bikube.worker_apply.form_password') }}
+                <label>{{ __('bikube.worker_apply.form_phone') }}
+                    <span class="phone-wrap">
+                        <input type="tel" name="phone" id="apply-phone" value="{{ old('phone') }}" required autocomplete="tel" placeholder="+47 xxx xx xxx">
+                        <button type="button" class="ghost-button phone-send-btn" data-phone-send>{{ __('bikube.worker_apply.phone_send_code') }}</button>
+                    </span>
+                </label>
+            </div>
+            <div class="phone-verify-block" data-phone-verify>
+                <div class="phone-code-row" data-phone-code-row hidden>
+                    <label>{{ __('bikube.worker_apply.phone_code_label') }}<input type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" id="apply-phone-code" placeholder="0000"></label>
+                    <button type="button" class="primary phone-verify-btn" data-phone-verify-btn>{{ __('bikube.worker_apply.phone_verify') }}</button>
+                </div>
+                <p class="phone-status" data-phone-status></p>
+            </div>
+            <div class="field-grid pw-block">
+                <label class="pw-field">{{ __('bikube.worker_apply.portal_password_label') }}
                     <span class="pw-wrap">
                         <input type="password" name="password" id="apply-password" required minlength="8" autocomplete="new-password">
                         <button type="button" class="pw-toggle" data-toggle-password="apply-password" aria-label="Show password">
                             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                         </button>
                     </span>
+                    <small class="field-hint">{{ __('bikube.worker_apply.portal_password_hint') }}</small>
                 </label>
                 <label class="pw-field">{{ __('bikube.worker_apply.form_password_confirmation') }}
                     <span class="pw-wrap">
@@ -76,19 +85,11 @@
                     </span>
                 </label>
             </div>
-            <div class="phone-verify-block" data-phone-verify>
-                <label>{{ __('bikube.worker_apply.form_phone') }}
-                    <span class="phone-wrap">
-                        <input type="tel" name="phone" id="apply-phone" value="{{ old('phone') }}" required autocomplete="tel" placeholder="+47 xxx xx xxx">
-                        <button type="button" class="ghost-button phone-send-btn" data-phone-send>{{ __('bikube.worker_apply.phone_send_code') }}</button>
-                    </span>
-                </label>
-                <div class="phone-code-row" data-phone-code-row hidden>
-                    <label>{{ __('bikube.worker_apply.phone_code_label') }}<input type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" id="apply-phone-code" placeholder="0000"></label>
-                    <button type="button" class="primary phone-verify-btn" data-phone-verify-btn>{{ __('bikube.worker_apply.phone_verify') }}</button>
-                </div>
-                <p class="phone-status" data-phone-status></p>
-            </div>
+            <button type="button" class="primary next-step" data-requires-phone-verify>{{ __('bikube.worker_apply.next') }}</button>
+        </section>
+
+        <section class="apply-panel" data-step="1">
+            <h2>{{ __('bikube.worker_apply.pilot_title') }}</h2>
             <div class="field-grid">
                 <label>{{ __('bikube.worker_apply.form_area') }}
                     <select name="desired_service_area" required>
@@ -106,11 +107,6 @@
                     </select>
                 </label>
             </div>
-            <button type="button" class="primary next-step" data-requires-phone-verify>{{ __('bikube.worker_apply.next') }}</button>
-        </section>
-
-        <section class="apply-panel" data-step="1">
-            <h2>{{ __('bikube.worker_apply.pilot_title') }}</h2>
             <label>{{ __('bikube.worker_apply.form_type') }}
                 <select name="worker_type">
                     <option value="courier">{{ __('bikube.worker_apply.type_courier') }}</option>
@@ -137,7 +133,7 @@
         <section class="apply-panel" data-step="2">
             <h2>{{ __('bikube.worker_apply.confirm_title') }}</h2>
             <label>{{ __('bikube.worker_apply.form_notes') }}<textarea name="experience_notes">{{ old('experience_notes') }}</textarea></label>
-            <section class="card warn"><strong>{{ __('bikube.worker_apply.safe_title') }}</strong><br>{{ __('bikube.worker_apply.safe_body') }}</section>
+            <p class="boundary-line">{{ __('bikube.worker_apply.safe_body') }}</p>
             <label class="check"><input type="checkbox" name="compliance_acknowledged" value="1" required> <span>{{ __('bikube.worker_apply.ack') }}</span></label>
             @if($errors->any())<p class="error">{{ $errors->first() }}</p>@endif
             <div class="panel-actions"><button type="button" class="ghost-button prev-step">{{ __('bikube.worker_apply.back') }}</button><button class="primary">{{ __('bikube.worker_apply.submit') }}</button></div>
@@ -145,67 +141,65 @@
     </form>
 
     <style>
-        .apply-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
-        .ghost-button{display:inline-flex;min-height:48px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:16px;background:rgba(15,23,42,.6);color:#dbeafe;padding:13px 18px;font-weight:900;text-decoration:none;cursor:pointer}
-        .apply-hero{min-height:auto;padding:clamp(22px,3.4vw,32px)}
-        .apply-hero h1{font-size:clamp(30px,4.6vw,54px)}
-        .apply-hero .lead{max-width:640px}
-        .trust-line{margin-top:12px;color:#9fb7cc;font-size:12.5px;max-width:640px;line-height:1.5}
+        .simple-hero{max-width:720px;margin:0 auto 8px;padding:clamp(18px,3vw,28px) 4px;text-align:left}
+        .simple-hero h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em;margin:10px 0 8px;line-height:1.1}
+        .simple-hero .lead{color:#a9bccb;font-size:14.5px;max-width:600px;line-height:1.55;margin:0}
+        .simple-hero .kicker{display:inline-block}
+        .apply-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+        .ghost-button{display:inline-flex;min-height:44px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:transparent;color:#dbeafe;padding:11px 16px;font-weight:700;text-decoration:none;cursor:pointer;font-size:14px}
+        .trust-line-simple{max-width:720px;margin:0 auto 20px;padding:0 4px;color:#8ea1b2;font-size:12.5px;line-height:1.5}
 
-        .not-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}
-        .not-card{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:16px;background:rgba(2,6,23,.4);padding:12px 10px;font-size:12.5px;color:#c3d3e0;line-height:1.3}
-        .not-card span{flex-shrink:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;background:rgba(255,90,112,.14);color:#ff8a98}
-        .not-card.is-yes span{background:rgba(156,255,63,.16);color:#9cff3f}
+        .howitworks-strip{max-width:720px;margin:0 auto 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 4px}
+        .howitworks-strip article{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:10px 12px;font-size:12.5px;color:#c7d5e0;font-weight:600}
+        .howitworks-strip span{flex-shrink:0;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(156,255,63,.12);color:#9cff3f;font-weight:900;font-size:11px}
 
-        .howitworks-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
-        .howitworks-strip article{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:16px;background:rgba(9,18,32,.55);padding:12px 14px;font-size:13px;color:#dbeafe;font-weight:700}
-        .howitworks-strip span{flex-shrink:0;display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:rgba(156,255,63,.14);color:#c8ff66;font-weight:950;font-size:12px}
+        .template-strip{max-width:720px;margin:0 auto 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 4px}
+        .template-card{text-align:left;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);color:#eaf3ff;padding:14px;cursor:pointer;min-height:92px;transition:border-color .15s ease}
+        .template-card:hover,.template-card.is-picked{border-color:rgba(156,255,63,.5)}
+        .template-card small{color:var(--accent);font-weight:800;font-size:11px}
+        .template-card strong{display:block;margin:6px 0;font-size:14.5px}
+        .template-card span{color:var(--muted);font-size:12px}
 
-        .template-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 22px}
-        .template-card{text-align:left;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(15,23,42,.84),rgba(8,16,29,.72));color:#eaf3ff;padding:16px;cursor:pointer;min-height:112px;transition:transform .2s ease,border-color .2s ease,background .2s ease}
-        .template-card:hover,.template-card.is-picked{transform:translateY(-3px);border-color:rgba(156,255,63,.55);background:linear-gradient(145deg,rgba(156,255,63,.14),rgba(34,211,238,.08))}
-        .template-card small{color:var(--accent);font-weight:950}
-        .template-card strong{display:block;margin:8px 0;font-size:17px}
-        .template-card span{color:var(--muted)}
+        .apply-shell{max-width:720px;margin:0 auto}
+        .apply-stepper{display:flex;gap:6px;margin-bottom:14px}
+        .step-pill{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);padding:9px 10px;font-weight:700;font-size:12.5px;cursor:pointer}
+        .step-pill span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(148,163,184,.12);color:#c7d5e0;font-size:11px;font-weight:900}
+        .step-pill.active{background:rgba(255,255,255,.04);border-color:rgba(156,255,63,.35);color:#eaf3ff}
+        .step-pill.active span{background:#9cff3f;color:#07110a}
 
-        .apply-shell{margin-top:6px}
-        .apply-stepper{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto}
-        .step-pill{display:flex;align-items:center;gap:8px;flex-shrink:0;border:1px solid var(--line);border-radius:999px;background:rgba(9,18,32,.6);color:var(--muted);padding:9px 16px 9px 9px;font-weight:800;font-size:13px;cursor:pointer}
-        .step-pill span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(148,163,184,.14);color:#dbeafe;font-size:12px;font-weight:950}
-        .step-pill.active{background:rgba(156,255,63,.12);border-color:rgba(156,255,63,.4);color:#f0ffe5}
-        .step-pill.active span{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#07111f}
-
-        .apply-panel{display:none;border:1px solid var(--line);border-radius:26px;background:var(--panel);box-shadow:var(--shadow);padding:clamp(18px,3.4vw,30px)}
-        .apply-panel.active{display:block;animation:panelIn .35s ease both}
-        .apply-panel h2{font-size:clamp(22px,3.2vw,32px);letter-spacing:-.04em;margin:0 0 16px}
+        .apply-panel{display:none;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.015);padding:clamp(16px,3vw,26px)}
+        .apply-panel.active{display:block}
+        .apply-panel h2{font-size:19px;font-weight:800;letter-spacing:-.01em;margin:0 0 16px;color:#eaf3ff}
         .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
-        .cap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-        .cap-grid label{border:1px solid var(--line);border-radius:16px;padding:13px;background:rgba(2,6,23,.34)}
-        .panel-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px}
-        @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-        @media(max-width:900px){.template-strip,.howitworks-strip{grid-template-columns:1fr}.field-grid,.cap-grid{grid-template-columns:1fr}}
-        @media(max-width:600px){.not-grid{grid-template-columns:repeat(2,1fr)}}
+        .field-grid label{font-size:13px;color:#c7d5e0;font-weight:700;margin-bottom:12px}
+        .field-grid input,.field-grid select,.field-grid textarea{margin-top:6px;font-size:14px}
+        .field-hint{display:block;font-weight:400;color:var(--muted);font-size:11.5px;margin-top:5px}
+        .cap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .cap-grid label{border:1px solid var(--line);border-radius:10px;padding:11px;background:rgba(255,255,255,.015);font-size:13px}
+        .panel-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
+        .boundary-line{font-size:12.5px;color:#8ea1b2;line-height:1.5;border-left:2px solid rgba(156,255,63,.4);padding-left:10px;margin:14px 0}
+        @media(max-width:900px){.template-strip,.howitworks-strip{grid-template-columns:1fr}.field-grid,.cap-grid{grid-template-columns:1fr}.apply-stepper{flex-direction:column}}
 
         .field-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
         .pw-field .pw-wrap,.phone-wrap{position:relative;display:block}
         .pw-field input{padding-right:2.7rem!important}
-        .pw-toggle{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);width:2.1rem;height:2.1rem;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);cursor:pointer}
-        .pw-toggle:hover{color:#eaf3ff;background:rgba(255,255,255,.06)}
+        .pw-toggle{position:absolute;right:.3rem;top:6px;width:1.9rem;height:1.9rem;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);cursor:pointer}
+        .pw-toggle:hover{color:#eaf3ff}
         .pw-toggle.is-visible{color:var(--accent)}
-        .phone-verify-block{margin-top:2px}
-        .phone-wrap{display:flex;gap:8px;align-items:stretch}
-        .phone-wrap input{flex:1}
-        .phone-send-btn{white-space:nowrap;min-height:auto;padding:0 16px}
-        .phone-code-row{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+        .phone-wrap{display:flex;gap:8px;align-items:stretch;margin-top:6px}
+        .phone-wrap input{flex:1;margin-top:0}
+        .phone-send-btn{white-space:nowrap;min-height:auto;padding:0 14px;font-size:12.5px}
+        .phone-verify-block{margin:-6px 0 6px}
+        .phone-code-row{display:flex;gap:8px;align-items:flex-end;margin-top:6px}
         .phone-code-row[hidden]{display:none}
-        .phone-code-row input{max-width:120px;text-align:center;letter-spacing:.3em;font-weight:900}
-        .phone-status{margin:8px 0 0;font-size:13px;color:var(--muted)}
+        .phone-code-row input{max-width:110px;text-align:center;letter-spacing:.3em;font-weight:900;margin-top:0}
+        .phone-status{margin:6px 0 0;font-size:12px;color:var(--muted)}
         .phone-status.is-ok{color:#9cff3f}
         .phone-status.is-error{color:#ff9c9c}
         .cap-grid label.is-disabled{opacity:.5;position:relative}
         .cap-grid label{position:relative}
-        .soon-badge{position:absolute;top:8px;right:10px;font-size:10px;font-weight:950;letter-spacing:.06em;text-transform:uppercase;color:#f5bd54;background:rgba(245,189,84,.12);border:1px solid rgba(245,189,84,.35);border-radius:999px;padding:2px 8px}
-        @media(max-width:820px){.field-grid-2{grid-template-columns:1fr}.phone-wrap{flex-direction:column}.phone-send-btn{width:100%}}
+        .soon-badge{position:absolute;top:7px;right:9px;font-size:9px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#f5bd54;background:rgba(245,189,84,.12);border:1px solid rgba(245,189,84,.35);border-radius:999px;padding:2px 7px}
+        @media(max-width:820px){.field-grid-2,.pw-block{grid-template-columns:1fr}.phone-wrap{flex-direction:column}.phone-send-btn{width:100%}}
     </style>
     <script>
     (() => {
@@ -235,7 +229,7 @@
       const block = document.querySelector('[data-phone-verify]');
       if (block) {
         const phoneInput = document.getElementById('apply-phone');
-        const sendBtn = block.querySelector('[data-phone-send]');
+        const sendBtn = document.querySelector('[data-phone-send]');
         const codeRow = block.querySelector('[data-phone-code-row]');
         const codeInput = document.getElementById('apply-phone-code');
         const verifyBtn = block.querySelector('[data-phone-verify-btn]');
