@@ -1,4 +1,5 @@
 <x-public-worker.shell :title="__('bikube.worker_apply.title')">
+    <div class="apply-bg" aria-hidden="true"></div>
     <section class="simple-hero reveal">
         <span class="kicker">{{ __('bikube.worker_apply.kicker') }}</span>
         <h1>{{ __('bikube.worker_apply.title') }}</h1>
@@ -141,6 +142,12 @@
     </form>
 
     <style>
+        .apply-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+        .apply-bg::before,.apply-bg::after{content:'';position:absolute;width:60vw;height:60vw;max-width:640px;max-height:640px;border-radius:50%;filter:blur(90px);opacity:.16;animation:bgDrift 26s ease-in-out infinite alternate}
+        .apply-bg::before{background:radial-gradient(circle,var(--accent),transparent 70%);top:-18vw;left:-14vw}
+        .apply-bg::after{background:radial-gradient(circle,var(--accent-2),transparent 70%);bottom:-20vw;right:-12vw;animation-delay:-13s}
+        @keyframes bgDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(3vw,4vw,0) scale(1.08)}}
+        @media (prefers-reduced-motion: reduce){.apply-bg::before,.apply-bg::after{animation:none!important}}
         .simple-hero{max-width:720px;margin:0 auto 8px;padding:clamp(18px,3vw,28px) 4px;text-align:left}
         .simple-hero h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em;margin:10px 0 8px;line-height:1.1}
         .simple-hero .lead{color:#a9bccb;font-size:14.5px;max-width:600px;line-height:1.55;margin:0}
