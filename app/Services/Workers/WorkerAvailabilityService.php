@@ -12,8 +12,11 @@ class WorkerAvailabilityService
     public function setOnline(User $user, ?string $note = null): WorkerAvailability
     {
         if ($user->workerProfile?->status !== 'approved') throw ValidationException::withMessages(['worker' => 'Only approved workers can go online.']);
-        if (data_get($user->workerProfile?->metadata, 'dispatch_eligibility_intended') === false) {
-            throw ValidationException::withMessages(['worker' => 'Controlled pilot worker is not enabled for dispatch availability.']);
+        // OWNER-GATE HARD BLOCK (security hardening 2026-07-07):
+        // Dispatch availability requires explicit owner-approved dispatch eligibility.
+        // null (never set) and false MUST NOT pass -- use strict !== true.
+        if (data_get($user->workerProfile?->metadata, 'dispatch_eligibility_intended') !== true) {
+            throw ValidationException::withMessages(['worker' => 'Dispatch availability requires explicit owner-approved dispatch eligibility.']);
         }
         return $this->setStatus($user, 'online', $note);
     }

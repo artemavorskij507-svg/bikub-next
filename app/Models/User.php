@@ -45,8 +45,22 @@ class User extends Authenticatable implements FilamentUser
     public function assignedSupportTickets() { return $this->hasMany(SupportTicket::class, 'assigned_to_id'); }
     public function isEligibleWorker(): bool
     {
-        return $this->workerProfile?->status === 'approved'
-            && in_array($this->workerAvailability?->status, ['online', 'available'], true);
+        $profile = $this->workerProfile;
+        if (! $profile || $profile->status !== 'approved') {
+            return false;
+        }
+        if (! in_array($this->workerAvailability?->status, ['online', 'available'], true)) {
+            return false;
+        }
+        // OWNER-GATE HARD BLOCK (security hardening 2026-07-07):
+        // Dispatch eligibility MUST be explicitly true. null (never set),
+        // false, or missing metadata MUST NOT pass. Only an owner-controlled
+        // activation flow may set dispatch_eligibility_intended=true.
+        // Admin review (WorkerOnboardingService::approve) must NEVER set it.
+        if (data_get($profile->metadata, 'dispatch_eligibility_intended') !== true) {
+            return false;
+        }
+        return true;
     }
 
     public function canAccessPanel(Panel $panel): bool
