@@ -1,8 +1,8 @@
-<x-public-worker.shell title="Проверить статус заявки · BiKuBe">
+<x-public-worker.shell :title="__('bikube.worker_apply.status_lookup_title').' · BiKuBe'">
     <section class="hero reveal" style="min-height:auto;padding:clamp(20px,4vw,34px)">
-        <span class="kicker">Проверка статуса</span>
-        <h1 style="font-size:clamp(28px,5vw,46px)">Проверить статус заявки</h1>
-        <p class="lead">Введите e-mail, который вы указали при подаче заявки — если заявка найдена, мы вышлем на него ссылку для входа в портал.</p>
+        <span class="kicker">{{ __('bikube.worker_apply.status_lookup_kicker') }}</span>
+        <h1 style="font-size:clamp(28px,5vw,46px)">{{ __('bikube.worker_apply.status_lookup_title') }}</h1>
+        <p class="lead">{{ __('bikube.worker_apply.status_lookup_lead') }}</p>
     </section>
 
     @if(session('status'))
@@ -13,8 +13,8 @@
         @csrf
         <label>E-mail<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
         @if($errors->any())<p class="error">{{ $errors->first() }}</p>@endif
-        <button class="button" type="submit">Прислать ссылку на статус</button>
+        <button class="button" type="submit">{{ __('bikube.worker_apply.status_lookup_submit') }}</button>
     </form>
 
-    <p class="footer reveal"><a href="{{ route('public.workers.apply') }}" style="color:var(--accent)">← Вернуться к подаче заявки</a></p>
+    <p class="footer reveal"><a href="{{ route('public.workers.apply') }}" style="color:var(--accent)">{{ __('bikube.worker_apply.status_lookup_back') }}</a></p>
 </x-public-worker.shell>

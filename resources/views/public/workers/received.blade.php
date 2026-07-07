@@ -9,7 +9,7 @@
         <strong>{{ __('bikube.worker_apply.received_howto_title') }}</strong>
         <p class="muted" style="margin:8px 0 0">
             @if(session('worker_duplicate_found'))
-                Мы нашли ранее поданную заявку с этими данными — новая создана не была. Проверьте почту {{ session('worker_email') }}, туда пришла ссылка для входа в портал заявителя.
+                {{ str_replace(':email', session('worker_email'), __('bikube.worker_apply.received_duplicate_found')) }}
             @elseif(auth()->check())
                 {{ __('bikube.worker_apply.received_howto_new_account') }}
             @else

@@ -15,22 +15,14 @@ class WorkerApplication extends Model {
 
  public function humanStatusLabel(): string
  {
-     return match ($this->status) {
-         'application_submitted' => 'Заявка получена',
-         'under_admin_review' => 'На проверке администратора',
-         'documents_required' => 'Нужны документы',
-         'documents_submitted' => 'Документы отправлены на проверку',
-         'under_review' => 'На проверке',
-         'contract_required' => 'Нужно подписать договор партнёра',
-         'contract_signed' => 'Договор партнёра подписан',
-         'ready_for_owner_review' => 'Ожидает решения владельца',
-         'approved', 'controlled_pilot_approved' => 'Доступ к закрытому пилоту одобрен',
-         'rejected' => 'Заявка отклонена',
-         'withdrawn' => 'Заявка отозвана',
-         'cancelled' => 'Заявка отменена',
-         'suspended' => 'Приостановлено',
-         default => 'На рассмотрении',
+     $key = match ($this->status) {
+         'approved', 'controlled_pilot_approved' => 'status_approved',
+         default => 'status_'.$this->status,
      };
+
+     return __('bikube.worker_apply.'.$key) !== 'bikube.worker_apply.'.$key
+         ? __('bikube.worker_apply.'.$key)
+         : __('bikube.worker_apply.status_default');
  }
 
  public function nextStepLabel(): string
@@ -39,10 +31,10 @@ class WorkerApplication extends Model {
      $hasUnapprovedDocs = $this->documents()->where('required', true)->where('status', '!=', 'approved')->exists();
 
      return match (true) {
-         in_array($this->status, ['approved', 'controlled_pilot_approved'], true) => 'Доступ к порталу открыт — можно пользоваться закрытым пилотом.',
-         $contract === 'signed' => 'Договор подписан. Ожидайте проверку владельца.',
-         $hasUnapprovedDocs => 'Загрузите документы в портале заявителя.',
-         default => 'Проверьте и подпишите договор партнёра в портале заявителя.',
+         in_array($this->status, ['approved', 'controlled_pilot_approved'], true) => __('bikube.worker_apply.next_approved'),
+         $contract === 'signed' => __('bikube.worker_apply.next_contract_signed'),
+         $hasUnapprovedDocs => __('bikube.worker_apply.next_documents'),
+         default => __('bikube.worker_apply.next_default'),
      };
  }
  protected $fillable=['user_id','name','email','phone','worker_type','status','desired_service_area','vehicle_type','capabilities','experience_notes','compliance_notes','submitted_at','reviewed_at','reviewed_by_user_id','decision_reason','metadata'];

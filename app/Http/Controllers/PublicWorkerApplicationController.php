@@ -42,7 +42,7 @@ class PublicWorkerApplicationController extends Controller
         }
 
         return redirect()->route('public.workers.status-lookup')
-            ->with('status', 'If an application exists for this e-mail, we just sent a status link to it.');
+            ->with('status', __('bikube.worker_apply.status_lookup_sent'));
     }
 
     public function sendPhoneCode(Request $request, SmsService $sms)
