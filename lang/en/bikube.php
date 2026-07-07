@@ -1,5 +1,6 @@
 <?php
 return [
+'os_nav'=>['panel'=>'Panel','operations'=>'Operations','orders'=>'Orders','dispatch'=>'Dispatch','people'=>'People','customers'=>'Customers','finance'=>'Finance','support'=>'Support','services'=>'Services','content'=>'Content','system'=>'System'],
 'admin'=>['dashboard'=>'Dashboard','operations'=>'Operations','dispatch'=>'Dispatch','orders'=>'Orders','people'=>'People','services'=>'Services','finance'=>'Finance','support'=>'Support','content'=>'Content','system'=>'System'],
 'modules'=>['operations'=>'Operations Command Center','dispatch'=>'Dispatch Center','live_map'=>'Live Operations Map','orders'=>'Orders Hub','people'=>'People & Workforce','services'=>'Service Catalog','finance'=>'Finance Control','support'=>'Support Center','content'=>'CMS & SEO','system'=>'System & Security','translations'=>'Translation Manager'],
 'descriptions'=>['operations'=>'Operational readiness cockpit','dispatch'=>'Assignment and dispatch operations','live_map'=>'Real worker GPS pings only','orders'=>'Order lifecycle and action queue','people'=>'Workers, applications and compliance','services'=>'Service scenarios and intake fields','finance'=>'Pricing and payment readiness','support'=>'Tickets and operational incidents','content'=>'Public content and SEO','system'=>'Security, settings and audit','translations'=>'Manage admin and product translations'],
