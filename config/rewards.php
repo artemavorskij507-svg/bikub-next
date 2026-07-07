@@ -15,7 +15,7 @@ declare(strict_types=1);
 
 return [
     // Master switches per sub-module
-    'referrals_enabled' => false,
+    'referrals_enabled' => true,
     'wallet_enabled' => false,
     'coupon_qr_enabled' => false,
     'bonus_enabled' => false,
