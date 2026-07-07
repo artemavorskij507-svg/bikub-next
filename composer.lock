@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d8838b30bc17c03c521c06c8d81ab5d6",
+    "content-hash": "610061582bea0964c7461681d2124aaa",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2921,6 +2921,70 @@
                 "source": "https://github.com/Kisame76/filament-db-table-state/tree/v1.0.1"
             },
             "time": "2026-06-10T08:30:55+00:00"
+        },
+        {
+            "name": "lara-zeus/filament-locationpickr-field",
+            "version": "v5.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/lara-zeus/filament-locationpickr-field.git",
+                "reference": "66aee8c03357e82757b40b7480cb813d60c5084f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/lara-zeus/filament-locationpickr-field/zipball/66aee8c03357e82757b40b7480cb813d60c5084f",
+                "reference": "66aee8c03357e82757b40b7480cb813d60c5084f",
+                "shasum": ""
+            },
+            "require": {
+                "filament/forms": "^5.0",
+                "php": "^8.1",
+                "spatie/laravel-package-tools": "^1.13.5"
+            },
+            "require-dev": {
+                "pestphp/pest": "^2.10"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "LaraZeus\\FilamentLocationPickrField\\LocationPickrFieldServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "LaraZeus\\FilamentLocationPickrField\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Lara Zeus (Ash)",
+                    "email": "info@larazeus.com"
+                }
+            ],
+            "description": "Location picker field for Filament Php using Google Maps",
+            "homepage": "https://github.com/lara-zeus/filament-locationpickr-field",
+            "keywords": [
+                "field",
+                "filament-locationpickr-field",
+                "filament-plugin",
+                "form",
+                "google-maps",
+                "lara-zeus",
+                "laravel",
+                "maps",
+                "php"
+            ],
+            "support": {
+                "issues": "https://github.com/lara-zeus/filament-locationpickr-field/issues",
+                "source": "https://github.com/lara-zeus/filament-locationpickr-field/tree/v5.0.0"
+            },
+            "time": "2026-03-11T00:04:50+00:00"
         },
         {
             "name": "laravel-notification-channels/webpush",
