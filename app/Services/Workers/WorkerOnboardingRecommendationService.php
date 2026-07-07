@@ -103,7 +103,7 @@ class WorkerOnboardingRecommendationService
     {
         $r = $this->evaluate($application);
         return [
-            'summary' => $r['ready_for_owner_approval'] ? 'Ready for owner approval — controlled no-vehicle pilot only' : 'Blocked — '.($r['blockers'][0] ?? 'needs review'),
+            'summary' => $r['ready_for_owner_approval'] ? 'Ready for owner approval — controlled no-vehicle pilot only' : ($r['blockers'][0] ?? 'Blocked — needs review'),
             'next_action' => $r['recommendation'],
             'gates' => [
                 'identity' => $r['gates']['identity']['state'] ?? 'missing',
