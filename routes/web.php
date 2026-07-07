@@ -56,7 +56,7 @@ Route::post('/services/{serviceSlug}/request', [PublicOrderRequestController::cl
 Route::get('/orders/{orderNumber}/status', [App\Http\Controllers\Public\OrderStatusController::class, 'show'])->name('public.orders.status');
 Route::get('/order-requests/{orderNumber}/received', [PublicOrderRequestController::class, 'confirmation'])->name('public.orders.confirmation');
 Route::get('/become-worker', [PublicWorkerApplicationController::class, 'create'])->name('public.workers.apply');
-Route::post('/become-worker', [PublicWorkerApplicationController::class, 'store'])->name('public.workers.store');
+Route::post('/become-worker', [PublicWorkerApplicationController::class, 'store'])->middleware('throttle:6,1')->name('public.workers.store');
 Route::get('/become-worker/received', [PublicWorkerApplicationController::class, 'received'])->name('public.workers.received');
 Route::get('/become-worker/status', [PublicWorkerApplicationController::class, 'statusLookup'])->name('public.workers.status-lookup');
 Route::post('/become-worker/status', [PublicWorkerApplicationController::class, 'sendStatusLink'])->middleware('throttle:6,1')->name('public.workers.status-lookup.send');

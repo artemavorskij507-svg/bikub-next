@@ -24,5 +24,13 @@
         @endforeach
     </section>
 
-    <p style="margin-top:18px"><a class="button" href="{{ route('worker.applicant.dashboard') }}">{{ __('bikube.worker_apply.open_dashboard') }}</a></p>
+    <section class="card warn reveal" style="margin-top:16px">
+        <strong>{{ __('bikube.worker_apply.safe_title') }}</strong><br>
+        {{ __('bikube.worker_apply.received_boundary') }}
+    </section>
+
+    <p style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap">
+        <a class="button" href="{{ route('worker.applicant.dashboard') }}">{{ __('bikube.worker_apply.open_dashboard') }}</a>
+        <a class="ghost-button" href="mailto:support@bikube.no">{{ __('bikube.worker_apply.contact_support') }}</a>
+    </p>
 </x-public-worker.shell>
