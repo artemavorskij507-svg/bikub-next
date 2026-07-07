@@ -115,6 +115,9 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
     Route::post('/support/{ticket}/reply', [WorkerSupportController::class, 'reply'])->name('support.reply');
 })->whereNumber('order');
 
+// Public referral landing (feature-flagged, no user created)
+Route::get('/r/{code}', [\App\Http\Controllers\PublicReferralController::class, 'show'])->name('referral.landing');
+
 Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
 Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
@@ -138,6 +141,9 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::get("/settings", [AccountSettingsController::class, "index"])->name("settings.index");
     Route::get("/security", [AccountSecurityController::class, "index"])->name("security.index");
     Route::get("/notifications", [AccountNotificationController::class, "index"])->name("notifications.index");
+    Route::get('/rewards/referrals', [\App\Http\Controllers\AccountRewardsReferralsController::class, 'index'])->name('rewards.referrals');
+
+
     Route::post("/notifications/{notification}/read", [AccountNotificationController::class, "markRead"])->name("notifications.read");
     Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
     Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
