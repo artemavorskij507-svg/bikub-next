@@ -24,6 +24,7 @@ use App\Http\Middleware\SetBikubeLocale;
 use Prunacatalin\FilamentLocaleSwitcher\Http\Middleware\ApplyLocale;
 use Prunacatalin\FilamentLocaleSwitcher\LocaleSwitchPlugin;
 use Benriadh1\FilamentTranslationManager\BenriadhFilamentTranslationManagerPlugin;
+use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
@@ -56,6 +57,7 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearch(false)
  	    ->plugin(LocaleSwitchPlugin::make())
 	    ->plugin(BenriadhFilamentTranslationManagerPlugin::make())
+	    ->plugin(EnvironmentIndicatorPlugin::make())
             ->maxContentWidth(Width::Full)
             ->colors([
                 'primary' => Color::Emerald,
