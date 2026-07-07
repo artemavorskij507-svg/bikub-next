@@ -3,7 +3,10 @@
 namespace App\Providers;
 
 use App\Contracts\Payments\PaymentProviderInterface;
+use App\Listeners\AttachReferralOnRegistration;
 use App\Services\Finance\DisabledPaymentProvider;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +24,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Event::listen(Registered::class, AttachReferralOnRegistration::class);
     }
 }
