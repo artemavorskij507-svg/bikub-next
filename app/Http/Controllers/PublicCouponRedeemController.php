@@ -101,7 +101,13 @@ class PublicCouponRedeemController extends Controller
                 ->withInput();
         }
 
-        return back()->with('redeem_success', true);
+        $successData = [
+            'redemption_id' => $result['redemption_id'] ?? null,
+            'redeemed_at' => $result['coupon']->redeemed_at?->toIso8601String(),
+            'coupon_code' => $result['coupon']->code,
+        ];
+
+        return back()->with('redeem_success', true)->with('redeem_success_data', $successData);
     }
 
     /**

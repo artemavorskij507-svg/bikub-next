@@ -219,9 +219,9 @@ class RewardCouponService
 
             $coupon->saveQuietly();
 
-            $this->recordRedemption($coupon, $partner, $actor, 'accepted', null, $context);
+            $redemption = $this->recordRedemption($coupon, $partner, $actor, 'accepted', null, $context);
 
-            return ['ok' => true, 'coupon' => $coupon];
+            return ['ok' => true, 'coupon' => $coupon, 'redemption_id' => $redemption->id];
         });
     }
 
@@ -232,8 +232,8 @@ class RewardCouponService
         string $status,
         ?string $reason,
         array $context
-    ): void {
-        RewardCouponRedemption::create([
+    ): RewardCouponRedemption {
+        return RewardCouponRedemption::create([
             'coupon_id' => $coupon->id,
             'store_partner_id' => $partner?->id,
             'redeemed_by' => $actor?->id,

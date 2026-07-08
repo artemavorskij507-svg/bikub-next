@@ -126,6 +126,12 @@ Route::post('/coupon/redeem/{code}', [App\Http\Controllers\PublicCouponRedeemCon
     ->middleware(['auth', 'throttle:10,1'])
     ->name('coupon.redeem.post');
 
+// R2C4: partner coupon helper — auth + linked-partner only, manual code entry (no scanner package).
+Route::middleware('auth')->prefix('partner')->name('partner.')->group(function () {
+    Route::get('/coupons', [App\Http\Controllers\PartnerCouponController::class, 'hub'])->name('coupons');
+    Route::post('/coupons', [App\Http\Controllers\PartnerCouponController::class, 'lookup'])->name('coupons.lookup');
+});
+
 Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
 Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
