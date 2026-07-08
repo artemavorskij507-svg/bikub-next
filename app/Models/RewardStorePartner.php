@@ -7,6 +7,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use App\Models\RewardStorePartnerUser;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -38,5 +40,27 @@ class RewardStorePartner extends Model
     public function redemptions(): HasMany
     {
         return $this->hasMany(RewardCouponRedemption::class, 'store_partner_id');
+    }
+
+    public function partnerUsers(): HasMany
+    {
+        return $this->hasMany(RewardStorePartnerUser::class, 'reward_store_partner_id');
+    }
+
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'reward_store_partner_user')
+            ->withPivot(['role', 'status', 'metadata'])
+            ->withTimestamps();
+    }
+
+    public function activeUsers(): BelongsToMany
+    {
+        return $this->users()->wherePivot('status', 'active');
+    }
+
+    public function operators(): BelongsToMany
+    {
+        return $this->activeUsers()->wherePivotIn('role', ['owner', 'operator']);
     }
 }
