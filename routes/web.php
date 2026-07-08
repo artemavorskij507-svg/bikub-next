@@ -118,6 +118,9 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
 // Public referral landing (feature-flagged, no user created)
 Route::get('/r/{code}', [\App\Http\Controllers\PublicReferralController::class, 'show'])->name('referral.landing');
 
+// Public coupon redemption surface (feature-flagged, read-only in R2A)
+Route::get('/coupon/redeem/{code}', [App\Http\Controllers\PublicCouponRedeemController::class, 'show'])->name('coupon.redeem');
+
 Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
 Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
