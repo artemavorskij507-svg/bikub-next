@@ -37,7 +37,7 @@
         </div>
         <div>
             <h1 style="font-size:1.7rem;margin:0 0 .25rem;font-weight:700">Referral Program</h1>
-            <p style="margin:0;color:var(--muted);font-size:.95rem">Invite your friends. Grow together. Earn rewards.</p>
+            <p style="margin:0;color:var(--muted);font-size:.95rem">Invite your friends. Grow together. Join the pilot.</p>
         </div>
     </div>
 
@@ -114,7 +114,7 @@
             {!! bkbIcon('diamond', 18) !!} How it works
         </h2>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem">
-            @php $steps=[['n'=>1,'t'=>'Share your link','d'=>'Share your unique link or code with friends and business partners.','c'=>'#22c55e','i'=>'link'],['n'=>2,'t'=>'They register','d'=>'They sign up on BiKuBe Cloud using your link or code.','c'=>'#22c55e','i'=>'user-plus'],['n'=>3,'t'=>'They get qualified','d'=>'Once they complete their first eligible order, they become qualified.','c'=>'#3b82f6','i'=>'check-square'],['n'=>4,'t'=>'You earn rewards','d'=>'You receive your reward automatically. Everyone wins!','c'=>'#a855f7','i'=>'gift']]; @endphp
+            @php $steps=[['n'=>1,'t'=>'Share your link','d'=>'Share your unique link or code with friends and business partners.','c'=>'#22c55e','i'=>'link'],['n'=>2,'t'=>'They register','d'=>'They sign up on BiKuBe Cloud using your link or code.','c'=>'#22c55e','i'=>'user-plus'],['n'=>3,'t'=>'They get qualified','d'=>'Once they complete their first eligible order, they become qualified.','c'=>'#3b82f6','i'=>'check-square'],['n'=>4,'t'=>'You may qualify','d'=>'Qualification is reviewed before benefits are applied. Everyone wins!','c'=>'#a855f7','i'=>'gift']]; @endphp
             @foreach($steps as $st)
                 <div>
                     <div style="width:40px;height:40px;border-radius:50%;display:grid;place-items:center;margin-bottom:.8rem;background:color-mix(in srgb,{{ $st['c'] }} 18%,transparent);color:{{ $st['c'] }}">

@@ -10,6 +10,7 @@ use App\Models\RewardStorePartner;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 
@@ -43,7 +44,7 @@ class RewardStorePartnerResource extends Resource
                 TextColumn::make('contact_email')->toggleable(),
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
+                ViewAction::make(),
             ])
             ->bulkActions([]);
     }
