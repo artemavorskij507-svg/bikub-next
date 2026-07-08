@@ -6,6 +6,7 @@ namespace App\Filament\Resources\RewardStorePartners;
 
 use App\Filament\Resources\RewardStorePartners\Pages\ListRewardStorePartners;
 use App\Filament\Resources\RewardStorePartners\Pages\ViewRewardStorePartner;
+use App\Filament\Resources\RewardStorePartners\RelationManagers\UsersRelationManager;
 use App\Models\RewardStorePartner;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -47,6 +48,13 @@ class RewardStorePartnerResource extends Resource
                 ViewAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            UsersRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
