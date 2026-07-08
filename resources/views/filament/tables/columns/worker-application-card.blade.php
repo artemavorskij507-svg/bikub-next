@@ -34,7 +34,8 @@
 .dark .wa-missing{color:#fbbf24;opacity:.85}
 .wa-terms{display:flex;align-items:center;gap:.45rem;font-size:.72rem;color:var(--m)}
 .wa-dot{width:.45rem;height:.45rem;border-radius:999px;flex-shrink:0}
-.wa-foot{display:flex;align-items:center;justify-content:space-between;gap:.75rem;color:var(--m);font-size:.7rem}
+.wa-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .75rem;color:var(--m);font-size:.7rem}
+.wa-foot .wa-pill{min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box}
 </style>
 @endonce
 
