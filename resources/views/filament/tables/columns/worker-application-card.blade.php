@@ -17,14 +17,14 @@
 
 @once
 <style>
-.wa-card{display:flex;flex-direction:column;gap:.55rem;font-size:.8125rem;line-height:1.5;--t:#0f172a;--t2:#334155;--m:#64748b;--line:rgba(2,6,23,.08)}
+.wa-card{position:relative;display:flex;flex-direction:column;gap:.55rem;font-size:.8125rem;line-height:1.5;--t:#0f172a;--t2:#334155;--m:#64748b;--line:rgba(2,6,23,.08)}
 .dark .wa-card{--t:#f1f5f9;--t2:#cbd5e1;--m:#94a3b8;--line:rgba(255,255,255,.08)}
 .wa-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
 .wa-name{font-weight:600;font-size:.95rem;color:var(--t);min-width:0;overflow-wrap:anywhere}
 .wa-pill{flex-shrink:0;display:inline-block;padding:.18rem .6rem;border-radius:999px;font-size:.6875rem;font-weight:600;white-space:normal}
 .wa-meta{display:flex;flex-wrap:wrap;gap:.3rem .9rem;color:var(--t2);font-size:.75rem}
 .wa-meta > span{display:inline-flex;align-items:center;gap:.35rem;min-width:0;overflow-wrap:anywhere}
-.wa-meta svg{width:.85rem;height:.85rem;opacity:.5;flex-shrink:0}
+.wa-meta svg{width:.85rem;height:.85rem;opacity:.9;flex-shrink:0}
 .wa-caps{color:var(--m);font-size:.72rem}
 .wa-sep{border-top:1px solid var(--line)}
 .wa-docs{display:flex;flex-wrap:wrap;gap:.25rem .9rem;font-size:.75rem;color:var(--m)}
@@ -36,20 +36,23 @@
 .wa-dot{width:.45rem;height:.45rem;border-radius:999px;flex-shrink:0}
 .wa-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .75rem;color:var(--m);font-size:.7rem}
 .wa-foot .wa-pill{min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box}
+.fi-ta-record{border:1px solid rgba(100,116,139,.28);background-image:linear-gradient(155deg,rgba(56,189,248,.05),transparent 45%)}
+.dark .fi-ta-record{border-color:rgba(148,163,184,.22);background-image:linear-gradient(155deg,rgba(56,189,248,.08),rgba(15,23,42,0) 45%)}
+.wa-card::before{content:'';position:absolute;top:-1.5rem;right:-1.5rem;width:9rem;height:9rem;border-radius:9999px;background:radial-gradient(circle,var(--a,#38bdf8),transparent 70%);opacity:.13;pointer-events:none}
 </style>
 @endonce
 
-<div class="wa-card">
+<div class="wa-card" style="--a:{{ $statusHex }}">
     <div class="wa-head">
         <div class="wa-name">{{ $record->name }}</div>
         <span class="wa-pill" style="color:{{ $statusHex }};background:{{ $statusHex }}1f;border:1px solid {{ $statusHex }}40">{{ $res::statusLabel($record->status) }}</span>
     </div>
 
     <div class="wa-meta">
-        <span><x-heroicon-m-envelope />{{ $record->email }}</span>
-        @if (filled($record->phone))<span><x-heroicon-m-phone />{{ $record->phone }}</span>@endif
-        @if (filled($record->desired_service_area))<span><x-heroicon-m-map-pin />{{ $record->desired_service_area }}</span>@endif
-        @if (filled($record->vehicle_type))<span><x-heroicon-m-truck />{{ $res::vehicleLabel((string) $record->vehicle_type) }}</span>@endif
+        <span><x-heroicon-m-envelope style="color:#38bdf8" />{{ $record->email }}</span>
+        @if (filled($record->phone))<span><x-heroicon-m-phone style="color:#34d399" />{{ $record->phone }}</span>@endif
+        @if (filled($record->desired_service_area))<span><x-heroicon-m-map-pin style="color:#fbbf24" />{{ $record->desired_service_area }}</span>@endif
+        @if (filled($record->vehicle_type))<span><x-heroicon-m-truck style="color:#a78bfa" />{{ $res::vehicleLabel((string) $record->vehicle_type) }}</span>@endif
     </div>
 
     @if ($caps)<div class="wa-caps">{{ $caps }}</div>@endif
