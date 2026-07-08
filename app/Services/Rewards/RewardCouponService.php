@@ -9,7 +9,7 @@ use App\Models\RewardCouponRedemption;
 use App\Models\RewardStorePartner;
 use App\Models\User;
 use BaconQrCode\Encoder\Encoder;
-use BaconQrCode\Renderer\Color\Rgb;
+use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Renderer\Image\PngImageBackEnd;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -95,11 +95,11 @@ class RewardCouponService
         $payload = json_encode($this->generateQrPayload($coupon));
 
         $renderer = new ImageRenderer(
-            new RendererStyle(240, 2, null, null, new Rgb(255, 255, 255)),
+            new RendererStyle(240, 2),
             new SvgImageBackEnd()
         );
 
-        return $renderer->render($payload)->getString();
+        return $renderer->render((new Encoder)->encode($payload, ErrorCorrectionLevel::L()));
     }
 
     public function generateQrPng(RewardCoupon $coupon): string
@@ -107,11 +107,11 @@ class RewardCouponService
         $payload = json_encode($this->generateQrPayload($coupon));
 
         $renderer = new ImageRenderer(
-            new RendererStyle(240, 2, null, null, new Rgb(255, 255, 255)),
+            new RendererStyle(240, 2),
             new PngImageBackEnd()
         );
 
-        return $renderer->render($payload)->getString();
+        return $renderer->render((new Encoder)->encode($payload, ErrorCorrectionLevel::L()));
     }
 
     /**
@@ -119,9 +119,12 @@ class RewardCouponService
      */
     public function validateCoupon(string $codeOrUuid): array
     {
-        $coupon = RewardCoupon::where('code', $codeOrUuid)
-            ->orWhere('uuid', $codeOrUuid)
-            ->first();
+        // Safe lookup: never pass a non-uuid string into the uuid column
+        // (Postgres throws "invalid input syntax for type uuid").
+        $coupon = RewardCoupon::where('code', $codeOrUuid)->first();
+        if (! $coupon && Str::isUuid($codeOrUuid)) {
+            $coupon = RewardCoupon::where('uuid', $codeOrUuid)->first();
+        }
 
         if (! $coupon) {
             return [null, 'not_found'];
@@ -164,10 +167,11 @@ class RewardCouponService
         ?User $actor = null,
         array $context = []
     ): array {
-        $coupon = RewardCoupon::where('code', $codeOrUuid)
-            ->orWhere('uuid', $codeOrUuid)
-            ->lockForUpdate()
-            ->first();
+        // Safe lookup: never pass a non-uuid string into the uuid column.
+        $coupon = RewardCoupon::where('code', $codeOrUuid)->lockForUpdate()->first();
+        if (! $coupon && Str::isUuid($codeOrUuid)) {
+            $coupon = RewardCoupon::where('uuid', $codeOrUuid)->lockForUpdate()->first();
+        }
 
         if (! $coupon) {
             return ['ok' => false, 'reason' => 'not_found'];
