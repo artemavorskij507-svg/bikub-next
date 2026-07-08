@@ -42,9 +42,35 @@
 
                 @if($reason === 'valid')
                     <div class="chip-green" style="margin-bottom:1rem">Valid — ready to redeem at partner</div>
-                    <p style="color:var(--muted);font-size:.85rem;margin:0">
-                        Redemption is prepared but disabled in this pilot step (partner sign-in not ready).
-                    </p>
+
+                    @if($redeem_success ?? false)
+                        <div class="chip-green" style="margin-bottom:1rem;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.4)">
+                            Coupon redeemed. Thank you!
+                        </div>
+                    @endif
+
+                    @if($errors->any())
+                        <div style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:12px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#fca5a5;font-size:.9rem">
+                            {{ $errors->first('coupon') }}
+                        </div>
+                    @endif
+
+                    @auth
+                        @if($canRedeem)
+                            <form method="POST" action="{{ route('coupon.redeem', ['code' => $coupon->code]) }}" style="margin-bottom:1rem">
+                                @csrf
+                                <button type="submit" class="btn-primary" style="width:100%">Redeem coupon</button>
+                            </form>
+                        @else
+                            <p style="color:var(--muted);font-size:.85rem;margin:0 0 1rem">
+                                Sign in as an authorized partner to redeem this coupon here.
+                            </p>
+                        @endauth
+                    @else
+                        <p style="color:var(--muted);font-size:.85rem;margin:0 0 1rem">
+                            <a href="{{ route('login') }}">Sign in</a> as an authorized partner to redeem this coupon.
+                        </p>
+                    @endauth
                 @else
                     <div class="chip-amber" style="margin-bottom:1rem">
                         @switch($reason)

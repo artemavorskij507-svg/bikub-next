@@ -118,8 +118,13 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
 // Public referral landing (feature-flagged, no user created)
 Route::get('/r/{code}', [\App\Http\Controllers\PublicReferralController::class, 'show'])->name('referral.landing');
 
-// Public coupon redemption surface (feature-flagged, read-only in R2A)
+// Public coupon redemption surface (feature-flagged)
 Route::get('/coupon/redeem/{code}', [App\Http\Controllers\PublicCouponRedeemController::class, 'show'])->name('coupon.redeem');
+
+// R2C3: POST redemption — authenticated + partner-linked only. CSRF via web, throttle against abuse.
+Route::post('/coupon/redeem/{code}', [App\Http\Controllers\PublicCouponRedeemController::class, 'redeem'])
+    ->middleware(['auth', 'throttle:10,1'])
+    ->name('coupon.redeem.post');
 
 Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
 Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');

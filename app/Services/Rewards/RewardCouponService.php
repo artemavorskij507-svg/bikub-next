@@ -14,6 +14,7 @@ use BaconQrCode\Renderer\Image\PngImageBackEnd;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -23,10 +24,9 @@ use Illuminate\Support\Str;
  * - Coupons are pilot BENEFITS only. Never cash, never NOK balance,
  *   never withdrawable, never a payout.
  * - redeemCoupon performs NO payment / payout / wallet / bonus mutation.
- * - Redemption is atomic, one-time, idempotent-safe.
+ * - Redemption is atomic, one-time (or multi-use counted), idempotent-safe.
  *
- * In R2A the public redemption route is READ-ONLY (partner auth not ready).
- * redeemCoupon() is prepared for R2B but not triggered from R2A UI.
+ * R2C3: redeemCoupon is now wired to the POST route and partner-link auth.
  */
 class RewardCouponService
 {
@@ -158,8 +158,14 @@ class RewardCouponService
     }
 
     /**
-     * Atomic one-time redemption. Prepared for R2B.
-     * Performs NO payment / payout / wallet / bonus mutation.
+     * Atomic one-time (or multi-use counted) redemption.
+     *
+     * R2C3 fix:
+     * - Entire body runs inside DB::transaction so lockForUpdate is effective.
+     * - Re-validates the coupon UNDER the row lock (concurrency-safe).
+     * - Marks status 'redeemed' ONLY when uses_count reaches max_uses;
+     *   otherwise keeps 'active' for multi-use coupons.
+     * - Performs NO payment / payout / wallet / bonus mutation.
      */
     public function redeemCoupon(
         string $codeOrUuid,
@@ -167,46 +173,56 @@ class RewardCouponService
         ?User $actor = null,
         array $context = []
     ): array {
-        // Safe lookup: never pass a non-uuid string into the uuid column.
-        $coupon = RewardCoupon::where('code', $codeOrUuid)->lockForUpdate()->first();
-        if (! $coupon && Str::isUuid($codeOrUuid)) {
-            $coupon = RewardCoupon::where('uuid', $codeOrUuid)->lockForUpdate()->first();
-        }
+        return DB::transaction(function () use ($codeOrUuid, $partner, $actor, $context) {
+            // Safe lookup WITH lock, inside the transaction.
+            $coupon = RewardCoupon::where('code', $codeOrUuid)->lockForUpdate()->first();
+            if (! $coupon && Str::isUuid($codeOrUuid)) {
+                $coupon = RewardCoupon::where('uuid', $codeOrUuid)->lockForUpdate()->first();
+            }
 
-        if (! $coupon) {
-            return ['ok' => false, 'reason' => 'not_found'];
-        }
+            if (! $coupon) {
+                return ['ok' => false, 'reason' => 'not_found'];
+            }
 
-        $reason = null;
-        if ($coupon->status === 'revoked') {
-            $reason = 'revoked';
-        } elseif ($coupon->status === 'redeemed') {
-            $reason = 'already_redeemed';
-        } elseif ($coupon->status === 'expired') {
-            $reason = 'expired';
-        } elseif ($coupon->status !== 'active') {
-            $reason = 'not_active';
-        } elseif ($coupon->expires_at && $coupon->expires_at->isPast()) {
-            $reason = 'expired';
-        } elseif ($coupon->uses_count >= $coupon->max_uses) {
-            $reason = 'max_uses_reached';
-        }
+            // Re-validate under lock (state may have changed).
+            $reason = null;
+            if ($coupon->status === 'revoked') {
+                $reason = 'revoked';
+            } elseif ($coupon->status === 'redeemed') {
+                $reason = 'already_redeemed';
+            } elseif ($coupon->status === 'expired') {
+                $reason = 'expired';
+            } elseif ($coupon->status !== 'active') {
+                $reason = 'not_active';
+            } elseif ($coupon->expires_at && $coupon->expires_at->isPast()) {
+                $reason = 'expired';
+            } elseif ($coupon->uses_count >= $coupon->max_uses) {
+                $reason = 'max_uses_reached';
+            }
 
-        if ($reason) {
-            $this->recordRedemption($coupon, $partner, $actor, 'rejected', $reason, $context);
+            if ($reason) {
+                $this->recordRedemption($coupon, $partner, $actor, 'rejected', $reason, $context);
 
-            return ['ok' => false, 'reason' => $reason, 'coupon' => $coupon];
-        }
+                return ['ok' => false, 'reason' => $reason, 'coupon' => $coupon];
+            }
 
-        $coupon->status = 'redeemed';
-        $coupon->redeemed_at = now();
-        $coupon->redeemed_by = $actor?->id;
-        $coupon->uses_count = $coupon->uses_count + 1;
-        $coupon->saveQuietly();
+            $coupon->uses_count = $coupon->uses_count + 1;
+            $coupon->redeemed_by = $actor?->id;
 
-        $this->recordRedemption($coupon, $partner, $actor, 'accepted', null, $context);
+            // Mark redeemed only when fully consumed; keep active for multi-use.
+            if ($coupon->uses_count >= $coupon->max_uses) {
+                $coupon->status = 'redeemed';
+                $coupon->redeemed_at = now();
+            } else {
+                $coupon->status = 'active';
+            }
 
-        return ['ok' => true, 'coupon' => $coupon];
+            $coupon->saveQuietly();
+
+            $this->recordRedemption($coupon, $partner, $actor, 'accepted', null, $context);
+
+            return ['ok' => true, 'coupon' => $coupon];
+        });
     }
 
     protected function recordRedemption(
