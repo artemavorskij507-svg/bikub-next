@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * R3D — Admin manual loyalty points grant.
  *
  * No-fake rules:
- *  - Grants PILOT BENEFIT POINTS only, never money.
+ *  - Grants BiKuBe loyalty points only, never money.
  *  - All mutations go through RewardBonusService + RewardLoyaltyService.
  *  - This action never updates reward_loyalty_balances directly.
  *  - Owner/admin only. support / security_manager may VIEW the resource
@@ -37,7 +37,7 @@ class GrantLoyaltyPoints extends Action
             ->visible(fn (): bool => Auth::user()?->hasAnyRole(['owner', 'admin']) ?? false)
             ->modalHeading('Grant loyalty points')
             ->modalDescription(
-                'Pilot benefit points only — not money or payment. '
+                'BiKuBe loyalty points only — not money or payment. '
                 . 'Points are credited through the loyalty service and recorded in the point ledger.'
             )
             ->modalSubmitActionLabel('Grant points')
@@ -102,7 +102,7 @@ class GrantLoyaltyPoints extends Action
                 Notification::make()
                     ->success()
                     ->title('Loyalty points granted')
-                    ->body("{$points} pilot benefit points granted to user #{$userId}.")
+                    ->body("{$points} BiKuBe loyalty points granted to user #{$userId}.")
                     ->send();
             });
     }

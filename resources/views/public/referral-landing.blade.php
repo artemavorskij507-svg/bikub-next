@@ -10,7 +10,7 @@
                 <svg width="30" height="30"><use href="#i-lock"></use></svg>
             </div>
             <h1 style="font-size:1.5rem;margin:0 0 .5rem">Referral program</h1>
-            <p style="color:var(--muted);margin:0">Referral program is not active in this pilot yet.</p>
+            <p style="color:var(--muted);margin:0">Referral program is not active yet.</p>
         </div>
     @elseif(!$valid)
         {{-- Invalid / revoked code — premium empty state --}}

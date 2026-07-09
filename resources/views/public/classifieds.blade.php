@@ -137,7 +137,7 @@
 <body>
 @php
 $marketKpis = [
-    ['value' => 'Пилотный запуск',          'label' => 'Narvik и Ballangen'],
+    ['value' => 'Narvik и Ballangen',          'label' => 'Narvik и Ballangen'],
     ['value' => 'Пока нет объявлений',      'label' => 'станьте первым'],
     ['value' => 'Доставка через BiKuBe',    'label' => 'после подтверждения сделки'],
 ];
@@ -269,7 +269,7 @@ $trustCards = [
                 </span>
                 <div>
                     <h3>Пока нет ни одного объявления</h3>
-                    <p>BiKuBe Market запускается в пилотном режиме в Narvik и Ballangen. Реальные объявления появятся здесь, когда пользователи начнут их размещать.</p>
+                    <p>BiKuBe Market запускается в Narvik и Ballangen. Реальные объявления появятся здесь, когда пользователи начнут их размещать.</p>
                 </div>
             </div>
         </section>

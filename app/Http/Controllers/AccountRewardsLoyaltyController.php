@@ -14,10 +14,10 @@ use Illuminate\Http\Request;
  * Customer LK — Loyalty points page (R3E).
  *
  * No-fake rules:
- *  - Points are pilot benefit units, NEVER a payment, NEVER transferable.
+ *  - Points are BiKuBe loyalty benefit units, NEVER a payment, NEVER transferable.
  *  - This controller is READ-ONLY. It never grants, credits, debits, or
  *    creates a balance. It only reads existing rows for the current user.
- *  - When the feature flag is OFF, it renders a safe preview/disabled state
+ *  - When the feature flag is OFF, it renders a safe disabled state
  *    WITHOUT querying the reward tables, so the app stays bootable.
  *
  * The flag also controls navigation visibility (see account-shell / config).
@@ -46,7 +46,7 @@ class AccountRewardsLoyaltyController extends Controller
         $balanceRow = RewardLoyaltyBalance::where('user_id', $user->id)->first();
         $pointsBalance = $balanceRow?->points_balance ?? 0;
 
-        // Pending = bonuses not yet applied (manual pilot workflow).
+        // Pending = bonuses not yet applied (manual admin workflow).
         $pendingBonuses = RewardUserBonus::where('user_id', $user->id)
             ->whereIn('status', ['pending', 'approved'])
             ->get();

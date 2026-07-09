@@ -283,7 +283,7 @@ $benefits = [
                 <h4>Контакты</h4>
                 <a href="mailto:support@bikube.no">support@bikube.no</a>
                 <span>Support: contact BiKuBe before confirming a delivery if anything is unclear.</span>
-                <span>Narvik / Ballangen pilot, Norway</span>
+                <span>Narvik / Ballangen, Norway</span>
             </div>
         </div>
         <div class="bk-footer-bottom">

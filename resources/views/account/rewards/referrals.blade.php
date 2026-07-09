@@ -37,7 +37,7 @@
         </div>
         <div>
             <h1 style="font-size:1.7rem;margin:0 0 .25rem;font-weight:700">Referral Program</h1>
-            <p style="margin:0;color:var(--muted);font-size:.95rem">Invite your friends. Grow together. Join the pilot.</p>
+            <p style="margin:0;color:var(--muted);font-size:.95rem">Invite your friends. Grow together. Join BiKuBe Rewards.</p>
         </div>
     </div>
 
@@ -140,7 +140,7 @@
             </div>
             <p style="font-size:.88rem;color:var(--muted);margin:0 0 .6rem">What do you earn?</p>
             <div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.22);border-radius:12px;padding:1rem;font-size:.9rem">
-                Reward program is in <strong>pilot</strong>. No cash rewards are issued yet — qualification and status are tracked transparently.
+                Reward program is not active yet. No rewards are issued yet — qualification and status are tracked transparently.
             </div>
         </div>
 
@@ -149,7 +149,7 @@
                 <h2 style="font-size:1.05rem;margin:0;display:flex;align-items:center;gap:.5rem">
                     {!! bkbIcon('star', 18) !!} Your status
                 </h2>
-                <span style="font-size:.75rem;padding:.3rem .7rem;border-radius:999px;background:rgba(255,255,255,.08);color:#e5e7eb;border:1px solid rgba(255,255,255,.12)">Pilot</span>
+                <span style="font-size:.75rem;padding:.3rem .7rem;border-radius:999px;background:rgba(255,255,255,.08);color:#e5e7eb;border:1px solid rgba(255,255,255,.12)">Rewards</span>
             </div>
             <p style="font-size:.85rem;color:var(--muted);margin:0 0 1.2rem">Keep sharing to unlock higher tiers and better rewards.</p>
             <div style="font-size:.82rem;color:#e5e7eb;margin-bottom:.4rem;display:flex;justify-content:space-between">
@@ -224,7 +224,7 @@
     <div style="background:var(--card,#161b27);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:1.75rem;margin-bottom:1.5rem">
         <h2 style="font-size:1.05rem;margin:0 0 1.1rem">Have questions?</h2>
         <details style="border-top:1px solid rgba(255,255,255,.06);padding:.9rem 0"><summary style="cursor:pointer;font-size:.9rem;color:#e5e7eb">When will I receive my reward?</summary>
-            <p style="font-size:.85rem;color:var(--muted);margin:.6rem 0 0">The reward program is in pilot. No cash rewards are issued yet. Qualification is tracked transparently and you will be notified when the program launches.</p>
+            <p style="font-size:.85rem;color:var(--muted);margin:.6rem 0 0">The reward program is not active yet. No rewards are issued yet. Qualification is tracked transparently and you will be notified when the program launches.</p>
         </details>
         <details style="border-top:1px solid rgba(255,255,255,.06);padding:.9rem 0"><summary style="cursor:pointer;font-size:.9rem;color:#e5e7eb">What orders are eligible?</summary>
             <p style="font-size:.85rem;color:var(--muted);margin:.6rem 0 0">A referral becomes qualified after their first eligible paid order on BiKuBe Cloud.</p>

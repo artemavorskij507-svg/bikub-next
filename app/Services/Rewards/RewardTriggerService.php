@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  * This service is gated by feature flags. With the flags off it is a
  * complete no-op and performs ZERO database writes.
  *
- * No-fake: loyalty points are pilot benefits only. Never a payment,
+ * No-fake: loyalty points are BiKuBe benefits only. Never a payment,
  * never transferable, never mixed with worker rewards.
  */
 class RewardTriggerService

@@ -34,7 +34,7 @@
     <main class="public-shell public-main">@yield('content')</main>
     <footer class="public-shell public-footer">
         <div style="display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between">
-            <span>BiKuBe · Narvik/Ballangen pilot · <a href="mailto:support@bikube.no" style="color:var(--accent)">support@bikube.no</a></span>
+            <span>BiKuBe · Narvik / Ballangen · <a href="mailto:support@bikube.no" style="color:var(--accent)">support@bikube.no</a></span>
             <span style="display:flex;gap:1rem;font-size:.82rem">
                 <a href="{{ route('public.legal.terms') }}" style="color:var(--muted)">Terms of Service</a>
                 <a href="{{ route('public.legal.privacy') }}" style="color:var(--muted)">Privacy Policy</a>

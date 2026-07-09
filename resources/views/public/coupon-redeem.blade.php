@@ -24,7 +24,7 @@
                 <svg width="30" height="30"><use href="#i-lock"></use></svg>
             </div>
             <h1 style="font-size:1.5rem;margin:0 0 .5rem">Coupon program</h1>
-            <p style="color:{{ $muted }};margin:0">Coupon program is not active in this pilot yet.</p>
+            <p style="color:{{ $muted }};margin:0">Coupon program is not active yet.</p>
         </div>
     @elseif(!$coupon)
         <div style="background:{{ $card }};border:1px solid {{ $line }};border-radius:18px;padding:2.5rem 1.5rem;text-align:center">

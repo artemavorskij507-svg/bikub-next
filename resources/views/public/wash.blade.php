@@ -217,7 +217,7 @@ $serviceAreas = ['Narvik', 'Ankenes', 'Bjerkvik', 'Kjøpsvik', 'Skjomen', 'og n�
             <div class="wash-info-col">
                 <span class="wash-eyebrow">Hvordan andre opplever oss</span>
                 <div class="wash-pilot-note">
-                    <p>BiKuBe Nordic Mobile Shine starter i pilotmodus i Narvik. Ekte kundeomtaler vises her så snart de første vaskene er gjennomført.</p>
+                    <p>BiKuBe Nordic Mobile Shine starter i Narvik. Ekte kundeomtaler vises her så snart de første vaskene er gjennomført.</p>
                 </div>
             </div>
         </section>

@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * All rewards features are DISABLED by default. They are prepared behind
  * feature flags so the code can ship without mutating the database or
- * enabling any pilot benefit until the owner approves the migration (R1B).
+ * enabling any loyalty benefit until the owner approves the migration (R1B).
  *
  * IMPORTANT (no-fake): rewards are loyalty benefits only. They are NEVER
  * a payment, NEVER transferable, and NEVER mixed with worker rewards.
@@ -34,6 +34,6 @@ return [
     'referral_code_length' => 8,
 
     // No-fake disclaimers shown on every rewards surface
-    'no_fake_disclaimer' => 'Referral rewards are pilot benefits, not a payment, and may require admin review.',
-    'loyalty_disclaimer' => 'Loyalty points are pilot benefits, not a payment and not transferable. They may be changed or revoked during the pilot according to the terms.',
+    'no_fake_disclaimer' => 'Referral rewards are BiKuBe loyalty benefits, not a payment, and may require admin review.',
+    'loyalty_disclaimer' => 'BiKuBe loyalty points are not money and not a payment. They are not transferable and can only be used according to BiKuBe terms.',
 ];

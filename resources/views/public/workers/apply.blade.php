@@ -41,7 +41,7 @@
         @csrf
         <nav class="apply-stepper" aria-label="Application steps">
             <button type="button" class="step-pill active" data-step-nav="0"><span>1</span>{{ __('bikube.worker_apply.rail_identity') }}</button>
-            <button type="button" class="step-pill" data-step-nav="1"><span>2</span>{{ __('bikube.worker_apply.rail_pilot') }}</button>
+            <button type="button" class="step-pill" data-step-nav="1"><span>2</span>Område</button>
             <button type="button" class="step-pill" data-step-nav="2"><span>3</span>{{ __('bikube.worker_apply.rail_confirm') }}</button>
         </nav>
 
@@ -90,7 +90,7 @@
         </section>
 
         <section class="apply-panel" data-step="1">
-            <h2>{{ __('bikube.worker_apply.pilot_title') }}</h2>
+            <h2>Arbeidsområde</h2>
             <div class="field-grid">
                 <label>{{ __('bikube.worker_apply.form_area') }}
                     <select name="desired_service_area" required>

@@ -30,20 +30,20 @@
         </div>
         <div>
             <h1 style="font-size:1.7rem;margin:0 0 .25rem;font-weight:700">Loyalty Points</h1>
-            <p style="margin:0;color:var(--muted);font-size:.95rem">Pilot benefit units. Not a payment.</p>
+            <p style="margin:0;color:var(--muted);font-size:.95rem">BiKuBe loyalty points. Not a payment.</p>
         </div>
     </div>
 
     @if(! $isEnabled)
-        {{-- Preview / disabled state (flag off) --}}
+        {{-- Disabled state (feature flag off) --}}
         <div style="background:var(--card,#161b27);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:2rem;margin-bottom:1.5rem;text-align:center">
             <div style="width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:rgba(34,197,94,.12);color:#22c55e;margin:0 auto 1rem">
                 {!! bkbLIcon('clock', 28) !!}
             </div>
-            <h2 style="font-size:1.15rem;margin:0 0 .5rem">Loyalty program is preparing</h2>
+            <h2 style="font-size:1.15rem;margin:0 0 .5rem">BiKuBe Rewards is not active for your account yet</h2>
             <p style="margin:0 auto;max-width:520px;color:var(--muted);font-size:.92rem">
-                The loyalty points preview is not active yet. When the pilot opens, your benefit points
-                and history will appear here. No points are shown until the program is enabled.
+                Loyalty points will appear here when the program is enabled for your account. Points, when available,
+                are BiKuBe loyalty benefits and are not a payment.
             </p>
         </div>
     @else
@@ -52,7 +52,7 @@
             <div>
                 <span style="font-size:.8rem;color:var(--muted)">Available points</span>
                 <div style="font-size:2.6rem;font-weight:800;line-height:1.1;margin:.25rem 0;color:#22c55e">{{ number_format($balance) }}</div>
-                <p style="margin:.4rem 0 0;color:var(--muted);font-size:.9rem">Pilot benefit units. Not a payment.</p>
+                <p style="margin:.4rem 0 0;color:var(--muted);font-size:.9rem">BiKuBe loyalty points. Not a payment.</p>
             </div>
             <div style="display:flex;flex-direction:column;justify-content:center;gap:.6rem">
                 <div style="display:flex;align-items:center;gap:.6rem;font-size:.92rem">
@@ -134,7 +134,7 @@
     <div style="display:flex;gap:.6rem;align-items:flex-start;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.2);border-radius:14px;padding:1rem 1.1rem;margin-bottom:1.5rem">
         {!! bkbLIcon('shield', 18) !!}
         <p style="margin:0;font-size:.85rem;color:var(--muted);line-height:1.5">
-            {{ $disclaimer ?? 'Loyalty points are pilot benefits, not a payment and not transferable. They may be changed or revoked during the pilot according to the terms.' }}
+            {{ $disclaimer ?? 'BiKuBe loyalty points are not money and not a payment. They are not transferable and can only be used according to BiKuBe terms.' }}
         </p>
     </div>
 

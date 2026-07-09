@@ -9,12 +9,12 @@ declare(strict_types=1);
 ?>
 @extends('public.layouts.app')
 @section('content')
-@php $seo = ['title' => 'Cookies & Tracking — BiKuBe V1 Pilot']; @endphp
+@php $seo = ['title' => 'Cookies & Tracking — BiKuBe V1']; @endphp
 
 <article class="lgl">
 
   <header class="lgl-hero">
-    <p class="eyebrow">Legal · V1 Pilot Draft</p>
+    <p class="eyebrow">Legal · V1 Draft</p>
     <h1 class="lgl-title">Cookies &amp; Tracking</h1>
     <p class="lgl-sub">What BiKuBe stores in your browser, and how you can change your choice.</p>
     <div class="lgl-meta">

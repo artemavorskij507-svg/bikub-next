@@ -12,15 +12,15 @@
             ['key' => 'documents', 'label' => 'Документы', 'body' => 'Приватная загрузка'],
             ['key' => 'review', 'label' => 'Проверка', 'body' => 'Admin review'],
             ['key' => 'contract', 'label' => 'Контракт', 'body' => 'Typed acceptance'],
-            ['key' => 'ready', 'label' => 'Готово', 'body' => 'Controlled pilot'],
+            ['key' => 'ready', 'label' => 'Готово', 'body' => 'Controlled access'],
         ];
     @endphp
 
     <section class="onboarding-hero reveal">
         <div class="hero-main">
-            <span class="kicker">BIKUBE WORKER OS / NARVIK PILOT</span>
+            <span class="kicker">BIKUBE WORKER OS / NARVIK</span>
             <h1>Портал заявителя</h1>
-            <p>Пошаговый путь кандидата: заявка → документы → проверка → договор → controlled pilot access.</p>
+            <p>Пошаговый путь кандидата: заявка → документы → проверка → договор → controlled access.</p>
             <div class="hero-actions">
                 @if(! $application)
                     <button class="button" type="button" data-open-apply>Начать заявку</button>
@@ -81,7 +81,7 @@
                 <div class="field-grid">
                     <label>Полное имя<input name="name" value="{{ old('name', auth()->user()->name) }}" required></label>
                     <label>Зона работы<input name="desired_service_area" value="{{ old('desired_service_area', 'Narvik / Ballangen') }}"></label>
-                    <label>Опыт / доступность<textarea name="experience_notes" placeholder="Когда доступен, какой транспорт, какие задачи безопасны для пилота">{{ old('experience_notes') }}</textarea></label>
+                    <label>Опыт / доступность<textarea name="experience_notes" placeholder="Когда доступен, какой транспорт, какие задачи безопасны для выполнения">{{ old('experience_notes') }}</textarea></label>
                 </div>
                 <div class="wizard-actions"><button class="button" type="button" data-next>Далее</button></div>
             </section>
@@ -142,7 +142,7 @@
                     <p>Dispatch/payout остаются заблокированы до отдельных gates.</p>
                     <a class="ghost-button" href="{{ route('worker.applicant.status') }}">Статус</a>
                 @else
-                    <h3>Controlled pilot approved</h3>
+                    <h3>Controlled access approved</h3>
                     <p>Можно перейти в рабочий кабинет. Это не включает payout или автоматический dispatch.</p>
                     <a class="button" href="{{ route('worker.dashboard') }}">Рабочий кабинет</a>
                 @endif

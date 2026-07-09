@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * R3C3 — read-only admin view for loyalty point balances.
- * No credit/debit/adjust actions. Balance is pilot benefit units, NOT money.
+ * No credit/debit/adjust actions. Balance is BiKuBe loyalty units, NOT money.
  */
 class RewardLoyaltyBalanceResource extends Resource
 {

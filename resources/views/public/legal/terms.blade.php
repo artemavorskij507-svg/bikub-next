@@ -1,15 +1,15 @@
 @extends('public.layouts.app')
 @section('content')
-@php $seo = ['title' => 'Terms of Service — BiKuBe V1 Pilot']; @endphp
+@php $seo = ['title' => 'Terms of Service — BiKuBe V1']; @endphp
 
 <article class="lgl">
 
   <header class="lgl-hero">
-    <p class="eyebrow">Legal · V1 Pilot Draft</p>
+    <p class="eyebrow">Legal · V1 Draft</p>
     <h1 class="lgl-title">Terms of Service</h1>
-    <p class="lgl-sub">The rules of the BiKuBe delivery-bulky pilot for Narvik and Ballangen — how quotes, payment reservations and deliveries work.</p>
+    <p class="lgl-sub">The rules of the BiKuBe delivery-bulky service for Narvik and Ballangen — how quotes, payment reservations and deliveries work.</p>
     <div class="lgl-meta">
-      <span class="lgl-meta-chip">Pilot area: Narvik / Ballangen</span>
+      <span class="lgl-meta-chip">Service area: Narvik / Ballangen</span>
       <span class="lgl-meta-chip">Contact: support@bikube.no</span>
       <span class="lgl-meta-chip lgl-meta-draft">Draft — not legally verified</span>
     </div>
@@ -28,15 +28,15 @@
   <section class="lgl-glance" aria-label="Terms at a glance">
     <div class="lgl-glance-card">
       <span class="lgl-glance-label">How it works</span>
-      <p>Manual quote only — no instant booking, automatic pricing or guaranteed delivery time in the V1 pilot.</p>
+      <p>Manual quote only — no instant booking, automatic pricing or guaranteed delivery time in the V1 launch.</p>
     </div>
     <div class="lgl-glance-card">
       <span class="lgl-glance-label">Your card</span>
       <p>Reserved after you accept a quote. Charged only after delivery is confirmed — never automatically.</p>
     </div>
     <div class="lgl-glance-card">
-      <span class="lgl-glance-label">Pilot area</span>
-      <p>Narvik and Ballangen only. No same-day guarantee, no real-time GPS tracking during the pilot.</p>
+      <span class="lgl-glance-label">Service area</span>
+      <p>Narvik and Ballangen only. No same-day guarantee, no real-time GPS tracking during the launch period.</p>
     </div>
     <div class="lgl-glance-card">
       <span class="lgl-glance-label">Not accepted</span>
@@ -53,7 +53,7 @@
           <li><a href="#s0">Operator details</a></li>
           <li><a href="#s1">Service description</a></li>
           <li><a href="#s2">How the service works</a></li>
-          <li><a href="#s3">Pilot area and limitations</a></li>
+          <li><a href="#s3">Service area and limitations</a></li>
           <li><a href="#s4">Prohibited goods</a></li>
           <li><a href="#s5">Pricing and payment</a></li>
           <li><a href="#s6">Cancellation and refund</a></li>
@@ -71,15 +71,15 @@
       <section id="s0" class="lgl-section">
         <h2><span class="lgl-num">0</span>Operator details — current verified state</h2>
         <p><strong>Platform name:</strong> BiKuBe.</p>
-        <p><strong>Pilot area:</strong> Narvik / Ballangen, Norway.</p>
+        <p><strong>Service area:</strong> Narvik / Ballangen, Norway.</p>
         <p><strong>Public support contact:</strong> <a href="mailto:support@bikube.no">support@bikube.no</a>.</p>
-        <p><strong>Legal entity / organisation number / registered address:</strong> not yet published in this pilot draft. This is a real-customer launch blocker. Owner must insert verified company details before accepting a paid public customer.</p>
-        <p><strong>Current legal status statement:</strong> this document is a pilot draft for owner review. It is not a final consumer contract until legal entity, organisation number, address, terms version and legal/accounting review are completed.</p>
+        <p><strong>Legal entity / organisation number / registered address:</strong> not yet published in this draft. This is a real-customer launch blocker. Owner must insert verified company details before accepting a paid public customer.</p>
+        <p><strong>Current legal status statement:</strong> this document is a draft for owner review. It is not a final consumer contract until legal entity, organisation number, address, terms version and legal/accounting review are completed.</p>
       </section>
 
       <section id="s1" class="lgl-section">
         <h2><span class="lgl-num">1</span>Service description</h2>
-        <p>BiKuBe provides a local delivery coordination service for large and bulky items in the Narvik and Ballangen area of Norway. The service operates on a <strong>manual quote basis only</strong>. No instant booking, automatic pricing or guaranteed delivery time is offered in the V1 pilot period.</p>
+        <p>BiKuBe provides a local delivery coordination service for large and bulky items in the Narvik and Ballangen area of Norway. The service operates on a <strong>manual quote basis only</strong>. No instant booking, automatic pricing or guaranteed delivery time is offered in the V1 launch period.</p>
       </section>
 
       <section id="s2" class="lgl-section">
@@ -95,11 +95,11 @@
       </section>
 
       <section id="s3" class="lgl-section">
-        <h2><span class="lgl-num">3</span>Pilot area and limitations</h2>
+        <h2><span class="lgl-num">3</span>Service area and limitations</h2>
         <ul>
-          <li>This pilot operates in <strong>Narvik and Ballangen only</strong>.</li>
+          <li>This service operates in <strong>Narvik and Ballangen only</strong>.</li>
           <li>No same-day delivery is guaranteed. Time estimates are confirmed by dispatcher before dispatch.</li>
-          <li>No real-time GPS tracking is available in this pilot.</li>
+          <li>No real-time GPS tracking is available in this launch period.</li>
           <li>Heavy or oversized items require manual approval. BiKuBe may decline requests that exceed safe handling capacity.</li>
         </ul>
       </section>
@@ -137,7 +137,7 @@
       <section id="s6" class="lgl-section">
         <h2><span class="lgl-num">6</span>Cancellation and refund</h2>
         <p class="lgl-verify"><strong>NEEDS OWNER/LEGAL VERIFY:</strong> Cancellation and refund policy must be reviewed against Norwegian consumer law (Forbrukerkjøpsloven) and distance selling rules before public launch.</p>
-        <p>Current pilot position:</p>
+        <p>Current position:</p>
         <ul>
           <li>If you cancel before dispatch, your payment reservation hold is released (no charge). Timeline is subject to owner decision and Stripe processing.</li>
           <li>If delivery fails due to BiKuBe error, refund or reschedule will be offered. Timeline subject to owner decision.</li>
@@ -148,7 +148,7 @@
       <section id="s7" class="lgl-section">
         <h2><span class="lgl-num">7</span>Damage and liability</h2>
         <p class="lgl-verify"><strong>NEEDS INSURANCE VERIFY:</strong> Goods-in-transit insurance and liability limits must be verified with a Norwegian insurance broker before public launch.</p>
-        <p>Current pilot position: BiKuBe workers are instructed to handle items carefully and document the condition at pickup. Damage claims must be reported at delivery and supported by evidence.</p>
+        <p>Current position: BiKuBe workers are instructed to handle items carefully and document the condition at pickup. Damage claims must be reported at delivery and supported by evidence.</p>
       </section>
 
       <section id="s8" class="lgl-section">
@@ -166,7 +166,7 @@
         <h2><span class="lgl-num">9</span>Platform use / service agreement</h2>
         <p>BiKuBe gives the customer a limited, non-exclusive right to use the platform to request local services, review quotes, reserve payment and communicate about an order. This is not a software licence for resale, copying or commercial reuse of BiKuBe systems, design, content or code.</p>
         <p>The customer may not misuse the platform, submit false requests, attempt to access other customers' orders, bypass payment flows, scrape private data, or use BiKuBe to coordinate prohibited goods or services.</p>
-        <p>BiKuBe may block, cancel or manually review requests that appear unsafe, fraudulent, incomplete, outside pilot area, or outside V1 scope.</p>
+        <p>BiKuBe may block, cancel or manually review requests that appear unsafe, fraudulent, incomplete, outside service area, or outside V1 scope.</p>
       </section>
 
       <section id="s10" class="lgl-section">
