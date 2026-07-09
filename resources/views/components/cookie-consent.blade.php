@@ -28,17 +28,17 @@ $currentUrl = url()->current();
       </p>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button type="button" id="bkb-cc-necessary" class="bkb-cc-btn" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Kun nødvendige</button>
-      <button type="button" id="bkb-cc-customize" class="bkb-cc-btn" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Tilpass</button>
-      <button type="button" id="bkb-cc-accept" class="bkb-cc-btn" style="background:#7ee08a;color:#06140b;border:0;padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;">Godta alle</button>
+      <button type="button" id="bkb-cc-necessary" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Kun nødvendige</button>
+      <button type="button" id="bkb-cc-customize" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Tilpass</button>
+      <button type="button" id="bkb-cc-accept" style="background:#7ee08a;color:#06140b;border:0;padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;">Godta alle</button>
     </div>
   </div>
 </div>
 @endunless
 
-{{-- Preferences modal (hidden by default) --}}
+{{-- Preferences modal (hidden by default; shown via JS) --}}
 <div id="bkb-cookie-modal" role="dialog" aria-modal="true" aria-label="Cookie preferences" hidden
-     style="position:fixed;inset:0;z-index:10000;background:rgba(3,8,16,.72);display:flex;align-items:center;justify-content:center;padding:16px;">
+     style="position:fixed;inset:0;z-index:10000;background:rgba(3,8,16,.72);align-items:center;justify-content:center;padding:16px;display:none;">
   <div style="background:#0f1623;color:#e6edf3;border:1px solid #1f2a3a;border-radius:16px;max-width:520px;width:100%;padding:22px;">
     <h2 style="margin:0 0 4px;font-size:18px;">Cookie-innstillinger</h2>
     <p style="margin:0 0 16px;font-size:13px;color:#aeb9c7;">Velg hvilke kategorier du tillater. Nødvendige kan ikke slås av.</p>
@@ -61,22 +61,21 @@ $currentUrl = url()->current();
     </div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
-      <button type="button" id="bkb-cc-save" class="bkb-cc-btn" style="background:#7ee08a;color:#06140b;border:0;padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;">Lagre preferanser</button>
-      <button type="button" id="bkb-cc-accept2" class="bkb-cc-btn" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Godta alle</button>
-      <button type="button" id="bkb-cc-necessary2" class="bkb-cc-btn" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Kun nødvendige</button>
+      <button type="button" id="bkb-cc-save" style="background:#7ee08a;color:#06140b;border:0;padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;">Lagre preferanser</button>
+      <button type="button" id="bkb-cc-accept2" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Godta alle</button>
+      <button type="button" id="bkb-cc-necessary2" style="background:#1c2740;color:#e6edf3;border:1px solid #2a3850;padding:10px 14px;border-radius:10px;cursor:pointer;">Kun nødvendige</button>
     </div>
   </div>
 </div>
 
 <script>
 (function () {
-  var NAME = {{ json_encode($cookieName) }};
-  var VERSION = {{ json_encode($version) }};
-  var CURRENT = {{ json_encode($currentUrl) }};
+  // Raw output (not HTML-escaped) is required inside a <script> context.
+  var NAME = {!! json_encode($cookieName) !!};
+  var VERSION = {!! json_encode($version) !!};
+  var CURRENT = {!! json_encode($currentUrl) !!};
 
   function setConsent(consent) {
-    // First-party only. No PII. Secure/Lax handled server-side on next response,
-    // but we also set client-side so banner hides immediately.
     document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(consent)) +
       ';path=/;max-age=' + (60*60*24*180) + ';SameSite=Lax' +
       (location.protocol === 'https:' ? ';Secure' : '');
@@ -85,8 +84,14 @@ $currentUrl = url()->current();
     var b = document.getElementById('bkb-cookie-banner');
     if (b) b.remove();
   }
-  function openModal() { document.getElementById('bkb-cookie-modal').hidden = false; }
-  function closeModal() { document.getElementById('bkb-cookie-modal').hidden = true; }
+  function openModal() {
+    var m = document.getElementById('bkb-cookie-modal');
+    if (m) { m.hidden = false; m.style.display = 'flex'; }
+  }
+  function closeModal() {
+    var m = document.getElementById('bkb-cookie-modal');
+    if (m) { m.hidden = true; m.style.display = 'none'; }
+  }
 
   function consentFor(analytics, marketing, functional) {
     return { version: VERSION, necessary: true, functional: !!functional, analytics: !!analytics, marketing: !!marketing, ts: Math.floor(Date.now()/1000) };
