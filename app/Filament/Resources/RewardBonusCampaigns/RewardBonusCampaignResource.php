@@ -7,7 +7,10 @@ namespace App\Filament\Resources\RewardBonusCampaigns;
 use App\Filament\Resources\RewardBonusCampaigns\Pages\ListRewardBonusCampaigns;
 use App\Models\RewardBonusCampaign;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -56,6 +59,30 @@ class RewardBonusCampaignResource extends Resource
                 ViewAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Campaign')->schema([
+                TextEntry::make('name')->label('Name'),
+                TextEntry::make('type')->badge(),
+                TextEntry::make('target')->badge(),
+                TextEntry::make('reward_type')->badge(),
+                TextEntry::make('points_value')->label('Points')->badge(),
+                TextEntry::make('status')->badge(),
+                TextEntry::make('reason')->label('Reason')->default('--'),
+            ]),
+            Section::make('Audit')->schema([
+                TextEntry::make('creator.name')->label('Created by')->default('--'),
+                TextEntry::make('created_at')->label('Created at')->dateTime(),
+                TextEntry::make('uuid')->label('UUID')->copyable(),
+                TextEntry::make('metadata')->label('Metadata')
+                    ->state(fn ($record) => json_encode($record->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
+                    ->fontFamily('mono')
+                    ->default('--'),
+            ]),
+        ]);
     }
 
     public static function getPages(): array

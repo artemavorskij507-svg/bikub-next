@@ -7,7 +7,10 @@ namespace App\Filament\Resources\RewardPointLedger;
 use App\Filament\Resources\RewardPointLedger\Pages\ListRewardPointLedgers;
 use App\Models\RewardPointLedger;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -58,6 +61,28 @@ class RewardPointLedgerResource extends Resource
                 ViewAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Ledger entry')->schema([
+                TextEntry::make('user.name')->label('User')->default('--'),
+                TextEntry::make('entry_type')->label('Type')->badge(),
+                TextEntry::make('points_delta')->label('Delta')->badge(),
+                TextEntry::make('balance_after')->label('Balance after')->badge(),
+                TextEntry::make('source_type')->label('Source type')->default('--'),
+                TextEntry::make('reason')->label('Reason')->default('--'),
+                TextEntry::make('idempotency_key')->label('Idempotency key')->copyable()->default('--'),
+                TextEntry::make('created_by')->label('Created by')->default('--'),
+                TextEntry::make('created_at')->label('Created at')->dateTime(),
+                TextEntry::make('uuid')->label('UUID')->copyable(),
+                TextEntry::make('metadata')->label('Metadata')
+                    ->state(fn ($record) => json_encode($record->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
+                    ->fontFamily('mono')
+                    ->default('--'),
+            ]),
+        ]);
     }
 
     public static function getPages(): array

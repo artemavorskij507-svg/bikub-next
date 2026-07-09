@@ -7,7 +7,10 @@ namespace App\Filament\Resources\RewardUserBonuses;
 use App\Filament\Resources\RewardUserBonuses\Pages\ListRewardUserBonuses;
 use App\Models\RewardUserBonus;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -55,6 +58,30 @@ class RewardUserBonusResource extends Resource
                 ViewAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Bonus grant')->schema([
+                TextEntry::make('user.name')->label('User')->default('--'),
+                TextEntry::make('user.email')->label('Email')->default('--'),
+                TextEntry::make('campaign.name')->label('Campaign')->default('Manual / no campaign'),
+                TextEntry::make('points_value')->label('Points')->badge(),
+                TextEntry::make('status')->badge(),
+                TextEntry::make('reason')->label('Reason')->default('--'),
+            ]),
+            Section::make('Audit')->schema([
+                TextEntry::make('approver.name')->label('Approved by')->default('--'),
+                TextEntry::make('applied_at')->label('Applied at')->dateTime()->default('--'),
+                TextEntry::make('created_at')->label('Created at')->dateTime(),
+                TextEntry::make('uuid')->label('UUID')->copyable(),
+                TextEntry::make('metadata')->label('Metadata')
+                    ->state(fn ($record) => json_encode($record->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
+                    ->fontFamily('mono')
+                    ->default('--'),
+            ]),
+        ]);
     }
 
     public static function getPages(): array

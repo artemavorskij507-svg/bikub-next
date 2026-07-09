@@ -7,7 +7,10 @@ namespace App\Filament\Resources\RewardLoyaltyBalances;
 use App\Filament\Resources\RewardLoyaltyBalances\Pages\ListRewardLoyaltyBalances;
 use App\Models\RewardLoyaltyBalance;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -45,6 +48,24 @@ class RewardLoyaltyBalanceResource extends Resource
                 ViewAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Loyalty balance')->schema([
+                TextEntry::make('user.name')->label('User')->default('--'),
+                TextEntry::make('user.email')->label('Email')->default('--'),
+                TextEntry::make('points_balance')->label('Points balance')->badge(),
+                TextEntry::make('version')->label('Version'),
+                TextEntry::make('updated_at')->label('Updated at')->dateTime(),
+                TextEntry::make('uuid')->label('UUID')->copyable(),
+                TextEntry::make('metadata')->label('Metadata')
+                    ->state(fn ($record) => json_encode($record->metadata ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
+                    ->fontFamily('mono')
+                    ->default('--'),
+            ]),
+        ]);
     }
 
     public static function getPages(): array
