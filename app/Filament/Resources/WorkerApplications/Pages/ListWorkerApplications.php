@@ -119,11 +119,11 @@ class ListWorkerApplications extends Page
         $weekAgo = now()->subDays(7);
 
         return [
-            ['key' => 'new', 'count' => $tabs['new'], 'delta' => WorkerApplication::whereIn('status', ['application_submitted', 'submitted'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#38bdf8', 'icon' => 'heroicon-o-inbox-arrow-down'],
-            ['key' => 'review', 'count' => $tabs['review'], 'delta' => WorkerApplication::where('status', 'under_admin_review')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#fbbf24', 'icon' => 'heroicon-o-clock'],
-            ['key' => 'missing', 'count' => $tabs['missing'], 'delta' => WorkerApplication::whereHas('documents', fn ($d) => $d->whereIn('status', ['pending', 'rejected', 'expired']))->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#f87171', 'icon' => 'heroicon-o-document-minus'],
-            ['key' => 'ready', 'count' => $tabs['ready'], 'delta' => WorkerApplication::where('metadata->owner_activation_status', 'ready_for_owner_approval')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#34d399', 'icon' => 'heroicon-o-shield-check'],
-            ['key' => 'closed', 'count' => $tabs['closed'], 'delta' => WorkerApplication::whereIn('status', ['rejected', 'withdrawn'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#a78bfa', 'icon' => 'heroicon-o-archive-box'],
+            ['key' => 'new', 'count' => $tabs['new'], 'delta' => WorkerApplication::whereIn('status', ['application_submitted', 'submitted'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#0b7cff', 'hue2' => '#003b95', 'icon' => 'heroicon-o-inbox-arrow-down'],
+            ['key' => 'review', 'count' => $tabs['review'], 'delta' => WorkerApplication::where('status', 'under_admin_review')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#ffb020', 'hue2' => '#5a3100', 'icon' => 'heroicon-o-clock'],
+            ['key' => 'missing', 'count' => $tabs['missing'], 'delta' => WorkerApplication::whereHas('documents', fn ($d) => $d->whereIn('status', ['pending', 'rejected', 'expired']))->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#ff3d75', 'hue2' => '#5b1028', 'icon' => 'heroicon-o-document-minus'],
+            ['key' => 'ready', 'count' => $tabs['ready'], 'delta' => WorkerApplication::where('metadata->owner_activation_status', 'ready_for_owner_approval')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#33e26f', 'hue2' => '#053d1d', 'icon' => 'heroicon-o-shield-check'],
+            ['key' => 'closed', 'count' => $tabs['closed'], 'delta' => WorkerApplication::whereIn('status', ['rejected', 'withdrawn'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#00e5ff', 'hue2' => '#003f52', 'icon' => 'heroicon-o-archive-box'],
         ];
     }
 
