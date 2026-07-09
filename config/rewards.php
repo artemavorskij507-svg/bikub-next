@@ -22,6 +22,13 @@ return [
     'loyalty_enabled' => false,
     'store_catalog_enabled' => false,
 
+    // R3F-B: automatic loyalty point trigger flags (all disabled by default).
+    // No trigger runs until auto_triggers_enabled AND the specific flag are true.
+    'auto_triggers_enabled' => false,
+    'referral_points_enabled' => false,
+    'coupon_points_enabled' => false,
+    'order_points_enabled' => false,
+
     // Referral code generation
     'referral_code_prefix' => 'BIK-',
     'referral_code_length' => 8,
