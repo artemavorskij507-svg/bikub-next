@@ -131,13 +131,28 @@
 .wb-modal textarea{min-height:6rem;resize:vertical}
 .wb-modal-f{display:flex;gap:.5rem;justify-content:flex-end}
 .wb-modal-f .wb-btn{width:auto}
+.wb-spark{width:60px;height:18px;margin-left:auto;align-self:center;flex-shrink:0;opacity:.85}
+.wb-spark polyline{fill:none;stroke:rgba(255,255,255,.8);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:130;stroke-dashoffset:130;animation:wbDraw 1.1s ease .45s forwards;filter:drop-shadow(0 0 4px rgba(255,255,255,.4))}
+@keyframes wbDraw{to{stroke-dashoffset:0}}
+.wb-live{display:inline-flex;align-items:center;gap:.35rem;font-size:.66rem;font-weight:800;letter-spacing:.06em;color:#34d399}
+.wb-live i{width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:wbLive 2s ease-in-out infinite}
+@keyframes wbLive{50%{opacity:.35}}
+.wb-fadein{animation:wbFadeIn .35s ease}
+@keyframes wbFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wb-ava-ring{display:inline-flex;padding:4px;border-radius:999px;background:conic-gradient(var(--h) calc(var(--pc,0)*1%),rgba(148,163,184,.18) 0);flex-shrink:0}
+.wb-ava-ring .wb-ava{border-radius:999px}
+[data-copy]{cursor:copy}
+[data-copy].on-copied::before{content:attr(data-copied);position:absolute;top:-1.7rem;left:50%;transform:translateX(-50%);background:#052e22;color:#6ee7b7;border:1px solid rgba(52,211,153,.4);border-radius:.5rem;padding:.15rem .5rem;font-size:.62rem;white-space:nowrap;z-index:5}
+.wb-ic{position:relative}
+.wb-empty-ic{width:2.2rem;height:2.2rem;opacity:.4;margin:0 auto .55rem;display:block}
+.wb-lite .wb-live i{animation:none}
 .wb-lite .wb-blob,.wb-lite .wb-tile::after{animation:none}
 .wb-lite .wb-step.current .wb-step-b::after{display:none}
 .wb-lite #wbParticles{display:none}
-@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob{animation:none}.wb-step.current .wb-step-b::after{display:none}}
+@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob,.wb-live i{animation:none}.wb-step.current .wb-step-b::after{display:none}.wb-spark polyline{animation:none;stroke-dashoffset:0}.wb-fadein{animation:none}}
 </style>
 
-<div class="wb">
+<div class="wb" wire:poll.60s>
 
     <div class="wb-bgfx" wire:ignore aria-hidden="true">
         <div class="wb-bg-grid"></div>
@@ -157,6 +172,8 @@
                     <div class="wb-tile-l">{{ __('bikube.worker_board.tile_' . $s['key']) }}</div>
                     @if ($s['delta'] > 0)<div class="wb-tile-d">+{{ $s['delta'] }} {{ __('bikube.worker_board.delta_7d') }}</div>@endif
                 </span>
+                @php $mx = max(max($s['spark']), 1); $pts = collect($s['spark'])->values()->map(fn ($v, $i) => ($i * 10) . ',' . round(16 - $v / $mx * 14, 1))->implode(' '); @endphp
+                <svg class="wb-spark" viewBox="0 0 60 18" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ $pts }}"/></svg>
             </div>
         @endforeach
     </div>
@@ -174,6 +191,8 @@
                 </button>
             @endforeach
         </div>
+        <span class="wb-live" title="{{ __('bikube.worker_board.auto_refresh') }}"><i></i>LIVE</span>
+        <button type="button" class="wb-btn" style="--h:#34d399;width:auto" wire:click="exportCsv">@svg('heroicon-m-arrow-down-tray'){{ __('bikube.worker_board.export_csv') }}</button>
     </div>
 
     <div class="wb-body">
@@ -200,11 +219,11 @@
                     </div>
                     <div class="wb-item-f">
                         <span>{{ $a->desired_service_area ?: '—' }}</span>
-                        <span>{{ $a->submitted_at?->translatedFormat('j M, H:i') }}</span>
+                        <span>{{ $a->submitted_at?->diffForHumans() }}</span>
                     </div>
                 </div>
             @empty
-                <div class="wb-glass wb-empty">{{ __('bikube.worker_board.no_results') }}</div>
+                <div class="wb-glass wb-empty">@svg('heroicon-o-inbox', 'wb-empty-ic'){{ __('bikube.worker_board.no_results') }}</div>
             @endforelse
         </div>
 
@@ -216,14 +235,14 @@
                 $ready = ($sel->metadata['owner_activation_status'] ?? 'blocked') === 'ready_for_owner_approval';
                 $open = in_array($sel->status, ['application_submitted', 'submitted', 'under_admin_review'], true);
             @endphp
-            <div class="wb-glass wb-detail">
+            <div class="wb-glass wb-detail wb-fadein" wire:key="det-{{ $sel->id }}-{{ $detailTab }}">
                 <div class="wb-dhead">
-                    <span class="wb-ava" style="background:hsl({{ $avatarHue($sel) }} 55% 42%)">{{ $initials($sel->name) }}</span>
+                    <span class="wb-ava-ring" style="--pc:{{ $p['pct'] }};--h:{{ $sc }}" title="{{ __('bikube.worker_board.docs_completed') }} {{ $p['ok'] }}/{{ $p['total'] }}"><span class="wb-ava" style="background:hsl({{ $avatarHue($sel) }} 55% 42%)">{{ $initials($sel->name) }}</span></span>
                     <span style="min-width:0">
                         <div class="wb-dname">{{ $sel->name }}</div>
                         <div class="wb-dmeta">
-                            <span class="wb-ic">@svg('heroicon-m-envelope'){{ $sel->email }}</span>
-                            @if ($sel->phone)<span class="wb-ic ph">@svg('heroicon-m-phone'){{ $sel->phone }}</span>@endif
+                            <span class="wb-ic" data-copy="{{ $sel->email }}" data-copied="{{ __('bikube.worker_board.copied') }}">@svg('heroicon-m-envelope'){{ $sel->email }}</span>
+                            @if ($sel->phone)<span class="wb-ic ph" data-copy="{{ $sel->phone }}" data-copied="{{ __('bikube.worker_board.copied') }}">@svg('heroicon-m-phone'){{ $sel->phone }}</span>@endif
                             @if ($sel->desired_service_area)<span class="wb-ic loc">@svg('heroicon-m-map-pin'){{ $sel->desired_service_area }}</span>@endif
                             @if ($sel->vehicle_type)<span class="wb-ic veh">@svg('heroicon-m-truck'){{ $res::vehicleLabel((string) $sel->vehicle_type) }}</span>@endif
                         </div>
@@ -368,7 +387,7 @@
                 </div>
             </div>
         @else
-            <div class="wb-glass wb-empty">{{ __('bikube.worker_board.select_hint') }}</div>
+            <div class="wb-glass wb-empty">@svg('heroicon-o-cursor-arrow-rays', 'wb-empty-ic'){{ __('bikube.worker_board.select_hint') }}</div>
         @endif
     </div>
 
@@ -452,6 +471,32 @@
             requestAnimationFrame(tick);
         })();
         }
+    })();
+    </script>
+
+    <script>
+    (function () {
+        if (window.__wbUx) return; window.__wbUx = 1;
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.querySelectorAll('.wb-tile-n').forEach(function (el) {
+                var target = parseInt(el.textContent.trim(), 10);
+                if (!target || target < 1) return;
+                var t0 = performance.now(), dur = 800;
+                requestAnimationFrame(function step(t) {
+                    var k = Math.min((t - t0) / dur, 1);
+                    el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+                    if (k < 1) requestAnimationFrame(step);
+                });
+            });
+        }
+        document.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-copy]');
+            if (!el || !navigator.clipboard) return;
+            navigator.clipboard.writeText(el.getAttribute('data-copy')).then(function () {
+                el.classList.add('on-copied');
+                setTimeout(function () { el.classList.remove('on-copied'); }, 1200);
+            });
+        });
     })();
     </script>
 </div>

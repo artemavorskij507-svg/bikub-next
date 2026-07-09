@@ -114,17 +114,58 @@ class ListWorkerApplications extends Page
         ];
     }
 
+    protected function tileScopes(): array
+    {
+        return [
+            'new' => fn ($q) => $q->whereIn('status', ['application_submitted', 'submitted']),
+            'review' => fn ($q) => $q->where('status', 'under_admin_review'),
+            'missing' => fn ($q) => $q->whereHas('documents', fn ($d) => $d->whereIn('status', ['pending', 'rejected', 'expired'])),
+            'ready' => fn ($q) => $q->where('metadata->owner_activation_status', 'ready_for_owner_approval'),
+            'closed' => fn ($q) => $q->whereIn('status', ['rejected', 'withdrawn']),
+        ];
+    }
+
+    /** Real daily counts for the last 7 days, oldest first. */
+    protected function sparkSeries(\Closure $scope): array
+    {
+        $from = now()->subDays(6)->startOfDay();
+        $rows = $scope(WorkerApplication::query())->where('submitted_at', '>=', $from)->selectRaw('date(submitted_at) as d, count(*) as c')->groupBy('d')->pluck('c', 'd');
+
+        return collect(range(6, 0))->map(fn ($i) => (int) ($rows[now()->subDays($i)->toDateString()] ?? 0))->all();
+    }
+
     protected function stats(array $tabs): array
     {
         $weekAgo = now()->subDays(7);
-
-        return [
-            ['key' => 'new', 'count' => $tabs['new'], 'delta' => WorkerApplication::whereIn('status', ['application_submitted', 'submitted'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#0b7cff', 'hue2' => '#003b95', 'icon' => 'heroicon-o-inbox-arrow-down'],
-            ['key' => 'review', 'count' => $tabs['review'], 'delta' => WorkerApplication::where('status', 'under_admin_review')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#ffb020', 'hue2' => '#5a3100', 'icon' => 'heroicon-o-clock'],
-            ['key' => 'missing', 'count' => $tabs['missing'], 'delta' => WorkerApplication::whereHas('documents', fn ($d) => $d->whereIn('status', ['pending', 'rejected', 'expired']))->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#ff3d75', 'hue2' => '#5b1028', 'icon' => 'heroicon-o-document-minus'],
-            ['key' => 'ready', 'count' => $tabs['ready'], 'delta' => WorkerApplication::where('metadata->owner_activation_status', 'ready_for_owner_approval')->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#33e26f', 'hue2' => '#053d1d', 'icon' => 'heroicon-o-shield-check'],
-            ['key' => 'closed', 'count' => $tabs['closed'], 'delta' => WorkerApplication::whereIn('status', ['rejected', 'withdrawn'])->where('submitted_at', '>=', $weekAgo)->count(), 'hue' => '#00e5ff', 'hue2' => '#003f52', 'icon' => 'heroicon-o-archive-box'],
+        $meta = [
+            'new' => ['#0b7cff', '#003b95', 'heroicon-o-inbox-arrow-down'],
+            'review' => ['#ffb020', '#5a3100', 'heroicon-o-clock'],
+            'missing' => ['#ff3d75', '#5b1028', 'heroicon-o-document-minus'],
+            'ready' => ['#33e26f', '#053d1d', 'heroicon-o-shield-check'],
+            'closed' => ['#00e5ff', '#003f52', 'heroicon-o-archive-box'],
         ];
+        $out = [];
+        foreach ($this->tileScopes() as $key => $scope) {
+            [$hue, $hue2, $icon] = $meta[$key];
+            $out[] = ['key' => $key, 'count' => $tabs[$key], 'delta' => $scope(WorkerApplication::query())->where('submitted_at', '>=', $weekAgo)->count(), 'spark' => $this->sparkSeries($scope), 'hue' => $hue, 'hue2' => $hue2, 'icon' => $icon];
+        }
+
+        return $out;
+    }
+
+    public function exportCsv(): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $rows = $this->filteredQuery()->with('documents')->get();
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['ID', 'Name', 'Email', 'Phone', 'Area', 'Vehicle', 'Status', 'Submitted at', 'Documents total', 'Documents approved']);
+            foreach ($rows as $a) {
+                fputcsv($out, [$a->id, $a->name, $a->email, $a->phone, $a->desired_service_area, $a->vehicle_type, $a->status, $a->submitted_at?->toDateTimeString(), $a->documents->count(), $a->documents->where('status', 'approved')->count()]);
+            }
+            fclose($out);
+        }, 'worker-applications-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv']);
     }
 
     /** 7-step pipeline; contract + cockpit are honestly locked in current scope. */
