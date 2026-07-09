@@ -21,6 +21,10 @@ class RewardPointLedgerResource extends Resource
 {
     protected static ?string $model = RewardPointLedger::class;
 
+    // Explicit slug: Filament auto-generates a doubled slug
+    // (reward-point-ledger/reward-point-ledgers) from the class + List page name.
+    protected static ?string $slug = 'reward-point-ledger';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Rewards';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-list-bullet';
 
