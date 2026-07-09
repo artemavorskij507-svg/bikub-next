@@ -8,7 +8,9 @@ use App\Models\Order;
 use App\Models\RewardReferral;
 use App\Models\RewardReferralCode;
 use App\Models\User;
+use App\Services\Rewards\RewardTriggerService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -124,6 +126,17 @@ class RewardReferralService
             'qualifying_order_id' => $order->id,
             'qualified_at' => now(),
         ]);
+
+        // R3F-C: fire referral-qualified loyalty trigger. Disabled by default
+        // and fully non-blocking — any failure is logged, never breaks
+        // referral qualification. No payment/payout/dispatch coupling.
+        try {
+            app(RewardTriggerService::class)->onReferralQualified($referral);
+        } catch (\Throwable $e) {
+            Log::warning('R3F referral trigger call failed (non-blocking): '.$e->getMessage(), [
+                'referral_id' => $referral->id,
+            ]);
+        }
     }
 
     public function rejectForFraud(RewardReferral $referral, ?string $reason = null, array $flags = []): void

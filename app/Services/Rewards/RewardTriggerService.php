@@ -8,22 +8,29 @@ use App\Models\Order;
 use App\Models\RewardBonusCampaign;
 use App\Models\RewardCouponRedemption;
 use App\Models\RewardReferral;
+use App\Models\RewardUserBonus;
+use App\Models\User;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
 
 /**
- * R3F-B — Reward auto-trigger service SKELETON.
+ * R3F-B / R3F-C — Reward auto-trigger service.
  *
- * This is a disabled, no-op skeleton. It is NOT wired into any
- * referral / coupon / order flow yet. No points are granted.
+ * Only the referral-qualified trigger is implemented (R3F-C).
+ * Coupon and order triggers remain disabled skeletons.
  *
- * Activation happens only in later waves (R3F-C / D / E) and requires
- * owner approval plus the relevant feature flags enabled.
+ * This service is gated by feature flags. With the flags off it is a
+ * complete no-op and performs ZERO database writes.
  *
  * No-fake: loyalty points are pilot benefits only. Never a payment,
  * never transferable, never mixed with worker rewards.
  */
 class RewardTriggerService
 {
+    public function __construct(
+        private RewardBonusService $bonus,
+    ) {}
+
     /**
      * Master switch. When false, every trigger is a no-op.
      */
@@ -33,67 +40,7 @@ class RewardTriggerService
     }
 
     /**
-     * Referral qualified trigger (skeleton, disabled).
-     *
-     * Intended (R3F-C): grant points to the referrer only, after the
-     * referral becomes qualified. Idempotency key:
-     *   referral-qualified:{referral_id}:referrer
-     */
-    public function onReferralQualified(RewardReferral $referral): void
-    {
-        if (! $this->triggersActive()) {
-            return;
-        }
-        if (! Config::get('rewards.referral_points_enabled', false)) {
-            return;
-        }
-        // R3F-C: look up active campaign by type "referral_qualified",
-        // then idempotent grant via RewardBonusService + RewardLoyaltyService.
-        // Not implemented in R3F-B.
-    }
-
-    /**
-     * Coupon redeemed trigger (skeleton, disabled).
-     *
-     * Intended (R3F-E): grant points to the customer only, after an
-     * accepted redemption. Idempotency key:
-     *   coupon-redeemed:{redemption_id}:customer
-     */
-    public function onCouponRedeemed(RewardCouponRedemption $redemption): void
-    {
-        if (! $this->triggersActive()) {
-            return;
-        }
-        if (! Config::get('rewards.coupon_points_enabled', false)) {
-            return;
-        }
-        // R3F-E: look up active campaign by type "coupon_redeemed",
-        // then idempotent grant. Not implemented in R3F-B.
-    }
-
-    /**
-     * Order completed trigger (skeleton, disabled).
-     *
-     * Intended (R3F-D): grant points to the customer only, after the
-     * order is completed and confirmed by the customer. Idempotency key:
-     *   order-completed:{order_id}:customer
-     */
-    public function onOrderCompleted(Order $order): void
-    {
-        if (! $this->triggersActive()) {
-            return;
-        }
-        if (! Config::get('rewards.order_points_enabled', false)) {
-            return;
-        }
-        // R3F-D: look up active campaign by type "order_completed",
-        // then idempotent grant after customer confirmation.
-        // Not implemented in R3F-B.
-    }
-
-    /**
-     * Build the idempotency key for a trigger event.
-     * Used by later waves; deterministic so retries never double-grant.
+     * Build a deterministic idempotency key for a trigger event.
      */
     public function idempotencyKey(string $event, int|string $sourceId, string $role): string
     {
@@ -101,7 +48,7 @@ class RewardTriggerService
     }
 
     /**
-     * Find one active campaign by type (designed, used in later waves).
+     * Find one active campaign by type (used by referral trigger).
      *
      * Rules: status active, reward_type loyalty, points_value > 0,
      * starts_at/ends_at window respected, max_uses not exceeded.
@@ -124,8 +71,163 @@ class RewardTriggerService
                 $q->whereNull('ends_at')->orWhere('ends_at', '>=', now());
             })
             ->where(function ($q) {
-                $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses');
+                $q->whereNull('max_uses')->orWhereColumn('uses_count', '<', 'max_uses');
             })
             ->first();
+    }
+
+    /**
+     * Already-granted check: a referral-qualified bonus for this referral
+     * already exists (by trigger + referral_id in metadata). Prevents
+     * double-crediting when markQualified fires more than once.
+     */
+    private function alreadyGranted(RewardReferral $referral): bool
+    {
+        return RewardUserBonus::query()
+            ->where('user_id', $referral->referrer_user_id)
+            ->whereJsonContains('metadata->trigger', 'referral_qualified')
+            ->whereJsonContains('metadata->referral_id', (int) $referral->id)
+            ->exists();
+    }
+
+    /**
+     * Resolve the actor user for the auto-grant. Prefers an explicit actor,
+     * otherwise falls back to the first owner (system-level grant).
+     */
+    private function systemActor(): User
+    {
+        return User::whereHas('roles', fn ($q) => $q->where('name', 'owner'))->first()
+            ?? User::orderBy('id')->firstOrFail();
+    }
+
+    private function skipped(string $reason, RewardReferral $referral, ?int $campaignId, ?int $referrerId, string $key, int $points): array
+    {
+        return [
+            'status' => 'skipped',
+            'trigger' => 'referral_qualified',
+            'reason' => $reason,
+            'referral_id' => $referral->id,
+            'campaign_id' => $campaignId,
+            'user_id' => $referrerId,
+            'points_granted' => $points,
+            'idempotency_key' => $key,
+        ];
+    }
+
+    /**
+     * Referral qualified trigger (R3F-C).
+     *
+     * Grants loyalty points to the REFERRED-BY user (referrer) only, after the
+     * referral is qualified, when all feature flags + an active campaign pass.
+     * The referred user is NOT credited here (deferred).
+     *
+     * Idempotent: repeated calls for the same referral are skipped.
+     * Never throws into the caller — failures are logged without secrets.
+     */
+    public function onReferralQualified(RewardReferral $referral, ?User $actor = null): array
+    {
+        $key = $this->idempotencyKey('referral-qualified', $referral->id, 'referrer');
+
+        if (! $this->triggersActive()) {
+            return $this->skipped('disabled_by_feature_flag', $referral, null, $referral->referrer_user_id, $key, 0);
+        }
+        if (! Config::get('rewards.referral_points_enabled', false)) {
+            return $this->skipped('referral_points_disabled', $referral, null, $referral->referrer_user_id, $key, 0);
+        }
+        if ($referral->status !== 'qualified') {
+            return $this->skipped('referral_not_qualified', $referral, null, $referral->referrer_user_id, $key, 0);
+        }
+        if ($this->alreadyGranted($referral)) {
+            return $this->skipped('already_granted', $referral, null, $referral->referrer_user_id, $key, 0);
+        }
+
+        $campaign = $this->activeCampaign('referral_qualified');
+        if (! $campaign) {
+            return $this->skipped('no_active_campaign', $referral, null, $referral->referrer_user_id, $key, 0);
+        }
+        if ((int) $campaign->points_value <= 0) {
+            return $this->skipped('invalid_campaign_points', $referral, $campaign->id, $referral->referrer_user_id, $key, 0);
+        }
+
+        try {
+            $referrer = $referral->referrer;
+            if (! $referrer) {
+                return $this->skipped('no_referrer', $referral, $campaign->id, null, $key, 0);
+            }
+
+            $admin = $actor ?? $this->systemActor();
+            $points = (int) $campaign->points_value;
+
+            $bonus = $this->bonus->assignManualBonus(
+                $referrer,
+                $points,
+                $admin,
+                'Referral qualified reward',
+                [
+                    'trigger' => 'referral_qualified',
+                    'referral_id' => $referral->id,
+                    'referral_code_id' => $referral->referral_code_id,
+                    'campaign_id' => $campaign->id,
+                    'idempotency_key' => $key,
+                ]
+            );
+            $this->bonus->approveBonus($bonus, $admin);
+            $this->bonus->applyBonusToLoyalty($bonus, $admin);
+
+            return [
+                'status' => 'granted',
+                'trigger' => 'referral_qualified',
+                'reason' => 'granted',
+                'referral_id' => $referral->id,
+                'campaign_id' => $campaign->id,
+                'user_id' => $referrer->id,
+                'points_granted' => $points,
+                'idempotency_key' => $key,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('R3F referral trigger failed (non-blocking): '.$e->getMessage(), [
+                'referral_id' => $referral->id,
+                'trigger' => 'referral_qualified',
+            ]);
+
+            return [
+                'status' => 'error',
+                'trigger' => 'referral_qualified',
+                'reason' => 'exception: '.class_basename($e),
+                'referral_id' => $referral->id,
+                'campaign_id' => $campaign->id ?? null,
+                'user_id' => $referral->referrer_user_id,
+                'points_granted' => 0,
+                'idempotency_key' => $key,
+            ];
+        }
+    }
+
+    /**
+     * Coupon redeemed trigger (skeleton, disabled). R3F-E — not implemented.
+     */
+    public function onCouponRedeemed(RewardCouponRedemption $redemption): void
+    {
+        if (! $this->triggersActive()) {
+            return;
+        }
+        if (! Config::get('rewards.coupon_points_enabled', false)) {
+            return;
+        }
+        // R3F-E: not implemented.
+    }
+
+    /**
+     * Order completed trigger (skeleton, disabled). R3F-D — not implemented.
+     */
+    public function onOrderCompleted(Order $order): void
+    {
+        if (! $this->triggersActive()) {
+            return;
+        }
+        if (! Config::get('rewards.order_points_enabled', false)) {
+            return;
+        }
+        // R3F-D: not implemented.
     }
 }
