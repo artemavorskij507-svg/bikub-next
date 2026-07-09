@@ -270,4 +270,14 @@ class ListWorkerApplications extends Page
     {
         return __('bikube.worker_board.title');
     }
+
+    public function getHeading(): string
+    {
+        return '';
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
 }
