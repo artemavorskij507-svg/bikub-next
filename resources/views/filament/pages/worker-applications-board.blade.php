@@ -17,6 +17,10 @@
 .wb{--panel:rgba(255,255,255,.66);--line:rgba(2,6,23,.09);--t:#0f172a;--t2:#334155;--m:#64748b;display:flex;flex-direction:column;gap:1rem;position:relative;z-index:1}
 .dark .wb{--panel:rgba(17,28,48,.82);--line:rgba(255,255,255,.08);--t:#f1f5f9;--t2:#cbd5e1;--m:#94a3b8}
 .wb-glass{position:relative;overflow:hidden;border:1px solid var(--line);border-top-color:rgba(255,255,255,.22);border-radius:14px;background:var(--panel);box-shadow:0 10px 30px rgba(2,6,23,.18),inset 0 1px 0 rgba(255,255,255,.07)}
+.wb-head{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.wb-head>div{margin-right:auto}
+.wb-title{font-size:1.35rem;font-weight:800;color:var(--t);letter-spacing:-.01em;line-height:1.25}
+.wb-sub{font-size:.78rem;color:var(--m)}
 .wb-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem}
 @media(max-width:1100px){.wb-stats{grid-template-columns:repeat(2,1fr)}}
 .wb-tile{--h:#0b7cff;--h2:#003b95;display:flex;gap:.9rem;align-items:center;padding:1rem 1.15rem;min-height:104px;cursor:pointer;border-radius:18px;border:1px solid color-mix(in srgb,var(--h) 52%,transparent);background:radial-gradient(circle at 18% 18%,color-mix(in srgb,var(--h) 34%,transparent),transparent 36%),linear-gradient(135deg,color-mix(in srgb,var(--h) 28%,#071327),var(--h2));box-shadow:0 20px 60px rgba(0,0,0,.32),0 0 36px color-mix(in srgb,var(--h) 38%,transparent),inset 0 1px 0 rgba(255,255,255,.16);transform-style:preserve-3d;transition:transform 220ms ease,box-shadow 220ms ease,border-color 220ms ease;opacity:0;animation:wbEnter 520ms cubic-bezier(.2,.8,.2,1) forwards}
@@ -30,7 +34,7 @@
 .wb-tile-ic svg{width:25px;height:25px;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--h) 45%,transparent))}
 .wb-tile-n{font-size:1.55rem;font-weight:700;color:#f8fafc;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,.35)}
 .wb-tile-l{font-size:.72rem;color:rgba(226,232,240,.85)}
-.wb-tile-d{display:inline-block;margin-top:2px;font-size:.66rem;color:#bbf7d0;background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.3);border-radius:999px;padding:.08rem .45rem;font-weight:700}
+.wb-tile-d{display:inline-block;white-space:nowrap;margin-top:2px;font-size:.66rem;color:#bbf7d0;background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.3);border-radius:999px;padding:.08rem .45rem;font-weight:700}
 .wb-bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none;background:radial-gradient(circle at 20% 10%,rgba(44,120,255,.16),transparent 34%),radial-gradient(circle at 80% 20%,rgba(0,255,194,.12),transparent 30%),radial-gradient(circle at 50% 90%,rgba(139,92,246,.12),transparent 35%),linear-gradient(180deg,#041022 0%,#06111e 45%,#030815 100%)}
 .dark .wb-bgfx{display:block}
 .wb-bg-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(circle at center,black,transparent 75%);mask-image:radial-gradient(circle at center,black,transparent 75%)}
@@ -42,6 +46,7 @@
 .wb-search{flex:1;min-width:230px;display:flex;align-items:center;gap:.5rem;border:1px solid var(--line);border-radius:.7rem;padding:.45rem .7rem;background:rgba(2,6,23,.12)}
 .wb-search svg{width:1rem;height:1rem;color:var(--m);flex-shrink:0}
 .wb-search input{all:unset;flex:1;font-size:.8rem;color:var(--t)}
+.wb-search:focus-within{border-color:rgba(132,255,42,.45);box-shadow:0 0 0 3px rgba(132,255,42,.12)}
 .wb-tabs{display:flex;flex-wrap:wrap;gap:.35rem}
 .wb-tab{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);border-radius:999px;padding:.32rem .8rem;font-size:.74rem;color:var(--t2);cursor:pointer;background:transparent;transition:all .15s}
 .wb-tab b{font-size:.68rem;padding:.05rem .45rem;border-radius:999px;background:rgba(148,163,184,.18);color:var(--t2)}
@@ -51,8 +56,8 @@
 @media(max-width:1100px){.wb-body{grid-template-columns:1fr}}
 .wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:74vh;overflow-y:auto;padding-right:.15rem}
 .wb-item{--h:#38bdf8;flex-shrink:0;display:flex;flex-direction:column;gap:.5rem;padding:.8rem .9rem;cursor:pointer;transition:transform .15s,border-color .15s}
-.wb-item:hover{transform:translateY(-1px)}
-.wb-item.on{border-color:color-mix(in srgb,var(--h) 60%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--h) 50%,transparent),0 10px 26px rgba(2,6,23,.2)}
+.wb-item:hover{transform:translateY(-1px);border-color:rgba(132,255,42,.32);box-shadow:0 18px 46px rgba(0,0,0,.26),0 0 26px rgba(132,255,42,.08)}
+.wb-item.on{border-color:rgba(132,255,42,.72);box-shadow:0 0 0 1px rgba(132,255,42,.18),0 0 34px rgba(132,255,42,.16),inset 0 1px 0 rgba(255,255,255,.08)}
 .wb-item-h{display:flex;gap:.6rem;align-items:center}
 .wb-ava{width:2.3rem;height:2.3rem;flex-shrink:0;border-radius:.75rem;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:#fff}
 .wb-item-n{font-weight:600;font-size:.85rem;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -61,9 +66,9 @@
 .wb-dots{display:flex;gap:.6rem;align-items:center}
 .wb-tl{position:relative;display:flex;justify-content:space-between;align-items:center;flex:1;height:16px}
 .wb-tl::before{content:'';position:absolute;left:5px;right:5px;top:7px;height:2px;background:rgba(148,163,184,.24)}
-.wb-tl::after{content:'';position:absolute;left:5px;top:7px;width:var(--pw,0%);height:2px;background:linear-gradient(90deg,var(--h),color-mix(in srgb,var(--h) 55%,#fff));box-shadow:0 0 14px color-mix(in srgb,var(--h) 55%,transparent)}
+.wb-tl::after{content:'';position:absolute;left:5px;top:7px;width:var(--pw,0%);height:2px;background:linear-gradient(90deg,#33e26f,var(--h));box-shadow:0 0 14px rgba(51,226,111,.4)}
 .wb-dot{width:11px;height:11px;border-radius:999px;background:#0b1425;border:1px solid rgba(148,163,184,.45);z-index:1;position:relative}
-.wb-dot.done{background:var(--h);border-color:var(--h);box-shadow:0 0 0 3px color-mix(in srgb,var(--h) 16%,transparent),0 0 12px color-mix(in srgb,var(--h) 45%,transparent)}
+.wb-dot.done{background:#33e26f;border-color:#33e26f;box-shadow:0 0 0 3px rgba(51,226,111,.16),0 0 12px rgba(51,226,111,.45)}
 .wb-dot.current{background:var(--h);border-color:var(--h);box-shadow:0 0 10px color-mix(in srgb,var(--h) 55%,transparent),0 0 0 3px color-mix(in srgb,var(--h) 15%,transparent)}
 .wb-dot.danger{background:#f87171;border-color:#f87171}
 .wb-dot.locked{background:transparent;border-style:dashed}
@@ -131,7 +136,7 @@
 .wb-modal textarea{min-height:6rem;resize:vertical}
 .wb-modal-f{display:flex;gap:.5rem;justify-content:flex-end}
 .wb-modal-f .wb-btn{width:auto}
-.wb-spark{width:60px;height:18px;margin-left:auto;align-self:center;flex-shrink:0;opacity:.85}
+.wb-spark{width:46px;height:18px;margin-left:auto;align-self:center;flex-shrink:0;opacity:.85}
 .wb-spark polyline{fill:none;stroke:rgba(255,255,255,.8);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:130;stroke-dashoffset:130;animation:wbDraw 1.1s ease .45s forwards;filter:drop-shadow(0 0 4px rgba(255,255,255,.4))}
 @keyframes wbDraw{to{stroke-dashoffset:0}}
 .wb-live{display:inline-flex;align-items:center;gap:.35rem;font-size:.66rem;font-weight:800;letter-spacing:.06em;color:#34d399}
@@ -160,6 +165,15 @@
         <div class="wb-blob" style="--b:rgba(138,255,37,.26);top:28%;right:-7%;animation-delay:-6s"></div>
         <div class="wb-blob" style="--b:rgba(0,245,255,.22);bottom:-10%;left:28%;animation-delay:-12s"></div>
         <canvas id="wbParticles"></canvas>
+    </div>
+
+    <div class="wb-head">
+        <div>
+            <div class="wb-title">{{ __('bikube.worker_board.title') }}</div>
+            <div class="wb-sub">{{ __('bikube.worker_board.subtitle') }}</div>
+        </div>
+        <span class="wb-live" title="{{ __('bikube.worker_board.auto_refresh') }}"><i></i>LIVE</span>
+        <button type="button" class="wb-btn" style="--h:#84ff2a;width:auto" wire:click="exportCsv">@svg('heroicon-m-arrow-down-tray'){{ __('bikube.worker_board.export_csv') }}</button>
     </div>
 
     {{-- KPI tiles --}}
@@ -191,8 +205,6 @@
                 </button>
             @endforeach
         </div>
-        <span class="wb-live" title="{{ __('bikube.worker_board.auto_refresh') }}"><i></i>LIVE</span>
-        <button type="button" class="wb-btn" style="--h:#34d399;width:auto" wire:click="exportCsv">@svg('heroicon-m-arrow-down-tray'){{ __('bikube.worker_board.export_csv') }}</button>
     </div>
 
     <div class="wb-body">
