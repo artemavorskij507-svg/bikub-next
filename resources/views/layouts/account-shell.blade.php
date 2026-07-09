@@ -163,10 +163,11 @@
     <footer class="bkb-footer">
       <span>© 2025 {{ $brand }} AS. Все права защищены.</span>
       <nav>
-        <a href="{{ route('public.legal.terms') }}">Условия использования</a>
-        <a href="{{ route('public.legal.privacy') }}">Политика конфиденциальности</a>
+      <a href="{{ route('public.legal.terms') }}">Условия использования</a>
+      <a href="{{ route('public.legal.privacy') }}">Политика конфиденциальности</a>
+      <a href="{{ route('public.legal.cookies') }}">Настройки cookie</a>
       </nav>
-    </footer>
+      </footer>
 
   </div>
 </div>
@@ -193,6 +194,7 @@
 </nav>
 
 @stack('scripts')
+@include('components.cookie-consent')
 <script>
 const toggle = document.getElementById('sidebar-toggle');
 const sidebar = document.getElementById('bkb-sidebar');

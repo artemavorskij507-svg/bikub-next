@@ -1146,5 +1146,6 @@ $benefits = [
     }
 </style>
 
+@include('components.cookie-consent')
 </body>
 </html>

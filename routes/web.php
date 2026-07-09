@@ -48,6 +48,7 @@ Route::get('/classifieds', [PublicCmsController::class, 'unavailableCategory'])-
 
 Route::view('/legal/privacy', 'public.legal.privacy')->name('public.legal.privacy');
 Route::view('/legal/terms', 'public.legal.terms')->name('public.legal.terms');
+Route::view('/privacy/cookies', 'public.legal.cookies')->name('public.legal.cookies');
 
 Route::get('/p/{slug}', [PublicCmsController::class, 'page'])->name('public.cms.page');
 Route::get('/services/{serviceSlug}', [PublicCmsController::class, 'servicePage'])->name('public.cms.service-page');

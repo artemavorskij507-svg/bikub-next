@@ -38,8 +38,10 @@
             <span style="display:flex;gap:1rem;font-size:.82rem">
                 <a href="{{ route('public.legal.terms') }}" style="color:var(--muted)">Terms of Service</a>
                 <a href="{{ route('public.legal.privacy') }}" style="color:var(--muted)">Privacy Policy</a>
+                <a href="{{ route('public.legal.cookies') }}" style="color:var(--muted)">Cookie settings</a>
             </span>
         </div>
     </footer>
+    @include('components.cookie-consent')
 </body>
 </html>

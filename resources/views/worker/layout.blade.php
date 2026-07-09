@@ -128,6 +128,7 @@
             </a>
         @endif
     @endforeach
+    <a href="{{ route('public.legal.cookies') }}" class="bnav-extra"><span class="bnav-icon" aria-hidden="true">⚙</span><span>Cookie</span></a>
 </nav>
 <div class="worker-app-loader" aria-hidden="true"></div>
 <script>
@@ -159,5 +160,6 @@ document.addEventListener('click', (event) => {
 window.addEventListener('pageshow', () => document.body.classList.remove('worker-is-leaving'));
 </script>
 @stack('scripts')
+@include('components.cookie-consent')
 </body>
 </html>
