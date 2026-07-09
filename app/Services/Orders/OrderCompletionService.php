@@ -3,6 +3,7 @@
 namespace App\Services\Orders;
 
 use App\Models\{Order, OrderCompletionProof, User};
+use App\Services\Rewards\RewardTriggerService;
 use App\Services\Support\SupportTicketService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,6 +50,13 @@ class OrderCompletionService
         throw_unless($proof->status === 'submitted', ValidationException::withMessages(['proof' => 'Only submitted proof can be accepted.']));
         $proof->update(['status' => 'accepted', 'customer_note' => $note, 'accepted_at' => now(), 'reviewed_by_customer_id' => $customer->id]);
         $this->event($proof, $customer, 'accepted_by_customer', 'Customer accepted completion proof.');
+
+        // R3F-D: fire order-completed loyalty trigger (disabled by default, non-blocking).
+        try {
+            app(RewardTriggerService::class)->onOrderCompleted($proof->order, $customer);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Order-completed reward trigger failed (non-blocking): '.$e->getMessage());
+        }
         return $proof;
     }
 
