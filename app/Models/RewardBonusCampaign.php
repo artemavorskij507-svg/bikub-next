@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -18,7 +18,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class RewardBonusCampaign extends Model
 {
     use HasFactory;
-    use HasUuids;
 
     protected $table = 'reward_bonus_campaigns';
 
@@ -52,5 +51,14 @@ class RewardBonusCampaign extends Model
     public function userBonuses(): HasMany
     {
         return $this->hasMany(RewardUserBonus::class, 'reward_bonus_campaign_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function ($model) {
+            if (empty($model->uuid)) {
+                $model->uuid = (string) \Illuminate\Support\Str::uuid();
+            }
+        });
     }
 }
