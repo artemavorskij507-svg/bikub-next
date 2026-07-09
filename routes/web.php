@@ -157,6 +157,7 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::get("/security", [AccountSecurityController::class, "index"])->name("security.index");
     Route::get("/notifications", [AccountNotificationController::class, "index"])->name("notifications.index");
     Route::get('/rewards/referrals', [\App\Http\Controllers\AccountRewardsReferralsController::class, 'index'])->name('rewards.referrals');
+    Route::get('/rewards/loyalty', [\App\Http\Controllers\AccountRewardsLoyaltyController::class, 'index'])->name('rewards.loyalty');
 
 
     Route::post("/notifications/{notification}/read", [AccountNotificationController::class, "markRead"])->name("notifications.read");

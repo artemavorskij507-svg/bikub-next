@@ -10,7 +10,7 @@ declare(strict_types=1);
  * enabling any pilot benefit until the owner approves the migration (R1B).
  *
  * IMPORTANT (no-fake): rewards are loyalty benefits only. They are NEVER
- * cash, NEVER a NOK balance, NEVER withdrawable, and NEVER a payout.
+ * a payment, NEVER transferable, and NEVER mixed with worker rewards.
  */
 
 return [
@@ -19,12 +19,14 @@ return [
     'wallet_enabled' => false,
     'coupon_qr_enabled' => true,
     'bonus_enabled' => false,
+    'loyalty_enabled' => false,
     'store_catalog_enabled' => false,
 
     // Referral code generation
     'referral_code_prefix' => 'BIK-',
     'referral_code_length' => 8,
 
-    // No-fake disclaimer shown on every rewards surface
-    'no_fake_disclaimer' => 'Referral rewards are pilot benefits, not cash, not payout, and may require admin review.',
+    // No-fake disclaimers shown on every rewards surface
+    'no_fake_disclaimer' => 'Referral rewards are pilot benefits, not a payment, and may require admin review.',
+    'loyalty_disclaimer' => 'Loyalty points are pilot benefits, not a payment and not transferable. They may be changed or revoked during the pilot according to the terms.',
 ];
