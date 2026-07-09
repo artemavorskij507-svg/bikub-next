@@ -69,7 +69,8 @@
 .wb-tl::after{content:'';position:absolute;left:5px;top:7px;width:var(--pw,0%);height:2px;background:linear-gradient(90deg,#33e26f,var(--h));box-shadow:0 0 14px rgba(51,226,111,.4)}
 .wb-dot{width:11px;height:11px;border-radius:999px;background:#0b1425;border:1px solid rgba(148,163,184,.45);z-index:1;position:relative}
 .wb-dot.done{background:#33e26f;border-color:#33e26f;box-shadow:0 0 0 3px rgba(51,226,111,.16),0 0 12px rgba(51,226,111,.45)}
-.wb-dot.current{background:var(--h);border-color:var(--h);box-shadow:0 0 10px color-mix(in srgb,var(--h) 55%,transparent),0 0 0 3px color-mix(in srgb,var(--h) 15%,transparent)}
+.wb-dot.current{background:var(--h);border-color:var(--h);box-shadow:0 0 10px color-mix(in srgb,var(--h) 55%,transparent)}
+.wb-dot.current::after{content:'';position:absolute;inset:-2px;border-radius:999px;border:2px solid var(--h);animation:wbRing 1.8s ease-out infinite;will-change:transform,opacity}
 .wb-dot.danger{background:#f87171;border-color:#f87171}
 .wb-dot.locked{background:transparent;border-style:dashed}
 @keyframes wbRing{from{transform:scale(.7);opacity:.9}to{transform:scale(1.9);opacity:0}}
@@ -93,7 +94,8 @@
 .wb-step:first-child::before{display:none}
 .wb-step.done::before{background:#34d399;box-shadow:0 0 12px rgba(52,211,153,.35)}
 .wb-step.current{--h:#38bdf8}
-.wb-step.current::before{background:linear-gradient(90deg,#7cff2e,#00e5ff,#1677ff);box-shadow:0 0 22px rgba(0,229,255,.42)}
+.wb-step.current::before{background:linear-gradient(90deg,#7cff2e,#00e5ff,#1677ff);background-size:200% 100%;box-shadow:0 0 22px rgba(0,229,255,.42);animation:wbFlow 2.8s linear infinite}
+@keyframes wbFlow{from{background-position:0% 50%}to{background-position:200% 50%}}
 .wb-step-b{width:1.65rem;height:1.65rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(148,163,184,.18);color:var(--m);z-index:1;font-size:.7rem}
 .wb-step-b svg{width:.9rem;height:.9rem}
 .wb-step.done .wb-step-b{background:#34d399;color:#052e22}
@@ -142,6 +144,9 @@
 .wb-live{display:inline-flex;align-items:center;gap:.35rem;font-size:.66rem;font-weight:800;letter-spacing:.06em;color:#34d399}
 .wb-live i{width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:wbLive 2s ease-in-out infinite}
 @keyframes wbLive{50%{opacity:.35}}
+.wb-chip-live{position:relative;overflow:hidden}
+.wb-chip-live::after{content:'';position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.24),transparent);animation:wbShimmer 2.8s ease-in-out infinite;will-change:transform}
+@keyframes wbShimmer{100%{transform:translateX(120%)}}
 .wb-fadein{animation:wbFadeIn .35s ease}
 @keyframes wbFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .wb-ava-ring{display:inline-flex;padding:4px;border-radius:999px;background:conic-gradient(var(--h) calc(var(--pc,0)*1%),rgba(148,163,184,.18) 0);flex-shrink:0}
@@ -150,11 +155,12 @@
 [data-copy].on-copied::before{content:attr(data-copied);position:absolute;top:-1.7rem;left:50%;transform:translateX(-50%);background:#052e22;color:#6ee7b7;border:1px solid rgba(52,211,153,.4);border-radius:.5rem;padding:.15rem .5rem;font-size:.62rem;white-space:nowrap;z-index:5}
 .wb-ic{position:relative}
 .wb-empty-ic{width:2.2rem;height:2.2rem;opacity:.4;margin:0 auto .55rem;display:block}
-.wb-lite .wb-live i{animation:none}
+.wb-lite .wb-live i,.wb-lite .wb-step.current::before,.wb-lite .wb-chip-live::after{animation:none}
+.wb-lite .wb-dot.current::after{display:none}
 .wb-lite .wb-blob,.wb-lite .wb-tile::after{animation:none}
 .wb-lite .wb-step.current .wb-step-b::after{display:none}
 .wb-lite #wbParticles{display:none}
-@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob,.wb-live i{animation:none}.wb-step.current .wb-step-b::after{display:none}.wb-spark polyline{animation:none;stroke-dashoffset:0}.wb-fadein{animation:none}}
+@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob,.wb-live i,.wb-step.current::before,.wb-chip-live::after{animation:none}.wb-step.current .wb-step-b::after,.wb-dot.current::after{display:none}.wb-spark polyline{animation:none;stroke-dashoffset:0}.wb-fadein{animation:none}}
 </style>
 
 <div class="wb" wire:poll.60s>
@@ -448,14 +454,16 @@
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (root) root.classList.add('wb-lite'); return; }
         var c = document.getElementById('wbParticles');
         if (!c) return;
-        var _f = 0, _t0 = performance.now();
-        (function probe() {
-            _f++;
-            if (performance.now() - _t0 < 900) return requestAnimationFrame(probe);
-            var measured = _f / ((performance.now() - _t0) / 1000);
-            if (measured < 42) { if (root) root.classList.add('wb-lite'); return; }
-            start();
-        })();
+        setTimeout(function () {
+            var _f = 0, _t0 = performance.now();
+            (function probe() {
+                _f++;
+                if (performance.now() - _t0 < 1100) return requestAnimationFrame(probe);
+                var measured = _f / ((performance.now() - _t0) / 1000);
+                if (measured < 32) { if (root) root.classList.add('wb-lite'); return; }
+                start();
+            })();
+        }, 2200);
         function start() {
         var x = c.getContext('2d'), W, H, n = 22, ps, fr = 0;
         function rs() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
