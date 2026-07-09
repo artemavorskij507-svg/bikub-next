@@ -288,7 +288,7 @@ $faqs = [
             </div>
         </div>
         <div class="eco-footer-copy">
-            <span>© {{ date('Y') }} BiKuBe AS. Все права защищены.</span>
+            <span>© {{ date('Y') }} BiKuBe. Все права защищены.</span>
             <span>Мы используем 100% зелёную энергию для наших операций.</span>
         </div>
     </footer>

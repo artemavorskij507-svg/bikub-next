@@ -272,7 +272,7 @@ $serviceAreas = ['Narvik', 'Ankenes', 'Bjerkvik', 'Kjøpsvik', 'Skjomen', 'og n�
             </div>
         </div>
         <div class="wash-footer-copy">
-            <span>© {{ date('Y') }} BiKuBe AS. Alle rettigheter forbeholdt.</span>
+            <span>© {{ date('Y') }} BiKuBe. Alle rettigheter forbeholdt.</span>
             <span>Nordic Mobile Shine er en BiKuBe-partner.</span>
         </div>
     </footer>
