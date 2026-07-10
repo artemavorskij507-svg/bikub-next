@@ -11,6 +11,7 @@ use App\Models\RewardPointLedger;
 use App\Models\RewardPointRedemption;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 
 class RewardPointRedemptionService
 {
@@ -31,29 +32,40 @@ class RewardPointRedemptionService
         $policy = $this->catalog()[$benefitKey] ?? throw new \DomainException('Unknown benefit.');
         $key = "point-benefit:{$order->id}:{$benefitKey}:{$user->id}";
         if ($existing = RewardPointRedemption::where('reservation_key', $key)->first()) return $existing;
-
-        return DB::transaction(function () use ($user, $order, $benefitKey, $policy, $key) {
-            if (RewardPointRedemption::where('order_id', $order->id)->lockForUpdate()->exists()) throw new \DomainException('Only one internal BiKuBe Boost is allowed per order.');
-            $balance = RewardLoyaltyBalance::where('user_id', $user->id)->lockForUpdate()->first();
-            if (! $balance || $balance->points_balance < $policy['points_cost']) throw new \DomainException('Insufficient loyalty points.');
-            $balance->points_balance -= $policy['points_cost'];
-            $balance->points_pending += $policy['points_cost'];
-            $balance->saveQuietly();
-            return RewardPointRedemption::create(['user_id'=>$user->id,'order_id'=>$order->id,'benefit_key'=>$benefitKey,'status'=>'reserved','points_cost'=>$policy['points_cost'],'policy_snapshot'=>$policy,'reservation_key'=>$key,'reserved_at'=>now()]);
-        });
+        try {
+            return DB::transaction(function () use ($user, $order, $benefitKey, $policy, $key) {
+                // Canonical lock order: Order → Entitlement → Redemption → Balance → Ledger.
+                $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ($order->customer_id !== $user->id) throw new \DomainException('Benefit balance belongs to another user.');
+                if ($existing = RewardPointRedemption::where('reservation_key', $key)->lockForUpdate()->first()) return $existing;
+                if (RewardPointRedemption::where('order_id', $order->id)->lockForUpdate()->exists()) throw new \DomainException('Only one internal BiKuBe Boost is allowed per order.');
+                $balance = RewardLoyaltyBalance::where('user_id', $user->id)->lockForUpdate()->first();
+                if (! $balance || $balance->points_balance < $policy['points_cost']) throw new \DomainException('Insufficient loyalty points.');
+                $balance->points_balance -= $policy['points_cost']; $balance->points_pending += $policy['points_cost']; $balance->saveQuietly();
+                return RewardPointRedemption::create(['user_id'=>$user->id,'order_id'=>$order->id,'benefit_key'=>$benefitKey,'status'=>'reserved','points_cost'=>$policy['points_cost'],'policy_snapshot'=>$policy,'reservation_key'=>$key,'transition_reason'=>'reserved','reserved_at'=>now()]);
+            });
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) !== '23505') throw $e;
+            $existing = RewardPointRedemption::where('reservation_key', $key)->first();
+            if ($existing && $existing->user_id === $user->id && $existing->order_id === $order->id && $existing->benefit_key === $benefitKey) return $existing;
+            throw new \DomainException('reservation_conflict');
+        }
     }
 
     public function apply(RewardPointRedemption $redemption, User $user, OrderPriceQuote $quote, ?int $eligibleSubtotalOre = null): RewardPointRedemption
     {
         if ($redemption->user_id !== $user->id || $quote->order_id !== $redemption->order_id) throw new \DomainException('Redemption ownership mismatch.');
         return DB::transaction(function () use ($redemption, $quote, $eligibleSubtotalOre) {
+            $order = Order::whereKey($redemption->order_id)->lockForUpdate()->firstOrFail();
+            $quote = OrderPriceQuote::whereKey($quote->id)->lockForUpdate()->firstOrFail();
             $redemption = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if (in_array($redemption->status, ['applied','spent'], true)) return $redemption;
             if ($redemption->status !== 'reserved') throw new \DomainException('Only a reserved benefit can be applied.');
             $eligibleOre = $eligibleSubtotalOre ?? max(0, (int) round((float) $quote->subtotal * 100));
             $benefitOre = $this->calculateBenefitOre($redemption->benefit_key, $eligibleOre);
-            $snapshot = ['currency'=>'NOK','eligible_subtotal_ore'=>$eligibleOre,'benefit_ore'=>$benefitOre,'policy'=>$redemption->policy_snapshot,'calculated_at'=>now()->toIso8601String()];
-            $redemption->update(['quote_id'=>$quote->id,'status'=>'applied','eligible_subtotal_ore'=>$eligibleOre,'benefit_ore'=>$benefitOre,'calculation_snapshot'=>$snapshot,'applied_at'=>now()]);
+            $basisHash = app(RewardQuoteSnapshotService::class)->fingerprint($quote);
+            $snapshot = ['quote_basis_hash'=>$basisHash,'currency'=>'NOK','eligible_subtotal_ore'=>$eligibleOre,'benefit_ore'=>$benefitOre,'policy'=>$redemption->policy_snapshot,'calculated_at'=>now()->toIso8601String()];
+            $redemption->update(['quote_id'=>$quote->id,'status'=>'applied','eligible_subtotal_ore'=>$eligibleOre,'benefit_ore'=>$benefitOre,'calculation_snapshot'=>$snapshot,'quote_basis_hash'=>$basisHash,'transition_reason'=>'applied','applied_at'=>now()]);
             $breakdown = $quote->breakdown ?? [];
             $breakdown[] = ['code'=>'reward_point_benefit','label'=>$redemption->policy_snapshot['name'],'amount'=>-$benefitOre / 100,'snapshot'=>$snapshot];
             $quote->update(['discounts_total'=>(int) round((float) $quote->discounts_total * 100 + $benefitOre) / 100,'total'=>max(0, (int) round((float) $quote->total * 100) - $benefitOre) / 100,'breakdown'=>$breakdown]);
@@ -64,9 +76,12 @@ class RewardPointRedemptionService
     public function spend(RewardPointRedemption $redemption): RewardPointRedemption
     {
         return DB::transaction(function () use ($redemption) {
+            $order = Order::whereKey($redemption->order_id)->lockForUpdate()->firstOrFail();
             $redemption = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if ($redemption->status === 'spent') return $redemption;
-            if ($redemption->status !== 'applied') throw new \DomainException('Only an applied benefit can be spent.');
+            if ($redemption->status !== 'applied') throw new \DomainException('illegal_transition:'.$redemption->status.'→spent');
+            $quote = $redemption->quote_id ? OrderPriceQuote::whereKey($redemption->quote_id)->lockForUpdate()->first() : null;
+            if (! $quote || ! $redemption->quote_basis_hash || ! hash_equals($redemption->quote_basis_hash, app(RewardQuoteSnapshotService::class)->fingerprint($quote))) throw new \DomainException('stale_quote');
             $balance = RewardLoyaltyBalance::where('user_id', $redemption->user_id)->lockForUpdate()->firstOrFail();
             if ($balance->points_pending < $redemption->points_cost) throw new \DomainException('Reserved point balance is inconsistent.');
             $balance->points_pending -= $redemption->points_cost;
@@ -82,9 +97,11 @@ class RewardPointRedemptionService
     public function release(RewardPointRedemption $redemption): RewardPointRedemption
     {
         return DB::transaction(function () use ($redemption) {
+            // Canonical lock order: Order → Entitlement → Redemption → Balance → Ledger.
+            $order = Order::whereKey($redemption->order_id)->lockForUpdate()->firstOrFail();
             $redemption = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if ($redemption->status === 'released') return $redemption;
-            if (! in_array($redemption->status, ['reserved','applied'], true)) throw new \DomainException('Spent benefits require compensating reversal.');
+            if (! in_array($redemption->status, ['reserved','applied'], true)) throw new \DomainException('illegal_transition:'.$redemption->status.'→released');
             $balance = RewardLoyaltyBalance::where('user_id', $redemption->user_id)->lockForUpdate()->firstOrFail();
             if ($balance->points_pending < $redemption->points_cost) throw new \DomainException('Reserved point balance is inconsistent.');
             $balance->points_pending -= $redemption->points_cost;
@@ -98,9 +115,11 @@ class RewardPointRedemptionService
     public function reverse(RewardPointRedemption $redemption, string $reason): RewardPointRedemption
     {
         return DB::transaction(function () use ($redemption, $reason) {
+            // Canonical lock order: Order → Entitlement → Redemption → Balance → Ledger.
+            $order = Order::whereKey($redemption->order_id)->lockForUpdate()->firstOrFail();
             $redemption = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if ($redemption->status === 'reversed') return $redemption;
-            if ($redemption->status !== 'spent') throw new \DomainException('Only a spent benefit can be reversed.');
+            if ($redemption->status !== 'spent') throw new \DomainException('illegal_transition:'.$redemption->status.'→reversed');
             $balance = RewardLoyaltyBalance::where('user_id', $redemption->user_id)->lockForUpdate()->firstOrFail();
             $balance->points_balance += $redemption->points_cost;
             $balance->points_lifetime_spent -= $redemption->points_cost;
