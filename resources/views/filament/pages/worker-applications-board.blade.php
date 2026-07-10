@@ -56,7 +56,7 @@
 .wb-tab.on b{background:rgba(15,23,42,.18);color:#0f172a}
 .wb-body{display:grid;grid-template-columns:minmax(300px,370px) 1fr;gap:1rem;align-items:start}
 @media(max-width:1100px){.wb-body{grid-template-columns:1fr}}
-.wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:calc(100vh - 230px);overflow-y:auto;padding-right:.25rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.3) transparent}
+.wb-list{display:flex;flex-direction:column;gap:.6rem;position:sticky;top:5rem;max-height:calc(100vh - 6.5rem);overflow-y:auto;padding-right:.25rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.3) transparent}
 .wb-list::-webkit-scrollbar{width:8px}
 .wb-list::-webkit-scrollbar-track{background:transparent}
 .wb-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:999px;border:2px solid transparent;background-clip:content-box}
@@ -141,6 +141,8 @@
 .wb-modal-c{width:min(30rem,92vw);padding:1.2rem;display:flex;flex-direction:column;gap:.8rem}
 .wb-modal-t{font-size:.95rem;font-weight:700;color:var(--t)}
 .wb-modal textarea,.wb-modal select{width:100%;border:1px solid var(--line);border-radius:.6rem;background:rgba(2,6,23,.25);color:var(--t);font-size:.8rem;padding:.55rem .7rem}
+.wb select,.wb-modal select{color-scheme:dark}
+.wb-modal select option{background:#0b192b;color:#e2e8f0}
 .wb-modal textarea{min-height:6rem;resize:vertical}
 .wb-modal-f{display:flex;gap:.5rem;justify-content:flex-end}
 .wb-modal-f .wb-btn{width:auto}
