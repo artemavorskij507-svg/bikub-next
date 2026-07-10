@@ -10,7 +10,7 @@ use Filament\Actions\{Action,ActionGroup,EditAction};
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\{Select,Textarea,TextInput};
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\{Grid,Group,Text};
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Layout\Panel;
@@ -23,7 +23,30 @@ use Filament\Tables\Table;
 class WorkerApplicationResource extends Resource {
  public static function canAccess():bool{return config('database.default') === 'sqlite' && ! extension_loaded('pdo_sqlite')?auth()->check():(auth()->user()?->can('admin.people.view')??false);}
  protected static ?string $model=WorkerApplication::class; protected static string|BackedEnum|null $navigationIcon=Heroicon::OutlinedClipboardDocumentCheck; protected static string|\UnitEnum|null $navigationGroup='People';
- public static function form(Schema $s):Schema{return $s->components([Section::make('W1/W2A application review — no activation')->description('W1/W2A is application review and admin-only document checklist readiness. Public upload, contract, e-sign, payout, user linking and worker activation are intentionally not performed here.')->columns(2)->schema([TextInput::make('name')->disabled(),TextInput::make('email')->disabled(),TextInput::make('phone')->disabled(),TextInput::make('desired_service_area')->label('City / area')->disabled(),TextInput::make('vehicle_type')->label('Transport')->disabled(),TextInput::make('worker_type')->disabled(),Select::make('status')->options(self::statusOptions())->disabled(),Textarea::make('capabilities')->formatStateUsing(fn($record)=>implode(', ',$record?->capabilities??[]))->label('Service interests')->disabled(),Textarea::make('experience_notes')->disabled(),Textarea::make('metadata.availability_note')->label('Availability note')->disabled(),Textarea::make('decision_reason')->label('Admin review note / rejection reason')->disabled(),Textarea::make('w1_truth')->label('W1 application truth')->formatStateUsing(fn($record)=>'Application only. Not platform activation. No worker role, WorkerProfile, payout, contract, e-sign, or dispatch eligibility is granted from this review screen.')->disabled()->dehydrated(false),Textarea::make('w2a_documents')->label('W2A document checklist')->formatStateUsing(fn($record)=>$record?->documents()->exists()?($record->documents()->orderBy('document_type')->get()->map(fn($d)=>str($d->document_type)->replace('_',' ')->title().' — '.$d->status)->implode("\n")):'No W2A checklist prepared yet.')->disabled()->dehydrated(false),Textarea::make('blockers')->label('Blocked beyond-W2A actions')->formatStateUsing(fn()=> 'Disabled in current scope: approve worker, activate worker, invite/link account, create WorkerProfile, payout setup, dispatch eligibility, contract/e-sign/BankID.')->disabled()->dehydrated(false),Textarea::make('timeline')->label('Application timeline')->formatStateUsing(fn($record)=>$record?->events()->latest()->limit(8)->get()->map(fn($e)=>$e->created_at?->format('Y-m-d H:i').' — '.$e->event_type.' — '.($e->to_status??$e->from_status??'same status'))->implode("\n") ?: 'No events recorded.')->disabled()->dehydrated(false),Textarea::make('w3a_invitation_preview')->label('W3A invitation draft preview — not enabled')->formatStateUsing(fn($record)=>"Invitation not enabled in W3A.\n\nLater invitation copy may explain: BiKuBe is reviewing your worker partner application and may request document upload in a later approved phase. This invitation would not clear you for jobs, create an account automatically, activate a worker profile, enable dispatch, guarantee payout, confirm insurance, or confirm legal/tax eligibility.\n\nBlockers: account invitation not approved; public upload not enabled; no worker activation; no dispatch eligibility.")->disabled()->dehydrated(false),Textarea::make('w3a_disabled_action')->label('Disabled W3A action')->formatStateUsing(fn()=>"Invitation not enabled in W3A — preview only. No email, no token, no applicant access link, no account creation, no role assignment, no profile link.")->disabled()->dehydrated(false),Textarea::make('compliance_gate_readiness')->label('MAX compliance gates — read-only')->formatStateUsing(fn($record)=>\App\Support\Workers\WorkerComplianceGateReadModel::forApplication($record))->disabled()->dehydrated(false)->columnSpanFull(),Textarea::make('typed_acceptance_mvp_gate')->label('Typed acceptance MVP gate — preview only')->formatStateUsing(fn($record)=>\App\Support\Workers\WorkerComplianceGateReadModel::typedAcceptancePreview($record))->disabled()->dehydrated(false)->columnSpanFull(),Textarea::make('v1f_recommendation')->label('V1-F recommendation engine — no activation')->formatStateUsing(fn($record)=>app(WorkerOnboardingRecommendationService::class)->renderText($record))->disabled()->dehydrated(false)->columnSpanFull()])]);}
+ // Layout plan (redesigned edit screen — read-only review, no activation):
+ // Row 1 (full width): summary header — name, status badge, next safe action, applied/reviewed at/by,
+ //                     submission summary, decision note callout, ONE muted scope disclaimer line
+ //                     (replaces the four giant W1/W3A disclaimer textareas).
+ // Row 2: Grid(lg:2)
+ //   Left column:  Applicant card (contact, area, transport, type, services, experience, availability)
+ //                 + Timeline card (localized event list, replaces \n-joined textarea).
+ //   Right column: Document checklist card (doc label + status badge rows, replaces textarea dump)
+ //                 + Compliance gates card (badge rows from the recommendation engine, localized
+ //                   blockers box, payout note — replaces three full-width textareas).
+ public static function form(Schema $s):Schema{return $s->components([
+  Text::make(self::editPanel('summary'))->columnSpanFull(),
+  Grid::make(['default'=>1,'lg'=>2])->schema([
+   Group::make([
+    Text::make(self::editPanel('applicant')),
+    Text::make(self::editPanel('timeline')),
+   ]),
+   Group::make([
+    Text::make(self::editPanel('documents')),
+    Text::make(self::editPanel('compliance')),
+   ]),
+  ])->columnSpanFull(),
+ ]);}
+ private static function editPanel(string $view):\Closure{return fn(?WorkerApplication $record)=>$record?new \Illuminate\Support\HtmlString(view('filament.workers.edit.'.$view,['record'=>$record])->render()):'';}
  public static function table(Table $t):Table{return $t->persistFiltersInSession()->persistSortInSession()->persistSearchInSession()->persistColumnSearchesInSession()->persistColumnsInSession()->contentGrid(['md'=>2,'lg'=>3])->columns([Stack::make([
     ViewColumn::make('card')->view('filament.tables.columns.worker-application-card'),
     // hidden but searchable: card body is a custom view, search still needs real columns
