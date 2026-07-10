@@ -138,7 +138,7 @@
         @foreach ($groups as $group)
             @php($isGroupActive = $currentRoute === $group['route'] || collect($group['items'])->contains(fn ($item) => $currentRoute === $item['route']))
             <div @class(['bkb-top-module-nav__group','bkb-top-module-nav__group--active' => $isGroupActive])>
-                <button class="bkb-top-module-nav__trigger" type="button" aria-haspopup="true">
+                <button class="bkb-top-module-nav__trigger" type="button" aria-haspopup="true" onmousedown="event.preventDefault()">
                     <span>{{ $group['label'] }}</span>
                     <span class="bkb-top-module-nav__chevron" aria-hidden="true">&dtrif;</span>
                 </button>

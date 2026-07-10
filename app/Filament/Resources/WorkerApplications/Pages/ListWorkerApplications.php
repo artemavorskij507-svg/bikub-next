@@ -33,6 +33,8 @@ class ListWorkerApplications extends Page
 
     public string $emailKind = 'application_received';
 
+    public string $rejectTemplate = '';
+
     public function mount(): void
     {
         abort_unless(WorkerApplicationResource::canAccess(), 403);
@@ -67,6 +69,14 @@ class ListWorkerApplications extends Page
         $this->modal = $m;
         $this->modalText = '';
         $this->emailKind = 'application_received';
+        $this->rejectTemplate = '';
+    }
+
+    public function updatedRejectTemplate(string $v): void
+    {
+        if ($v !== '') {
+            $this->modalText = $v;
+        }
     }
 
     public function closeModal(): void

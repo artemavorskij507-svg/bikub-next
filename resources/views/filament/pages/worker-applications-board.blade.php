@@ -47,6 +47,8 @@
 .wb-search svg{width:1rem;height:1rem;color:var(--m);flex-shrink:0}
 .wb-search input{all:unset;flex:1;font-size:.8rem;color:var(--t)}
 .wb-search:focus-within{border-color:rgba(132,255,42,.45);box-shadow:0 0 0 3px rgba(132,255,42,.12)}
+.wb-bar::after{content:'';position:absolute;inset:0;border-radius:14px;padding:1px;background:linear-gradient(110deg,transparent 25%,rgba(132,255,42,.55) 45%,rgba(0,229,255,.55) 55%,transparent 75%);background-size:250% 100%;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:wbBorderFlow 7s linear infinite;pointer-events:none}
+@keyframes wbBorderFlow{from{background-position:200% 0}to{background-position:-200% 0}}
 .wb-tabs{display:flex;flex-wrap:wrap;gap:.35rem}
 .wb-tab{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);border-radius:999px;padding:.32rem .8rem;font-size:.74rem;color:var(--t2);cursor:pointer;background:transparent;transition:all .15s}
 .wb-tab b{font-size:.68rem;padding:.05rem .45rem;border-radius:999px;background:rgba(148,163,184,.18);color:var(--t2)}
@@ -54,7 +56,7 @@
 .wb-tab.on b{background:rgba(15,23,42,.18);color:#0f172a}
 .wb-body{display:grid;grid-template-columns:minmax(300px,370px) 1fr;gap:1rem;align-items:start}
 @media(max-width:1100px){.wb-body{grid-template-columns:1fr}}
-.wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:74vh;overflow-y:auto;padding-right:.25rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.3) transparent}
+.wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:calc(100vh - 230px);overflow-y:auto;padding-right:.25rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.3) transparent}
 .wb-list::-webkit-scrollbar{width:8px}
 .wb-list::-webkit-scrollbar-track{background:transparent}
 .wb-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:999px;border:2px solid transparent;background-clip:content-box}
@@ -159,12 +161,12 @@
 [data-copy].on-copied::before{content:attr(data-copied);position:absolute;top:-1.7rem;left:50%;transform:translateX(-50%);background:#052e22;color:#6ee7b7;border:1px solid rgba(52,211,153,.4);border-radius:.5rem;padding:.15rem .5rem;font-size:.62rem;white-space:nowrap;z-index:5}
 .wb-ic{position:relative}
 .wb-empty-ic{width:2.2rem;height:2.2rem;opacity:.4;margin:0 auto .55rem;display:block}
-.wb-lite .wb-live i,.wb-lite .wb-step.current::before,.wb-lite .wb-chip-live::after{animation:none}
+.wb-lite .wb-live i,.wb-lite .wb-step.current::before,.wb-lite .wb-chip-live::after,.wb-lite .wb-bar::after{animation:none}
 .wb-lite .wb-dot.current::after{display:none}
 .wb-lite .wb-blob,.wb-lite .wb-tile::after{animation:none}
 .wb-lite .wb-step.current .wb-step-b::after{display:none}
 .wb-lite #wbParticles{display:none}
-@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob,.wb-live i,.wb-step.current::before,.wb-chip-live::after{animation:none}.wb-step.current .wb-step-b::after,.wb-dot.current::after{display:none}.wb-spark polyline{animation:none;stroke-dashoffset:0}.wb-fadein{animation:none}}
+@media (prefers-reduced-motion:reduce){.wb-tile,.wb-item,.wb-btn,.wb-doc{transition:none}.wb-tile:hover,.wb-item:hover,.wb-doc:hover{transform:none}.wb-tile{animation:none;opacity:1}.wb-tile::after,.wb-blob,.wb-live i,.wb-step.current::before,.wb-chip-live::after,.wb-bar::after{animation:none}.wb-step.current .wb-step-b::after,.wb-dot.current::after{display:none}.wb-spark polyline{animation:none;stroke-dashoffset:0}.wb-fadein{animation:none}}
 </style>
 
 <div class="wb" wire:poll.60s>
@@ -437,6 +439,14 @@
                     @if ($modal === 'email')
                         <select wire:model="emailKind">
                             @foreach ($emailKinds as $k)<option value="{{ $k }}">{{ __('bikube.worker_board.kind_' . $k) }}</option>@endforeach
+                        </select>
+                    @endif
+                    @if ($modal === 'reject')
+                        <select wire:model.live="rejectTemplate">
+                            <option value="">{{ __('bikube.worker_board.reject_template_placeholder') }}</option>
+                            @foreach (range(1, 8) as $i)
+                                <option value="{{ __('bikube.worker_board.rt_' . $i) }}">{{ \Illuminate\Support\Str::limit(__('bikube.worker_board.rt_' . $i), 70) }}</option>
+                            @endforeach
                         </select>
                     @endif
                     @if ($conf['text'] !== 'none')
