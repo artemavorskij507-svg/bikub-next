@@ -41,6 +41,9 @@ class RewardReferralBenefitService
         if (RewardPointRedemption::where('order_id', $order->id)->whereIn('status', ['reserved','applied','spent'])->exists()) return null;
 
         return DB::transaction(function () use ($order, $quote) {
+            // Lock order first: Order → Entitlement → Redemption → Balance → Ledger.
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $quote = OrderPriceQuote::whereKey($quote->id)->lockForUpdate()->firstOrFail();
             $entitlement = RewardBenefitEntitlement::where('user_id', $order->customer_id)
                 ->whereIn('status', ['available','released','reserved','applied'])
                 ->where('expires_at', '>', now())->lockForUpdate()->oldest('id')->first();
@@ -50,10 +53,11 @@ class RewardReferralBenefitService
             $eligibleOre = max(0, (int) round((float) $quote->subtotal * 100));
             $discountOre = $this->calculateDiscountOre($eligibleOre, $entitlement->percentage_bps, $entitlement->cap_ore);
             if ($discountOre <= 0) return null;
-            $snapshot = ['order_id'=>$order->id,'quote_id'=>$quote->id,'currency'=>'NOK','eligible_subtotal_ore'=>$eligibleOre,'percentage_bps'=>$entitlement->percentage_bps,'cap_ore'=>$entitlement->cap_ore,'discount_ore'=>$discountOre,'excludes'=>['tips','refundable_deposits','payment_fees','previous_internal_bikube_discounts'],'calculated_at'=>now()->toIso8601String()];
+            $basisHash = app(RewardQuoteSnapshotService::class)->fingerprint($quote);
+            $snapshot = ['quote_basis_hash'=>$basisHash,'order_id'=>$order->id,'quote_id'=>$quote->id,'currency'=>'NOK','eligible_subtotal_ore'=>$eligibleOre,'percentage_bps'=>$entitlement->percentage_bps,'cap_ore'=>$entitlement->cap_ore,'discount_ore'=>$discountOre,'excludes'=>['tips','refundable_deposits','payment_fees','previous_internal_bikube_discounts'],'calculated_at'=>now()->toIso8601String()];
             $history = $entitlement->calculation_snapshot['attempts'] ?? [];
             $history[] = $snapshot;
-            $entitlement->update(['order_id'=>$order->id,'quote_id'=>$quote->id,'status'=>'applied','eligible_subtotal_ore'=>$eligibleOre,'discount_ore'=>$discountOre,'calculation_snapshot'=>['attempts'=>$history,'latest'=>$snapshot],'reserved_at'=>$entitlement->reserved_at ?? now(),'applied_at'=>now(),'released_at'=>null]);
+            $entitlement->update(['order_id'=>$order->id,'quote_id'=>$quote->id,'status'=>'applied','eligible_subtotal_ore'=>$eligibleOre,'discount_ore'=>$discountOre,'calculation_snapshot'=>['attempts'=>$history,'latest'=>$snapshot],'quote_basis_hash'=>$basisHash,'transition_reason'=>'quote_applied','reserved_at'=>$entitlement->reserved_at ?? now(),'applied_at'=>now(),'released_at'=>null]);
             $breakdown = collect($quote->breakdown ?? [])->reject(fn ($line) => ($line['code'] ?? null) === 'reward_referral_first_order')->values()->all();
             $breakdown[] = ['code'=>'reward_referral_first_order','label'=>'Referral first-order benefit','amount'=>-$discountOre / 100,'snapshot'=>$snapshot];
             $inputs = $quote->calculation_inputs ?? [];
@@ -67,6 +71,7 @@ class RewardReferralBenefitService
     public function releaseForOrder(Order $order): void
     {
         DB::transaction(function () use ($order) {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $entitlement = RewardBenefitEntitlement::where('order_id', $order->id)->whereIn('status', ['reserved','applied'])->lockForUpdate()->first();
             if (! $entitlement) return;
             $snapshot = $entitlement->calculation_snapshot ?? [];
@@ -82,8 +87,11 @@ class RewardReferralBenefitService
         if (! $order->completionProofs()->where('status', 'accepted')->whereNotNull('reviewed_by_customer_id')->exists()) return ['status'=>'skipped','reason'=>'not_customer_confirmed'];
 
         return DB::transaction(function () use ($order) {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $entitlement = RewardBenefitEntitlement::where('order_id', $order->id)->whereIn('status', ['applied','consumed'])->lockForUpdate()->first();
             if (! $entitlement) return ['status'=>'skipped','reason'=>'no_applied_entitlement'];
+            $quote = $entitlement->quote_id ? OrderPriceQuote::whereKey($entitlement->quote_id)->lockForUpdate()->first() : null;
+            if (! $quote || ! $entitlement->quote_basis_hash || ! hash_equals($entitlement->quote_basis_hash, app(RewardQuoteSnapshotService::class)->fingerprint($quote))) return ['status'=>'stale_quote'];
             $referral = RewardReferral::whereKey($entitlement->referral_id)->lockForUpdate()->first();
             if (! $referral || $referral->referred_user_id !== $order->customer_id || $referral->referrer_user_id === $referral->referred_user_id) return ['status'=>'skipped','reason'=>'invalid_referral'];
             if ($referral->status === 'qualified') return ['status'=>'already_granted','referral_id'=>$referral->id];
