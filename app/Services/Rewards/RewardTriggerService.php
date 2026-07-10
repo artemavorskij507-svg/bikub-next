@@ -123,8 +123,26 @@ class RewardTriggerService
             ?? User::orderBy('id')->firstOrFail();
     }
 
+    private function logSkipped(string $trigger, string $reason, string $key, int|string|null $sourceId): void
+    {
+        $context = [
+            'trigger' => $trigger,
+            'reason' => $reason,
+            'idempotency_key' => $key,
+            'source_id' => $sourceId,
+        ];
+
+        Log::build([
+            'driver' => 'single',
+            'path' => storage_path('logs/rewards.log'),
+            'level' => 'info',
+        ])->info('R3F reward trigger skipped', $context);
+    }
+
     private function skipped(string $reason, ?RewardReferral $referral, ?int $campaignId, ?int $referrerId, string $key, int $points): array
     {
+        $this->logSkipped('referral_qualified', $reason, $key, $referral?->id);
+
         return [
             'status' => 'skipped',
             'trigger' => 'referral_qualified',
@@ -362,6 +380,8 @@ class RewardTriggerService
      */
     private function skippedCoupon(string $reason, ?int $redemptionId, ?int $customerId, string $key): array
     {
+        $this->logSkipped('coupon_redeemed', $reason, $key, $redemptionId);
+
         return [
             'status' => 'skipped',
             'trigger' => 'coupon_redeemed',
@@ -379,6 +399,8 @@ class RewardTriggerService
      */
     private function skippedOrder(string $reason, ?int $orderId, ?int $campaignId, string $key): array
     {
+        $this->logSkipped('order_completed', $reason, $key, $orderId);
+
         return [
             'status' => 'skipped',
             'trigger' => 'order_completed',

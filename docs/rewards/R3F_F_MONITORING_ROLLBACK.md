@@ -30,6 +30,7 @@ Log review:
 
 ```bash
 grep -nE "R3F (referral|order|coupon) trigger failed" storage/logs/laravel.log | tail -100
+grep -n "R3F reward trigger skipped" storage/logs/rewards.log | tail -100
 ```
 
 Investigate immediately:

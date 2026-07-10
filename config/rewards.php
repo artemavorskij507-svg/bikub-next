@@ -26,7 +26,7 @@ return [
     // No trigger runs until auto_triggers_enabled AND the specific flag are true.
     'auto_triggers_enabled' => true,
     'referral_points_enabled' => true,
-    'coupon_points_enabled' => false,
+    'coupon_points_enabled' => true,
     'order_points_enabled' => true,
 
     // Referral code generation
