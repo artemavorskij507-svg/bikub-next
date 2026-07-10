@@ -8,8 +8,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use App\Services\Finance\QuoteCalculationService;
 use App\Enums\OrderStatus;
-use App\Services\Orders\OrderEngine;
-use Illuminate\Validation\ValidationException;
+use App\Services\Orders\OrderOperationalCompletionService;
 
 class ViewOrder extends ViewRecord
 {
@@ -22,44 +21,21 @@ class ViewOrder extends ViewRecord
             Action::make('recalculate_quote')->label('Recalculate quote')->schema([Textarea::make('reason')->required()])->action(fn (array $data) => app(QuoteCalculationService::class)->recalculateForOrder($this->record, auth()->user(), $data['reason']))->visible(fn () => (bool) $this->record->latestPriceQuote()),
             Action::make('invoice_blocked')->label('Invoice blocked in UAT')->disabled()->tooltip('Invoice creation requires a separate owner-approved finance slice.'),
             Action::make('finance_control')->label('Open Finance Control')->url(route('filament.admin.pages.finance-control')),
-            Action::make('complete_after_customer_confirmation')
-                ->label('Mark completed after customer confirmation')
+            Action::make('operational_completion')
+                ->label('Mark operationally completed')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalHeading('Mark order completed')
-                ->modalDescription('Only use after customer accepted completion proof. This does not capture payment, issue invoice, calculate settlement or create payout.')
-                ->schema([Textarea::make('reason')->label('Completion reason')->required()->maxLength(1000)->default('Customer accepted completion proof; closing order lifecycle only. No capture, refund, payout or settlement.')])
-                ->visible(fn () => $this->record->status === OrderStatus::InProgress && $this->record->completionProofs()->where('status', 'accepted')->exists())
+                ->modalHeading('Mark operational work completed')
+                ->modalDescription('A submitted completion proof is required. Customer confirmation remains a separate customer action.')
+                ->schema([Textarea::make('reason')->label('Completion reason')->required()->maxLength(1000)])
+                ->visible(fn () => $this->record->status === OrderStatus::InProgress
+                    && $this->record->completionProofs()->where('status', 'submitted')->exists()
+                    && (auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage')))
                 ->action(function (array $data): void {
-                    abort_unless(auth()->user()?->can('admin.orders.manage') || auth()->user()?->can('admin.support.manage'), 403);
-                    $this->record->refresh();
-                    if ($this->record->status !== OrderStatus::InProgress) {
-                        throw ValidationException::withMessages(['status' => 'Only in-progress orders can be completed by this gate.']);
-                    }
-                    $proof = $this->record->completionProofs()->latest()->first();
-                    if (! $proof || $proof->status !== 'accepted') {
-                        throw ValidationException::withMessages(['proof' => 'Accepted customer proof is required before lifecycle completion.']);
-                    }
-                    if (! $proof->reviewed_by_customer_id) {
-                        throw ValidationException::withMessages(['proof' => 'Customer proof reviewer is missing.']);
-                    }
-                    if ($proof->worker_id === $proof->reviewed_by_customer_id) {
-                        throw ValidationException::withMessages(['proof' => 'Self-confirmed proof cannot close the order lifecycle. Use an independent customer review.']);
-                    }
-                    if ($this->record->dispatchAssignments()->where('assigned_user_id', $proof->reviewed_by_customer_id)->exists()) {
-                        throw ValidationException::withMessages(['proof' => 'Proof reviewer is or was assigned as worker for this order.']);
-                    }
-                    if ($this->record->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
-                        throw ValidationException::withMessages(['support' => 'Open completion dispute blocks lifecycle completion.']);
-                    }
-                    app(OrderEngine::class)->transitionTo(
-                        $this->record,
-                        OrderStatus::Completed,
-                        'order.completed_after_customer_confirmation',
-                        ['completed_at' => now()],
-                        $data['reason']
-                    );
-                    $this->record->refresh();
+                    $actor = auth()->user();
+                    abort_unless($actor && ($actor->can('admin.orders.manage') || $actor->can('admin.support.manage')), 403);
+                    $this->record = app(OrderOperationalCompletionService::class)
+                        ->completeAsAdmin($actor, $this->record, $data['reason']);
                 }),
             ...OrderResource::ownershipActions(),
         ];

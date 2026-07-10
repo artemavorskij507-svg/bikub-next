@@ -45,28 +45,45 @@ class OrderCompletionService
 
     public function acceptByCustomer(OrderCompletionProof $proof, User $customer, ?string $note): OrderCompletionProof
     {
-        $this->assertCustomer($proof, $customer);
-        $this->assertIndependentCustomerReviewer($proof, $customer);
-        throw_unless($proof->status === 'submitted', ValidationException::withMessages(['proof' => 'Only submitted proof can be accepted.']));
-        $proof->update(['status' => 'accepted', 'customer_note' => $note, 'accepted_at' => now(), 'reviewed_by_customer_id' => $customer->id]);
-        $this->event($proof, $customer, 'accepted_by_customer', 'Customer accepted completion proof.');
+        $accepted = DB::transaction(function () use ($proof, $customer, $note): OrderCompletionProof {
+            $order = Order::query()->whereKey($proof->order_id)->lockForUpdate()->firstOrFail();
+            $lockedProof = OrderCompletionProof::query()->whereKey($proof->id)->lockForUpdate()->firstOrFail();
 
-        // R3F-D: fire order-completed loyalty trigger (disabled by default, non-blocking).
-        try {
-            app(RewardTriggerService::class)->onOrderCompleted($proof->order, $customer);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Order-completed reward trigger failed (non-blocking): '.$e->getMessage());
-        }
-        try {
-            app(\App\Services\Rewards\RewardReferralBenefitService::class)->completeOrder($proof->order);
-            $redemption = \App\Models\RewardPointRedemption::where('order_id', $proof->order_id)->first();
+            $this->assertCustomer($lockedProof, $customer);
+            $this->assertIndependentCustomerReviewer($lockedProof, $customer);
+            throw_unless($order->status->value === 'completed', ValidationException::withMessages(['order' => 'Operational completion is required before customer confirmation.']));
+
+            if ($lockedProof->status === 'accepted') {
+                throw_unless($lockedProof->reviewed_by_customer_id === $customer->id, ValidationException::withMessages(['proof' => 'Completion proof was accepted by another customer reviewer.']));
+                return $lockedProof->refresh();
+            }
+            throw_unless($lockedProof->status === 'submitted', ValidationException::withMessages(['proof' => 'Only submitted proof can be accepted.']));
+
+            $lockedProof->update(['status' => 'accepted', 'customer_note' => $note, 'accepted_at' => now(), 'reviewed_by_customer_id' => $customer->id]);
+            $this->event($lockedProof, $customer, 'accepted_by_customer', 'Customer accepted completion proof.');
+
+            app(\App\Services\Rewards\RewardReferralBenefitService::class)->completeOrder($order);
+            $redemption = \App\Models\RewardPointRedemption::query()
+                ->where('order_id', $order->id)
+                ->whereIn('status', ['applied', 'spent'])
+                ->lockForUpdate()
+                ->first();
             if ($redemption && $redemption->status === 'applied') {
                 app(\App\Services\Rewards\RewardPointRedemptionService::class)->spend($redemption);
             }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('R4 benefit completion failed (non-blocking): '.$e->getMessage());
-        }
-        return $proof;
+
+            return $lockedProof->refresh();
+        });
+
+        DB::afterCommit(function () use ($accepted, $customer): void {
+            try {
+                app(RewardTriggerService::class)->onOrderCompleted($accepted->order, $customer);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Order-completed reward trigger failed (non-blocking): '.$e->getMessage());
+            }
+        });
+
+        return $accepted;
     }
 
     public function disputeByCustomer(OrderCompletionProof $proof, User $customer, string $reason): OrderCompletionProof

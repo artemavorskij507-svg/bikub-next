@@ -5,6 +5,7 @@ namespace App\Services\Workers;
 use App\Enums\OrderStatus;
 use App\Models\{Order, User};
 use App\Services\Orders\OrderEngine;
+use App\Services\Orders\OrderOperationalCompletionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -49,8 +50,29 @@ class WorkerOrderWorkflowService
     public function markArrivedDropoff(User $worker, Order $order): void { $this->milestone($worker, $order, 'worker.arrived_dropoff', 'worker.picked_up'); }
     public function completeOrder(User $worker, Order $order): void
     {
-        $this->requireEvent($order, 'worker.arrived_dropoff');
-        $this->transition($worker, $order, 'worker.completed', OrderStatus::Completed);
+        DB::transaction(function () use ($worker, $order): void {
+            $completed = app(OrderOperationalCompletionService::class)
+                ->completeAsWorker($worker, $order);
+
+            $assignment = $completed->dispatchAssignments()
+                ->where('assigned_user_id', $worker->id)
+                ->whereIn('status', ['assigned', 'accepted'])
+                ->latest('id')
+                ->first();
+
+            $completed->dispatchEvents()->firstOrCreate(
+                [
+                    'dispatch_assignment_id' => $assignment?->id,
+                    'event_type' => 'worker.completed',
+                ],
+                [
+                    'actor_type' => User::class,
+                    'actor_id' => $worker->id,
+                    'from_status' => OrderStatus::InProgress->value,
+                    'to_status' => OrderStatus::Completed->value,
+                ],
+            );
+        });
     }
 
 

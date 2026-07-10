@@ -182,7 +182,7 @@ class WorkerCockpitController extends Controller
 
     public function complete(Request $r, Order $order, WorkerOrderWorkflowService $s)
     {
-        return back()->withErrors(['completion' => 'Submit a completion proof note first. Customer must confirm before lifecycle completion.']);
+        return $this->run($r, $order, $s, 'completeOrder');
     }
 
     private function run(Request $request, Order $order, WorkerOrderWorkflowService $service, string $method, mixed ...$args)

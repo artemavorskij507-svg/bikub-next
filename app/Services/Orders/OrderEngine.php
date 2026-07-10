@@ -38,10 +38,27 @@ class OrderEngine
     public function submit(Order $order): Order { return $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]); }
     public function cancel(Order $order, ?string $reason): Order
     {
-        $order = $this->transition($order, OrderStatus::Cancelled, 'order.cancelled', ['cancelled_at' => now()], $reason);
-        app(\App\Services\Rewards\RewardReferralBenefitService::class)->releaseForOrder($order);
-        app(\App\Services\Rewards\RewardPointRedemptionService::class)->releaseOrReverseForOrder($order);
-        return $order;
+        return DB::transaction(function () use ($order, $reason): Order {
+            $lockedOrder = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($lockedOrder->status === OrderStatus::Completed) {
+                throw ValidationException::withMessages(['status' => 'order_already_completed']);
+            }
+            if ($lockedOrder->status === OrderStatus::Cancelled) {
+                return $lockedOrder->refresh();
+            }
+            if (! $lockedOrder->canTransitionTo(OrderStatus::Cancelled)) {
+                throw ValidationException::withMessages(['status' => 'order_not_cancellable']);
+            }
+
+            $from = $lockedOrder->status->value;
+            $lockedOrder->update(['status' => OrderStatus::Cancelled, 'cancelled_at' => now()]);
+            app(\App\Services\Rewards\RewardReferralBenefitService::class)->releaseForOrder($lockedOrder);
+            app(\App\Services\Rewards\RewardPointRedemptionService::class)->releaseOrReverseForOrder($lockedOrder);
+            $this->recordEvent($lockedOrder, 'order.cancelled', [], $from, OrderStatus::Cancelled->value, $reason);
+
+            return $lockedOrder->refresh();
+        });
     }
 
     public function transitionTo(Order $order, OrderStatus $next, string $event, array $attributes = [], ?string $note = null): Order
