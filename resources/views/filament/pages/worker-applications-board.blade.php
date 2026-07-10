@@ -54,7 +54,11 @@
 .wb-tab.on b{background:rgba(15,23,42,.18);color:#0f172a}
 .wb-body{display:grid;grid-template-columns:minmax(300px,370px) 1fr;gap:1rem;align-items:start}
 @media(max-width:1100px){.wb-body{grid-template-columns:1fr}}
-.wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:74vh;overflow-y:auto;padding-right:.15rem}
+.wb-list{display:flex;flex-direction:column;gap:.6rem;max-height:74vh;overflow-y:auto;padding-right:.25rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.3) transparent}
+.wb-list::-webkit-scrollbar{width:8px}
+.wb-list::-webkit-scrollbar-track{background:transparent}
+.wb-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.28);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+.wb-list::-webkit-scrollbar-button{display:none;height:0}
 .wb-item{--h:#38bdf8;flex-shrink:0;display:flex;flex-direction:column;gap:.5rem;padding:.8rem .9rem;cursor:pointer;transition:transform .15s,border-color .15s}
 .wb-item:hover{transform:translateY(-1px);border-color:rgba(132,255,42,.32);box-shadow:0 18px 46px rgba(0,0,0,.26),0 0 26px rgba(132,255,42,.08)}
 .wb-item.on{border-color:rgba(132,255,42,.72);box-shadow:0 0 0 1px rgba(132,255,42,.18),0 0 34px rgba(132,255,42,.16),inset 0 1px 0 rgba(255,255,255,.08)}

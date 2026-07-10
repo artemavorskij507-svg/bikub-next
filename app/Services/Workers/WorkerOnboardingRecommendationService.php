@@ -27,17 +27,17 @@ class WorkerOnboardingRecommendationService
         $identity = $docs->get('identity');
         $gates['identity'] = $this->documentGate($identity, 'identity');
         if (($gates['identity']['state'] ?? null) !== 'verified') {
-            $blockers[] = $this->blockerForDocument('identity', $identity);
+            $blockers[] = $this->blockerForDocument($this->docLabel('identity'), $identity);
         }
 
         $work = $docs->get('work_permission');
         $gates['right_to_work'] = $this->documentGate($work, 'right_to_work');
         if (! $work) {
-            $blockers[] = 'Blocked: right-to-work document missing';
+            $blockers[] = __('bikube.worker_blockers.doc_missing', ['doc' => $this->docLabel('right_to_work')]);
         } elseif ($work->compliance_status === 'needs_legal_review') {
-            $blockers[] = 'Blocked: right-to-work needs legal review';
+            $blockers[] = __('bikube.worker_blockers.rtw_legal_review');
         } elseif (! $this->approvedOrControlled($work)) {
-            $blockers[] = $this->blockerForDocument('right-to-work', $work);
+            $blockers[] = $this->blockerForDocument($this->docLabel('right_to_work'), $work);
         }
 
         foreach (['driver_license', 'vehicle_registration'] as $type) {
@@ -46,11 +46,11 @@ class WorkerOnboardingRecommendationService
                 $gates[$type] = ['state' => 'not_required', 'label' => 'Not required for controlled no-vehicle pilot'];
             } elseif ($noVehiclePilot && ! $doc) {
                 $gates[$type] = ['state' => 'not_required_possible', 'label' => 'Can be marked not required for controlled no-vehicle pilot'];
-                $blockers[] = 'Blocked: '.$this->human($type).' must be marked not required with reason or approved';
+                $blockers[] = __('bikube.worker_blockers.must_mark', ['doc' => $this->docLabel($type)]);
             } else {
                 $gates[$type] = $this->documentGate($doc, $type);
                 if (! $this->approvedOrControlled($doc)) {
-                    $blockers[] = $this->blockerForDocument($this->human($type), $doc);
+                    $blockers[] = $this->blockerForDocument($this->docLabel($type), $doc);
                 }
             }
         }
@@ -60,14 +60,14 @@ class WorkerOnboardingRecommendationService
             $gates['insurance'] = ['state' => 'not_required', 'label' => 'Not required for controlled no-vehicle low-risk pilot'];
         } elseif ($noVehiclePilot && ! $insurance) {
             $gates['insurance'] = ['state' => 'not_required_possible', 'label' => 'Can be marked not required for controlled no-vehicle low-risk pilot'];
-            $blockers[] = 'Blocked: insurance must be marked not required with reason or approved';
+            $blockers[] = __('bikube.worker_blockers.must_mark', ['doc' => $this->docLabel('insurance')]);
         } elseif ($insurance?->compliance_status === 'needs_insurance_review') {
             $gates['insurance'] = ['state' => 'needs_insurance_review', 'label' => 'Needs insurance review'];
-            $blockers[] = 'Blocked: insurance needs review';
+            $blockers[] = __('bikube.worker_blockers.insurance_review');
         } else {
             $gates['insurance'] = $this->documentGate($insurance, 'insurance');
             if (! $this->approvedOrControlled($insurance)) {
-                $blockers[] = $this->blockerForDocument('insurance', $insurance);
+                $blockers[] = $this->blockerForDocument($this->docLabel('insurance'), $insurance);
             }
         }
 
@@ -75,14 +75,14 @@ class WorkerOnboardingRecommendationService
             ? ['state' => 'recorded', 'label' => 'Typed acceptance recorded — not BankID signature']
             : ['state' => 'pending', 'label' => 'Typed acceptance pending — not BankID signature'];
         if (! ($metadata['typed_acceptance_recorded'] ?? false)) {
-            $blockers[] = 'Blocked: typed acceptance/SOP is pending';
+            $blockers[] = __('bikube.worker_blockers.typed_acceptance');
         }
 
         $gates['payout_accounting'] = ['state' => $metadata['payout_readiness_status'] ?? 'manual_only / accountant_review_needed', 'label' => 'Payout blocked: accountant/manual review needed before payout setup'];
         $warnings[] = 'Payout blocked: accountant review needed; no payout profile is created in this phase';
 
         if (! $noVehiclePilot) {
-            $blockers[] = 'Blocked: pilot scope is not limited to no-vehicle controlled pilot';
+            $blockers[] = __('bikube.worker_blockers.pilot_scope');
         }
 
         $ready = count($blockers) === 0;
@@ -94,7 +94,7 @@ class WorkerOnboardingRecommendationService
             'gates' => $gates,
             'blockers' => array_values(array_unique($blockers)),
             'warnings' => array_values(array_unique($warnings)),
-            'recommendation' => $ready ? 'Ready for owner approval: controlled no-vehicle pilot only. No activation, dispatch, role, profile, or payout is implied.' : implode("\n", array_values(array_unique($blockers))),
+            'recommendation' => $ready ? __('bikube.worker_blockers.ready_reco') : implode("\n", array_values(array_unique($blockers))),
         ];
     }
 
@@ -103,7 +103,7 @@ class WorkerOnboardingRecommendationService
     {
         $r = $this->evaluate($application);
         return [
-            'summary' => $r['ready_for_owner_approval'] ? 'Ready for owner approval — controlled no-vehicle pilot only' : ($r['blockers'][0] ?? 'Blocked — needs review'),
+            'summary' => $r['ready_for_owner_approval'] ? __('bikube.worker_blockers.ready_summary') : ($r['blockers'][0] ?? __('bikube.worker_blockers.blocked_review')),
             'next_action' => $r['recommendation'],
             'gates' => [
                 'identity' => $r['gates']['identity']['state'] ?? 'missing',
@@ -215,14 +215,22 @@ class WorkerOnboardingRecommendationService
 
     private function blockerForDocument(string $label, ?WorkerDocument $doc): string
     {
-        if (! $doc || $doc->status === 'pending') return 'Blocked: '.$label.' document missing';
-        if ($doc->status === 'submitted') return 'Blocked: '.$label.' submitted but not reviewed';
-        if ($doc->status === 'rejected') return 'Blocked: '.$label.' rejected/requested replacement';
-        return 'Blocked: '.$label.' not verified for controlled pilot';
+        if (! $doc || $doc->status === 'pending') return __('bikube.worker_blockers.doc_missing', ['doc' => $label]);
+        if ($doc->status === 'submitted') return __('bikube.worker_blockers.doc_submitted', ['doc' => $label]);
+        if ($doc->status === 'rejected') return __('bikube.worker_blockers.doc_rejected', ['doc' => $label]);
+        return __('bikube.worker_blockers.doc_not_verified', ['doc' => $label]);
     }
 
     private function human(string $type): string
     {
         return str_replace('_', ' ', $type);
+    }
+
+    private function docLabel(string $type): string
+    {
+        $key = 'bikube.worker_admin.doc_'.$type;
+        $t = __($key);
+
+        return $t === $key ? $this->human($type) : $t;
     }
 }

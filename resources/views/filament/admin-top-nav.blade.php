@@ -145,9 +145,9 @@
                 <div class="bkb-top-module-nav__dropdown" role="menu">
                     @foreach ($group['items'] as $item)
                         @php($isItemActive = $currentRoute === $item['route'])
-                        <a href="{{ route($item['route'], absolute: false) }}" role="menuitem" @class(['bkb-top-module-nav__item','bkb-top-module-nav__item--active' => $isItemActive]) @if($isItemActive) aria-current="page" @endif>
+                        <a href="{{ route($item['route'], absolute: false) }}" role="menuitem" @class(['bkb-top-module-nav__dropdown-link','bkb-top-module-nav__dropdown-link--active' => $isItemActive]) @if($isItemActive) aria-current="page" @endif>
                             <strong>{{ $item['label'] }}</strong>
-                            <span>{{ $item['description'] }}</span>
+                            <small>{{ $item['description'] }}</small>
                         </a>
                     @endforeach
                 </div>
