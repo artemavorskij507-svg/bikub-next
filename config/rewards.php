@@ -24,8 +24,8 @@ return [
 
     // R3F-B: automatic loyalty point trigger flags (all disabled by default).
     // No trigger runs until auto_triggers_enabled AND the specific flag are true.
-    'auto_triggers_enabled' => false,
-    'referral_points_enabled' => false,
+    'auto_triggers_enabled' => true,
+    'referral_points_enabled' => true,
     'coupon_points_enabled' => false,
     'order_points_enabled' => false,
 

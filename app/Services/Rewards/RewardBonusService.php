@@ -41,6 +41,30 @@ class RewardBonusService
     }
 
     /**
+     * Activate a validated draft or paused campaign.
+     */
+    public function activateCampaign(RewardBonusCampaign $campaign, User $admin): void
+    {
+        if (! $admin->hasAnyRole(['owner', 'admin'])) {
+            throw new \RuntimeException('Only owner/admin may activate a reward campaign.');
+        }
+        if (! in_array($campaign->status, ['draft', 'paused'], true)) {
+            throw new \RuntimeException('Campaign must be draft or paused before activation.');
+        }
+        if ((int) $campaign->points_value <= 0) {
+            throw new \RuntimeException('Campaign points must be greater than zero.');
+        }
+        if ($campaign->ends_at && $campaign->ends_at->isPast()) {
+            throw new \RuntimeException('Campaign end date is in the past.');
+        }
+        if ($campaign->max_uses !== null && $campaign->uses_count >= $campaign->max_uses) {
+            throw new \RuntimeException('Campaign usage limit has been reached.');
+        }
+
+        $campaign->update(['status' => 'active']);
+    }
+
+    /**
      * Pause an active campaign.
      */
     public function pauseCampaign(RewardBonusCampaign $campaign, User $admin): void
