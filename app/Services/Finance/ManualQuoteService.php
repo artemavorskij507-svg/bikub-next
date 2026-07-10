@@ -90,9 +90,12 @@ class ManualQuoteService
                 ]);
             }
 
+            app(\App\Services\Rewards\RewardReferralBenefitService::class)->applyToQuote($order, $quote);
+            $quote->refresh();
+
             $fromStatus = $order->payment_status->value;
             $order->update([
-                'estimated_total' => $total,
+                'estimated_total' => $quote->total,
                 'payment_status' => PaymentStatus::NotRequired,
             ]);
 

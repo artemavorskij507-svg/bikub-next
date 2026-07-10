@@ -34,11 +34,15 @@ class AttachReferralOnRegistration
         }
 
         try {
-            app(RewardReferralService::class)->registerReferral(
+            $referral = app(RewardReferralService::class)->registerReferral(
                 (string) $code,
                 $event->user,
                 ['source' => 'fortify_signup']
             );
+
+            if ($referral && config('reward_benefits.activation_enabled', false)) {
+                app(\App\Services\Rewards\RewardReferralBenefitService::class)->issueForReferral($referral);
+            }
         } catch (\Throwable $e) {
             // Registration already succeeded; never surface referral errors.
             Log::warning('Referral attach skipped during signup: '.$e->getMessage());

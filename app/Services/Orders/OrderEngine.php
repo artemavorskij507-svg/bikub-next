@@ -36,7 +36,13 @@ class OrderEngine
     }
 
     public function submit(Order $order): Order { return $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]); }
-    public function cancel(Order $order, ?string $reason): Order { return $this->transition($order, OrderStatus::Cancelled, 'order.cancelled', ['cancelled_at' => now()], $reason); }
+    public function cancel(Order $order, ?string $reason): Order
+    {
+        $order = $this->transition($order, OrderStatus::Cancelled, 'order.cancelled', ['cancelled_at' => now()], $reason);
+        app(\App\Services\Rewards\RewardReferralBenefitService::class)->releaseForOrder($order);
+        app(\App\Services\Rewards\RewardPointRedemptionService::class)->releaseOrReverseForOrder($order);
+        return $order;
+    }
 
     public function transitionTo(Order $order, OrderStatus $next, string $event, array $attributes = [], ?string $note = null): Order
     {

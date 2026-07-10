@@ -87,6 +87,8 @@ class QuoteCalculationService
 
         return DB::transaction(function () use ($order, $actor, $eventType, $reason): OrderPriceQuote {
             $quote = $this->pricing->quoteForOrder($order);
+            app(\App\Services\Rewards\RewardReferralBenefitService::class)->applyToQuote($order, $quote);
+            $quote->refresh();
             $this->recordEvent($order, $actor, $eventType, $reason, [
                 'quote_id' => $quote->id,
                 'quote_number' => $quote->quote_number,

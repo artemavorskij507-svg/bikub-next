@@ -47,6 +47,8 @@
     <dl class="request-summary">
         <div><dt>Quote status</dt><dd>{{ str($quote->status)->replace('_',' ')->title() }}{{ in_array($quote->status, ['quote_prepared', 'quote_sent'], true) ? ' · waiting for customer review' : '' }}</dd></div>
         <div><dt>Quote number</dt><dd>{{ $quote->quote_number }}</dd></div>
+        <div><dt>Subtotal</dt><dd>{{ number_format((float) $quote->subtotal, 2) }} {{ $quote->currency }}</dd></div>
+        @if((float) $quote->discounts_total > 0)<div><dt>BiKuBe benefits</dt><dd>−{{ number_format((float) $quote->discounts_total, 2) }} {{ $quote->currency }}</dd></div>@endif
         <div><dt>Total amount</dt><dd><strong>{{ number_format((float) $quote->total, 2) }} {{ $quote->currency }}</strong></dd></div>
         @if($quote->expires_at)<div><dt>Expires at</dt><dd>{{ $quote->expires_at->format('Y-m-d H:i') }}</dd></div>@endif
         @if($quote->accepted_at)<div><dt>Accepted at</dt><dd>{{ $quote->accepted_at->format('Y-m-d H:i') }}</dd></div>@endif
