@@ -41,14 +41,10 @@ class PublicReferralController extends Controller
             ]);
         }
 
-        // Safe: store intent only, no user created.
+        // Safe: store attribution intent server-side only, then continue to
+        // registration. The code is not exposed in the redirect URL.
         session(['pending_referral_code' => $codeModel->code]);
 
-        return view('public.referral-landing', [
-            'enabled' => true,
-            'valid' => true,
-            'code' => $codeModel->code,
-            'disclaimer' => config('rewards.no_fake_disclaimer'),
-        ]);
+        return redirect()->route('register');
     }
 }
