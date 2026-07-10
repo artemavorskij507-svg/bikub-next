@@ -27,7 +27,7 @@ return [
     'auto_triggers_enabled' => true,
     'referral_points_enabled' => true,
     'coupon_points_enabled' => false,
-    'order_points_enabled' => false,
+    'order_points_enabled' => true,
 
     // Referral code generation
     'referral_code_prefix' => 'BIK-',
