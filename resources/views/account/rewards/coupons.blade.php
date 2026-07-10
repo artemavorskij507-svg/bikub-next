@@ -14,7 +14,7 @@
             <div>
                 <p style="font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#9cff3f;margin:0 0 .45rem">BiKuBe Rewards</p>
                 <h1 style="font-size:1.65rem;margin:0 0 .45rem;color:#fff">My coupons</h1>
-                <p style="margin:0;color:{{ $muted }};font-size:.95rem;line-height:1.5">Coupons assigned to your account. QR codes contain only opaque coupon identifiers — no customer id, email, or phone.</p>
+                <p style="margin:0;color:{{ $muted }};font-size:.95rem;line-height:1.5">Use your available BiKuBe coupons at the store shown on each coupon. Present the code or QR at checkout.</p>
             </div>
             <div style="display:flex;gap:.6rem;flex-wrap:wrap">
                 <a href="{{ route('account.rewards.referrals') }}" style="color:#9cff3f;text-decoration:none;font-weight:600">Referrals</a>
@@ -58,7 +58,7 @@
     @empty
         <section style="{{ $card }};text-align:center">
             <h2 style="font-size:1.15rem;color:#fff;margin:0 0 .4rem">No assigned coupons yet</h2>
-            <p style="margin:0;color:{{ $muted }};font-size:.92rem">When BiKuBe assigns a coupon to your account, it will appear here. No fake coupons or fake counts are shown.</p>
+            <p style="margin:0;color:{{ $muted }};font-size:.92rem">Your available BiKuBe coupons will appear here with their store, expiry date and terms.</p>
         </section>
     @endforelse
 </div>

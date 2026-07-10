@@ -36,4 +36,5 @@ return [
     // No-fake disclaimers shown on every rewards surface
     'no_fake_disclaimer' => 'Referral rewards are BiKuBe loyalty benefits, not a payment, and may require admin review.',
     'loyalty_disclaimer' => 'BiKuBe loyalty points are not money and not a payment. They are not transferable and can only be used according to BiKuBe terms.',
+    'coupon_disclaimer' => 'BiKuBe coupons can only be used at the store shown on the coupon and are subject to the displayed terms.',
 ];

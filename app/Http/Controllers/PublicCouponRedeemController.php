@@ -30,7 +30,7 @@ class PublicCouponRedeemController extends Controller
                 'qrSvg' => null,
                 'readOnly' => true,
                 'canRedeem' => false,
-                'disclaimer' => config('rewards.no_fake_disclaimer'),
+                'disclaimer' => config('rewards.coupon_disclaimer'),
             ]);
         }
 
@@ -48,7 +48,7 @@ class PublicCouponRedeemController extends Controller
             'qrSvg' => $qrSvg,
             'readOnly' => false,
             'canRedeem' => $this->canRedeem($coupon),
-            'disclaimer' => config('rewards.no_fake_disclaimer'),
+            'disclaimer' => config('rewards.coupon_disclaimer'),
         ]);
     }
 
