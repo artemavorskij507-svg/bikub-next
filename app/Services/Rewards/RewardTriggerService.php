@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Log;
  * Implemented triggers:
  *  - referral-qualified (R3F-C) — grants to referrer
  *  - order-completed    (R3F-D) — grants to customer
- *  - coupon-redeemed    (R3F-E) — grants to coupon redeemer (redeemed_by)
+ *  - coupon-redeemed    (R3F-Eb) — attribution-safe: skips unless customer is verified
  *
  * This service is gated by feature flags. With the flags off it is a
  * complete no-op and performs ZERO database writes.
@@ -205,23 +205,26 @@ class RewardTriggerService
     }
 
     /**
-     * Coupon redeemed trigger (R3F-E) — grants loyalty points to the user who
-     * redeemed the coupon (reward_coupon_redemptions.redeemed_by), after the
-     * redemption is accepted.
+     * Coupon redeemed trigger (R3F-Eb safety fix).
+     *
+     * IMPORTANT: reward_coupon_redemptions.redeemed_by is the operator/actor
+     * who performed the redemption in the partner flow. It is NOT accepted as
+     * verified customer attribution. Without a dedicated customer attribution
+     * field this trigger must skip and do ZERO reward-table writes.
      *
      * Attach point: RewardCouponService public accept flow, after a
      * RewardCouponRedemption with status 'accepted' is created.
      *
      * Customer attribution note (honest limitation):
-     *  - The redemption model has NO dedicated `customer_user_id` column.
-     *  - It exposes `redeemed_by` (the authenticated user who redeemed).
-     *  - In the public redeem flow that actor IS the customer, so we grant to
-     *    `redeemed_by`. We do NOT invent a customer_user_id field.
-     *  - If `redeemed_by` is null, we skip with `no_customer_user` (no guess).
+     *  - The redemption model has NO dedicated `customer_user_id` column today.
+     *  - It exposes `redeemed_by`, but that can be a partner/operator actor.
+     *  - We do NOT treat `redeemed_by` as the customer.
+     *  - If verified customer attribution is missing, we skip with
+     *    `no_customer_attribution`.
      *
      * Safety:
      *  - fully gated by feature flags (no-op when off, zero DB writes)
-     *  - grants ONLY to the redeemer (redeemed_by)
+     *  - grants ONLY when a verified customer user id exists
      *  - worker/partner is NEVER credited
      *  - no payment, settlement, dispatch, or worker-balance coupling
      *  - idempotent per redemption via metadata key
@@ -245,15 +248,17 @@ class RewardTriggerService
             return $this->skippedCoupon('redemption_not_accepted', $redemption->id, null, $key);
         }
 
-        // 4. customer attribution — use redeemed_by (no invented customer_user_id)
-        $customerId = $redemption->redeemed_by;
+        // 4. customer attribution safety (R3F-Eb)
+        // Do NOT use redeemed_by here: in the partner flow it is the operator/actor
+        // who redeemed the coupon, not verified customer attribution.
+        $customerId = $redemption->getAttribute('customer_user_id');
         if (! $customerId) {
-            return $this->skippedCoupon('no_customer_user', $redemption->id, null, $key);
+            return $this->skippedCoupon('no_customer_attribution', $redemption->id, null, $key);
         }
 
-        // idempotency: already granted for this redemption?
+        // idempotency: already granted for this redemption/customer?
         if ($this->alreadyGranted($key)) {
-            return $this->skippedCoupon('already_granted', $redemption->id, $customerId, $key);
+            return $this->skippedCoupon('already_granted', $redemption->id, (int) $customerId, $key);
         }
 
         // 5. active campaign
@@ -268,7 +273,7 @@ class RewardTriggerService
         }
 
         // resolve customer
-        $customer = User::find($customerId);
+        $customer = User::find((int) $customerId);
         if (! $customer) {
             return $this->skippedCoupon('no_customer', $redemption->id, $customerId, $key);
         }
