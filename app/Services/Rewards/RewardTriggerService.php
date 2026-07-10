@@ -231,7 +231,7 @@ class RewardTriggerService
      */
     public function onCouponRedeemed(RewardCouponRedemption $redemption): array
     {
-        $key = $this->idempotencyKey('coupon-redeemed', $redemption->id, 'redeemer');
+        $key = $this->idempotencyKey('coupon-redeemed', $redemption->id, 'customer');
 
         // 1. master switch
         if (! $this->triggersActive()) {
@@ -243,7 +243,7 @@ class RewardTriggerService
             return $this->skippedCoupon('coupon_points_disabled', $redemption->id, null, $key);
         }
 
-        // 3. must be truly accepted (customer redeemed successfully)
+        // 3. must be accepted before any customer loyalty reward can be considered
         if (($redemption->status ?? null) !== 'accepted') {
             return $this->skippedCoupon('redemption_not_accepted', $redemption->id, null, $key);
         }
