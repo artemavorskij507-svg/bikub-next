@@ -64,9 +64,20 @@ class RewardCoupon extends Model
         'uses_count' => 'integer',
     ];
 
-    public function user(): BelongsTo
+    /**
+     * Assigned customer who owns this coupon for reward attribution.
+     *
+     * R3F-Ed formalizes reward_coupons.user_id as the assigned customer.
+     * Do not use redeemed_by for customer attribution.
+     */
+    public function assignedCustomer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->assignedCustomer();
     }
 
     public function storePartner(): BelongsTo

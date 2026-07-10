@@ -17,6 +17,8 @@ class RewardCouponRedemption extends Model
         'coupon_id',
         'store_partner_id',
         'redeemed_by',
+        'customer_user_id',
+        'attribution_source',
         'status',
         'reason',
         'request_fingerprint',
@@ -40,5 +42,14 @@ class RewardCouponRedemption extends Model
     public function redeemedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'redeemed_by');
+    }
+
+    /**
+     * Customer credited by the coupon reward trigger.
+     * This is intentionally separate from redeemed_by (operator/actor).
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_user_id');
     }
 }

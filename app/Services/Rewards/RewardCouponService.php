@@ -244,6 +244,8 @@ class RewardCouponService
             'coupon_id' => $coupon->id,
             'store_partner_id' => $partner?->id,
             'redeemed_by' => $actor?->id,
+            'customer_user_id' => $coupon->user_id,
+            'attribution_source' => $coupon->user_id ? 'assigned_coupon' : null,
             'status' => $status,
             'reason' => $reason,
             'request_fingerprint' => $context['fingerprint'] ?? null,

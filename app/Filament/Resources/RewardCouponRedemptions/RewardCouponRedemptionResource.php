@@ -38,6 +38,9 @@ class RewardCouponRedemptionResource extends Resource
             ->columns([
                 TextColumn::make('coupon.code')->label('Coupon')->searchable(),
                 TextColumn::make('storePartner.name')->label('Partner')->toggleable(),
+                TextColumn::make('redeemedBy.name')->label('Redeemed by operator')->toggleable(),
+                TextColumn::make('customer.name')->label('Customer credited')->toggleable(),
+                TextColumn::make('attribution_source')->label('Attribution')->badge()->toggleable(),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('reason')->toggleable(),
                 TextColumn::make('created_at')->dateTime()->sortable(),

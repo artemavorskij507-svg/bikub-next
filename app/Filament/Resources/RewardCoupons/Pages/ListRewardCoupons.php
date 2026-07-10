@@ -6,6 +6,7 @@ namespace App\Filament\Resources\RewardCoupons\Pages;
 
 use App\Filament\Resources\RewardCoupons\RewardCouponResource;
 use Filament\Actions;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListRewardCoupons extends ListRecords
@@ -15,7 +16,7 @@ class ListRewardCoupons extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            // R2A: read-only. Issue action enabled in R2B.
+            CreateAction::make()->visible(fn () => RewardCouponResource::canCreate()),
         ];
     }
 }
