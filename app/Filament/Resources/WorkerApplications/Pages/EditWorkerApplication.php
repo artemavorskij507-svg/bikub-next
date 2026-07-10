@@ -11,8 +11,22 @@ use Filament\Resources\Pages\EditRecord;
 class EditWorkerApplication extends EditRecord {
  protected static string $resource=WorkerApplicationResource::class;
  public function getTitle(): string { return __('bikube.worker_edit.title'); }
- // The whole review screen is read-only (no activation scope) — hide the useless Save/Cancel form buttons.
- protected function getFormActions():array{return [];}
+ protected function mutateFormDataBeforeSave(array $data): array
+ {
+  if (array_key_exists('metadata', $data)) {
+   $data['metadata'] = array_merge($this->record->metadata ?? [], array_filter($data['metadata'], fn ($v) => $v !== null));
+  }
+  return $data;
+ }
+
+ protected function afterSave(): void
+ {
+  $changed = collect($this->record->getChanges())->except(['updated_at'])->keys()->values()->all();
+  if ($changed !== []) {
+   app(WorkerOnboardingService::class)->recordApplicationEvent($this->record, 'application.updated_by_admin', $this->record->status, $this->record->status, ['fields' => $changed]);
+   Notification::make()->title(__('bikube.worker_edit.n_saved'))->success()->send();
+  }
+ }
  protected function getHeaderActions():array{return [
 
   Action::make('typedAcceptanceMvpPreview')->label(fn()=>__('bikube.worker_edit.act_typed_acceptance'))->color('warning')->disabled()->schema([TextInput::make('typed_worker_full_name')->label('Typed worker full name')->required(),TextInput::make('terms_version')->default('BIKUBE_V1_WORKER_AGREEMENT_DRAFT')->required(),TextInput::make('sop_version')->default('BIKUBE_V1_WORKER_SOP')->required(),TextInput::make('safety_rules_version')->default('BIKUBE_V1_DELIVERY_BULKY_PILOT_SOP')->required(),Checkbox::make('accepted_terms')->label('Worker accepted partner terms')->required(),Checkbox::make('accepted_sop')->label('Worker accepted SOP/training')->required(),Checkbox::make('understands_not_bankid')->label('Typed acceptance pending — not BankID signature; not activation, dispatch eligibility, or payout approval')->required(),Textarea::make('admin_note')->label('Admin note')])->modalDescription(fn()=>__('bikube.worker_edit.ta_disabled_desc')),

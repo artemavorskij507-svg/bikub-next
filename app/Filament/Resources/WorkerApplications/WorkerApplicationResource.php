@@ -10,7 +10,7 @@ use Filament\Actions\{Action,ActionGroup,EditAction};
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\{Select,Textarea,TextInput};
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\{Grid,Group,Text};
+use Filament\Schemas\Components\{Grid,Group,Section,Text};
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Layout\Panel;
@@ -45,6 +45,16 @@ class WorkerApplicationResource extends Resource {
     Text::make(self::editPanel('compliance')),
    ]),
   ])->columnSpanFull(),
+  Section::make(__('bikube.worker_edit.sec_edit'))->description(__('bikube.worker_edit.sec_edit_desc'))->columns(['default'=>1,'md'=>2,'xl'=>3])->collapsible()->schema([
+   TextInput::make('name')->label(__('bikube.worker_edit.f_name'))->required()->maxLength(255),
+   TextInput::make('email')->label(__('bikube.worker_edit.f_email'))->disabled()->dehydrated(false),
+   TextInput::make('phone')->label(__('bikube.worker_edit.f_phone'))->tel()->maxLength(32),
+   TextInput::make('desired_service_area')->label(__('bikube.worker_edit.f_area'))->maxLength(255),
+   Select::make('vehicle_type')->label(__('bikube.worker_edit.f_transport'))->options(collect(['foot','bike','scooter','car','van','public_transport','no_vehicle'])->mapWithKeys(fn($v)=>[$v=>self::vehicleLabel($v)])->all())->native(false)->placeholder('—'),
+   TextInput::make('worker_type')->label(__('bikube.worker_edit.f_worker_type'))->maxLength(64),
+   Textarea::make('experience_notes')->label(__('bikube.worker_edit.f_experience'))->rows(3)->columnSpanFull(),
+   Textarea::make('metadata.availability_note')->label(__('bikube.worker_edit.f_availability'))->rows(2)->columnSpanFull(),
+  ])->disabled(fn()=>!(auth()->user()?->can('admin.people.manage')??false))->columnSpanFull(),
  ]);}
  private static function editPanel(string $view):\Closure{return fn(?WorkerApplication $record)=>$record?new \Illuminate\Support\HtmlString(view('filament.workers.edit.'.$view,['record'=>$record])->render()):'';}
  public static function table(Table $t):Table{return $t->persistFiltersInSession()->persistSortInSession()->persistSearchInSession()->persistColumnSearchesInSession()->persistColumnsInSession()->contentGrid(['md'=>2,'lg'=>3])->columns([Stack::make([
