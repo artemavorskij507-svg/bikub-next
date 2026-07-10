@@ -57,6 +57,15 @@ class OrderCompletionService
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Order-completed reward trigger failed (non-blocking): '.$e->getMessage());
         }
+        try {
+            app(\App\Services\Rewards\RewardReferralBenefitService::class)->completeOrder($proof->order);
+            $redemption = \App\Models\RewardPointRedemption::where('order_id', $proof->order_id)->first();
+            if ($redemption && $redemption->status === 'applied') {
+                app(\App\Services\Rewards\RewardPointRedemptionService::class)->spend($redemption);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('R4 benefit completion failed (non-blocking): '.$e->getMessage());
+        }
         return $proof;
     }
 
