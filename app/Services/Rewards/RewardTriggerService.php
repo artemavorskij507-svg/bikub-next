@@ -14,13 +14,12 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
 
 /**
- * R3F-B / R3F-C / R3F-D — Reward auto-trigger service.
+ * R3F-B / R3F-C / R3F-D / R3F-E — Reward auto-trigger service.
  *
  * Implemented triggers:
  *  - referral-qualified (R3F-C) — grants to referrer
  *  - order-completed    (R3F-D) — grants to customer
- *
- * Coupon trigger remains a disabled skeleton (R3F-E — not implemented).
+ *  - coupon-redeemed    (R3F-E) — grants to coupon redeemer (redeemed_by)
  *
  * This service is gated by feature flags. With the flags off it is a
  * complete no-op and performs ZERO database writes.
@@ -206,17 +205,137 @@ class RewardTriggerService
     }
 
     /**
-     * Coupon redeemed trigger (skeleton, disabled). R3F-E — not implemented.
+     * Coupon redeemed trigger (R3F-E) — grants loyalty points to the user who
+     * redeemed the coupon (reward_coupon_redemptions.redeemed_by), after the
+     * redemption is accepted.
+     *
+     * Attach point: RewardCouponService public accept flow, after a
+     * RewardCouponRedemption with status 'accepted' is created.
+     *
+     * Customer attribution note (honest limitation):
+     *  - The redemption model has NO dedicated `customer_user_id` column.
+     *  - It exposes `redeemed_by` (the authenticated user who redeemed).
+     *  - In the public redeem flow that actor IS the customer, so we grant to
+     *    `redeemed_by`. We do NOT invent a customer_user_id field.
+     *  - If `redeemed_by` is null, we skip with `no_customer_user` (no guess).
+     *
+     * Safety:
+     *  - fully gated by feature flags (no-op when off, zero DB writes)
+     *  - grants ONLY to the redeemer (redeemed_by)
+     *  - worker/partner is NEVER credited
+     *  - no payment, settlement, dispatch, or worker-balance coupling
+     *  - idempotent per redemption via metadata key
      */
-    public function onCouponRedeemed(RewardCouponRedemption $redemption): void
+    public function onCouponRedeemed(RewardCouponRedemption $redemption): array
     {
+        $key = $this->idempotencyKey('coupon-redeemed', $redemption->id, 'redeemer');
+
+        // 1. master switch
         if (! $this->triggersActive()) {
-            return;
+            return $this->skippedCoupon('disabled_by_feature_flag', $redemption->id, null, $key);
         }
+
+        // 2. coupon-points flag
         if (! Config::get('rewards.coupon_points_enabled', false)) {
-            return;
+            return $this->skippedCoupon('coupon_points_disabled', $redemption->id, null, $key);
         }
-        // R3F-E: not implemented.
+
+        // 3. must be truly accepted (customer redeemed successfully)
+        if (($redemption->status ?? null) !== 'accepted') {
+            return $this->skippedCoupon('redemption_not_accepted', $redemption->id, null, $key);
+        }
+
+        // 4. customer attribution — use redeemed_by (no invented customer_user_id)
+        $customerId = $redemption->redeemed_by;
+        if (! $customerId) {
+            return $this->skippedCoupon('no_customer_user', $redemption->id, null, $key);
+        }
+
+        // idempotency: already granted for this redemption?
+        if ($this->alreadyGranted($key)) {
+            return $this->skippedCoupon('already_granted', $redemption->id, $customerId, $key);
+        }
+
+        // 5. active campaign
+        $campaign = $this->activeCampaign('coupon_redeemed');
+        if (! $campaign) {
+            return $this->skippedCoupon('no_active_campaign', $redemption->id, $customerId, $key);
+        }
+
+        // 6. valid points
+        if ($campaign->points_value <= 0) {
+            return $this->skippedCoupon('invalid_campaign_points', $redemption->id, $customerId, $key);
+        }
+
+        // resolve customer
+        $customer = User::find($customerId);
+        if (! $customer) {
+            return $this->skippedCoupon('no_customer', $redemption->id, $customerId, $key);
+        }
+
+        // 7. grant through RewardBonusService only
+        $points = (int) $campaign->points_value;
+        try {
+            $bonus = $this->bonus->assignManualBonus(
+                $customer,
+                $points,
+                $this->systemActor(),
+                'Coupon redeemed reward',
+                [
+                    'trigger' => 'coupon_redeemed',
+                    'coupon_redemption_id' => $redemption->id,
+                    'coupon_id' => $redemption->coupon_id,
+                    'idempotency_key' => $key,
+                    'test_run' => null,
+                ]
+            );
+            $this->bonus->approveBonus($bonus, $this->systemActor());
+            $this->bonus->applyBonusToLoyalty($bonus, $this->systemActor());
+
+            return [
+                'status' => 'granted',
+                'trigger' => 'coupon_redeemed',
+                'reason' => 'granted',
+                'coupon_redemption_id' => $redemption->id,
+                'customer_user_id' => $customer->id,
+                'campaign_id' => $campaign->id,
+                'points_granted' => $points,
+                'idempotency_key' => $key,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('R3F coupon trigger failed (non-blocking): '.$e->getMessage(), [
+                'coupon_redemption_id' => $redemption->id,
+                'trigger' => 'coupon_redeemed',
+            ]);
+
+            return [
+                'status' => 'error',
+                'trigger' => 'coupon_redeemed',
+                'reason' => 'exception: '.class_basename($e),
+                'coupon_redemption_id' => $redemption->id,
+                'customer_user_id' => $customer->id,
+                'campaign_id' => $campaign->id ?? null,
+                'points_granted' => 0,
+                'idempotency_key' => $key,
+            ];
+        }
+    }
+
+    /**
+     * Coupon-specific skipped response (no referral object available).
+     */
+    private function skippedCoupon(string $reason, ?int $redemptionId, ?int $customerId, string $key): array
+    {
+        return [
+            'status' => 'skipped',
+            'trigger' => 'coupon_redeemed',
+            'reason' => $reason,
+            'coupon_redemption_id' => $redemptionId,
+            'customer_user_id' => $customerId,
+            'campaign_id' => null,
+            'points_granted' => 0,
+            'idempotency_key' => $key,
+        ];
     }
 
     /**
@@ -248,7 +367,7 @@ class RewardTriggerService
      *  - requires an accepted completion proof for the order
      *  - grants ONLY to the customer (order.customer_id)
      *  - worker is NEVER credited
-     *  - no payment / payout / dispatch / wallet coupling
+     *  - no payment, settlement, dispatch, or worker-balance coupling
      *  - idempotent per order/customer via metadata key
      */
     public function onOrderCompleted(Order $order, ?User $customer = null): array

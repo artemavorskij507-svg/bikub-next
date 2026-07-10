@@ -21,9 +21,9 @@ use Illuminate\Support\Str;
  * RewardCouponService — issue / QR / validate / redeem BiKuBe coupons.
  *
  * No-fake hard rules enforced here:
- * - Coupons are pilot BENEFITS only. Never cash, never NOK balance,
- *   never withdrawable, never a payout.
- * - redeemCoupon performs NO payment / payout / wallet / bonus mutation.
+ * - Coupons are BiKuBe benefit entries only. They are not monetary value,
+ *   not transferable, and not a settlement instrument.
+ * - redeemCoupon performs NO payment, settlement, worker-balance, or bonus mutation.
  * - Redemption is atomic, one-time (or multi-use counted), idempotent-safe.
  *
  * R2C3: redeemCoupon is now wired to the POST route and partner-link auth.
@@ -43,7 +43,7 @@ class RewardCouponService
             'description' => $data['description'] ?? null,
             'type' => $data['type'] ?? 'pilot',
             'value' => $data['value'] ?? null,
-            'currency' => $data['currency'] ?? null, // null = benefit unit, NOT NOK
+            'currency' => $data['currency'] ?? null, // null = abstract benefit unit
             'status' => $data['status'] ?? 'draft',
             'user_id' => $data['user_id'] ?? null,
             'store_partner_id' => $data['store_partner_id'] ?? null,
@@ -68,7 +68,7 @@ class RewardCouponService
 
     /**
      * Build the QR payload. Contains ONLY non-sensitive benefit identifiers.
-     * Never includes money, payout, or balance.
+     * Never includes monetary value or transferable balance.
      */
     public function generateQrPayload(RewardCoupon $coupon): array
     {
@@ -165,7 +165,7 @@ class RewardCouponService
      * - Re-validates the coupon UNDER the row lock (concurrency-safe).
      * - Marks status 'redeemed' ONLY when uses_count reaches max_uses;
      *   otherwise keeps 'active' for multi-use coupons.
-     * - Performs NO payment / payout / wallet / bonus mutation.
+     * - Performs NO payment, settlement, worker-balance, or bonus mutation.
      */
     public function redeemCoupon(
         string $codeOrUuid,
@@ -220,6 +220,13 @@ class RewardCouponService
             $coupon->saveQuietly();
 
             $redemption = $this->recordRedemption($coupon, $partner, $actor, 'accepted', null, $context);
+
+            // R3F-E: fire coupon-redeemed loyalty trigger (disabled by default, non-blocking).
+            try {
+                app(RewardTriggerService::class)->onCouponRedeemed($redemption);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Coupon-redeemed reward trigger failed (non-blocking): '.$e->getMessage());
+            }
 
             return ['ok' => true, 'coupon' => $coupon, 'redemption_id' => $redemption->id];
         });
