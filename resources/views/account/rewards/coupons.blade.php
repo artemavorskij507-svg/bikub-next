@@ -1,8 +1,8 @@
-@extends('layouts.account')
+@extends('layouts.account-shell')
 
 @section('title', 'My coupons')
 
-@section('account_content')
+@section('content')
 @php
     $card = 'background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:1.2rem;box-shadow:0 18px 50px rgba(0,0,0,.18)';
     $muted = 'rgba(229,231,235,.68)';

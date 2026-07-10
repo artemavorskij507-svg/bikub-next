@@ -91,6 +91,29 @@ class RewardTriggerService
     }
 
     /**
+     * Atomically reserve one campaign use before granting.
+     * A failed grant releases the reservation; a process crash may under-use
+     * the campaign cap but can never over-grant it.
+     */
+    private function reserveCampaignUse(RewardBonusCampaign $campaign): bool
+    {
+        return RewardBonusCampaign::query()
+            ->whereKey($campaign->id)
+            ->where(function ($query) {
+                $query->whereNull('max_uses')->orWhereColumn('uses_count', '<', 'max_uses');
+            })
+            ->increment('uses_count') === 1;
+    }
+
+    private function releaseCampaignUse(RewardBonusCampaign $campaign): void
+    {
+        RewardBonusCampaign::query()
+            ->whereKey($campaign->id)
+            ->where('uses_count', '>', 0)
+            ->decrement('uses_count');
+    }
+
+    /**
      * Resolve the actor user for the auto-grant. Prefers an explicit actor,
      * otherwise falls back to the first owner (system-level grant).
      */
@@ -150,12 +173,15 @@ class RewardTriggerService
             return $this->skipped('invalid_campaign_points', $referral, $campaign->id, $referral->referrer_user_id, $key, 0);
         }
 
-        try {
-            $referrer = $referral->referrer;
-            if (! $referrer) {
-                return $this->skipped('no_referrer', $referral, $campaign->id, null, $key, 0);
-            }
+        $referrer = $referral->referrer;
+        if (! $referrer) {
+            return $this->skipped('no_referrer', $referral, $campaign->id, null, $key, 0);
+        }
+        if (! $this->reserveCampaignUse($campaign)) {
+            return $this->skipped('campaign_limit_reached', $referral, $campaign->id, $referrer->id, $key, 0);
+        }
 
+        try {
             $admin = $actor ?? $this->systemActor();
             $points = (int) $campaign->points_value;
 
@@ -186,6 +212,7 @@ class RewardTriggerService
                 'idempotency_key' => $key,
             ];
         } catch (\Throwable $e) {
+            $this->releaseCampaignUse($campaign);
             Log::warning('R3F referral trigger failed (non-blocking): '.$e->getMessage(), [
                 'referral_id' => $referral->id,
                 'trigger' => 'referral_qualified',
@@ -278,7 +305,10 @@ class RewardTriggerService
             return $this->skippedCoupon('no_customer', $redemption->id, $customerId, $key);
         }
 
-        // 7. grant through RewardBonusService only
+        // 7. reserve campaign cap and grant through RewardBonusService only
+        if (! $this->reserveCampaignUse($campaign)) {
+            return $this->skippedCoupon('campaign_limit_reached', $redemption->id, $customer->id, $key);
+        }
         $points = (int) $campaign->points_value;
         try {
             $bonus = $this->bonus->assignManualBonus(
@@ -308,6 +338,7 @@ class RewardTriggerService
                 'idempotency_key' => $key,
             ];
         } catch (\Throwable $e) {
+            $this->releaseCampaignUse($campaign);
             Log::warning('R3F coupon trigger failed (non-blocking): '.$e->getMessage(), [
                 'coupon_redemption_id' => $redemption->id,
                 'trigger' => 'coupon_redeemed',
@@ -416,7 +447,10 @@ class RewardTriggerService
             return $this->skippedOrder('no_customer', $order->id, $campaign->id, $key);
         }
 
-        // 6. grant through RewardBonusService only
+        // 6. reserve campaign cap and grant through RewardBonusService only
+        if (! $this->reserveCampaignUse($campaign)) {
+            return $this->skippedOrder('campaign_limit_reached', $order->id, $campaign->id, $key);
+        }
         $points = (int) $campaign->points_value;
         try {
             $bonus = $this->bonus->assignManualBonus(
@@ -446,6 +480,7 @@ class RewardTriggerService
                 'idempotency_key' => $key,
             ];
         } catch (\Throwable $e) {
+            $this->releaseCampaignUse($campaign);
             Log::warning('R3F order trigger failed (non-blocking): '.$e->getMessage(), [
                 'order_id' => $order->id,
                 'trigger' => 'order_completed',

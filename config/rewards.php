@@ -18,8 +18,8 @@ return [
     'referrals_enabled' => true,
     'wallet_enabled' => false,
     'coupon_qr_enabled' => true,
-    'bonus_enabled' => false,
-    'loyalty_enabled' => false,
+    'bonus_enabled' => true,
+    'loyalty_enabled' => true,
     'store_catalog_enabled' => false,
 
     // R3F-B: automatic loyalty point trigger flags (all disabled by default).
