@@ -310,19 +310,27 @@ body {
     color: #bdf6d9;
 }
 
+@media (max-width: 1680px) {
+    .bkb-top-module-nav__link,
+    .bkb-top-module-nav__trigger {
+        padding-inline: 0.42rem;
+        font-size: 0.72rem;
+        letter-spacing: 0;
+    }
+
+    .bkb-top-module-nav__chevron {
+        width: 0.62rem;
+        height: 0.62rem;
+    }
+}
+
 @media (max-width: 1380px) {
     .bkb-top-module-nav {
         max-width: min(100%, 52rem);
     }
-
-    .bkb-top-module-nav__link,
-    .bkb-top-module-nav__trigger {
-        padding-inline: 0.55rem;
-        font-size: 0.74rem;
-    }
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1300px) {
     .bkb-top-module-nav {
         padding-inline: 0.35rem;
     }
