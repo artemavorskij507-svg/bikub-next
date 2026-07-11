@@ -32,7 +32,7 @@ class AccountSupportController extends Controller
 
     public function create(Request $request)
     {
-        $order = filled($request->integer('order_id'))
+        $order = $request->filled('order_id')
             ? Order::query()->where('customer_id', $request->user()->id)->findOrFail($request->integer('order_id'))
             : null;
 
