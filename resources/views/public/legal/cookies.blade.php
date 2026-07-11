@@ -52,23 +52,43 @@ declare(strict_types=1);
       <section id="s1" class="lgl-section">
         <h2><span class="lgl-num">1</span>Current cookies</h2>
         <p>Our latest audit found BiKuBe sets only the following first-party cookies:</p>
-        <ul>
-          <li><strong>bikube-session</strong> — encrypted session identifier (login/state). Necessary. Lifetime ~2 hours.</li>
-          <li><strong>XSRF-TOKEN</strong> — CSRF protection for forms and ajax. Necessary. Lifetime ~2 hours. Readable by JavaScript only for security.</li>
-          <li><strong>remember_web_*</strong> — persistent login, set <em>only</em> if you choose “Keep me signed in”. Necessary (opt-in).</li>
-          <li><strong>bikube_cookie_consent</strong> — stores your privacy choice (which categories you allowed). Contains NO personal data, NO user id, NO order id. First-party, ~180 days.</li>
-        </ul>
+        <div class="lgl-cookies">
+          <details class="lgl-cookie">
+            <summary><strong>bikube-session</strong></summary>
+            <div class="lgl-cookie-body"><p>— encrypted session identifier (login/state). Necessary. Lifetime ~2 hours.</p></div>
+          </details>
+          <details class="lgl-cookie">
+            <summary><strong>XSRF-TOKEN</strong></summary>
+            <div class="lgl-cookie-body"><p>— CSRF protection for forms and ajax. Necessary. Lifetime ~2 hours. Readable by JavaScript only for security.</p></div>
+          </details>
+          <details class="lgl-cookie">
+            <summary><strong>remember_web_*</strong></summary>
+            <div class="lgl-cookie-body"><p>— persistent login, set <em>only</em> if you choose “Keep me signed in”. Necessary (opt-in).</p></div>
+          </details>
+          <details class="lgl-cookie">
+            <summary><strong>bikube_cookie_consent</strong></summary>
+            <div class="lgl-cookie-body"><p>— stores your privacy choice (which categories you allowed). Contains NO personal data, NO user id, NO order id. First-party, ~180 days.</p></div>
+          </details>
+        </div>
         <p>We do <strong>not</strong> currently set any analytics or marketing cookies.</p>
       </section>
 
       <section id="s2" class="lgl-section">
         <h2><span class="lgl-num">2</span>Categories</h2>
-        <ul>
-          <li><strong>Necessary</strong> — always on; required for the site to work (login, security, CSRF). Cannot be disabled.</li>
-          <li><strong>Functional</strong> — UI preferences only (first-party local storage). No tracking. Off by default.</li>
-          <li><strong>Analytics</strong> — currently <em>empty</em>. No scripts are loaded. Reserved for future opt-in analytics.</li>
-          <li><strong>Marketing</strong> — currently <em>empty</em>. No pixels are loaded. Reserved for future opt-in marketing.</li>
-        </ul>
+        <div class="lgl-cats">
+          <div class="lgl-cat" data-cat="necessary">
+            <p><span class="lgl-cat-dot" aria-hidden="true"></span><strong>Necessary</strong> — always on; required for the site to work (login, security, CSRF). Cannot be disabled.</p>
+          </div>
+          <div class="lgl-cat" data-cat="functional">
+            <p><span class="lgl-cat-dot" aria-hidden="true"></span><strong>Functional</strong> — UI preferences only (first-party local storage). No tracking. Off by default.</p>
+          </div>
+          <div class="lgl-cat" data-cat="analytics">
+            <p><span class="lgl-cat-dot" aria-hidden="true"></span><strong>Analytics</strong> — currently <em>empty</em>. No scripts are loaded. Reserved for future opt-in analytics.</p>
+          </div>
+          <div class="lgl-cat" data-cat="marketing">
+            <p><span class="lgl-cat-dot" aria-hidden="true"></span><strong>Marketing</strong> — currently <em>empty</em>. No pixels are loaded. Reserved for future opt-in marketing.</p>
+          </div>
+        </div>
       </section>
 
       <section id="s3" class="lgl-section">
