@@ -9,6 +9,7 @@ use App\Http\Controllers\PublicWorkerInvitationController;
 use App\Http\Controllers\WorkerCockpitController;
 use App\Http\Controllers\AdminLiveOperationsMapDataController;
 use App\Http\Controllers\AdminWorkerDocumentDownloadController;
+use App\Http\Controllers\AdminWorkerDocumentPreviewController;
 use App\Http\Controllers\AccountSupportController;
 use App\Http\Controllers\WorkerSupportController;
 use App\Http\Controllers\AdminSupportActivityController;
@@ -183,6 +184,9 @@ Route::get('/admin/live-operations-map/data', AdminLiveOperationsMapDataControll
 
 Route::get('/admin/worker-documents/{workerDocument}/download', AdminWorkerDocumentDownloadController::class)
     ->middleware('auth')->whereNumber('workerDocument')->name('admin.worker-documents.download');
+
+Route::get('/admin/worker-documents/{workerDocument}/preview', AdminWorkerDocumentPreviewController::class)
+    ->middleware('auth')->whereNumber('workerDocument')->name('admin.worker-documents.preview');
 
 Route::get('/admin/support-activity', AdminSupportActivityController::class)
     ->middleware('auth')

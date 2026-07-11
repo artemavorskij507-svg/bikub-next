@@ -20,6 +20,6 @@ class AdminWorkerDocumentDownloadController extends Controller
             'media_id' => $media->id, 'filename' => $media->file_name, 'timestamp' => now()->toIso8601String(),
         ])->event('worker_document.downloaded')->log('Private worker document downloaded');
 
-        return response()->streamDownload(fn () => print($media->stream()->getContents()), $media->file_name, ['Content-Type' => $media->mime_type ?? 'application/octet-stream']);
+        return response()->streamDownload(fn () => fpassthru($media->stream()), $media->file_name, ['Content-Type' => $media->mime_type ?? 'application/octet-stream']);
     }
 }
