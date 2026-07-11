@@ -45,14 +45,7 @@ final class OrderOperationalCompletionService
                 throw ValidationException::withMessages(['status' => 'order_already_cancelled']);
             }
             if ($lockedOrder->status === OrderStatus::Completed) {
-                $matchingEvent = $lockedOrder->events()
-                    ->where('event_type', $eventType)
-                    ->where('actor_type', User::class)
-                    ->where('actor_id', $actor->id)
-                    ->exists();
-                if (! $matchingEvent) {
-                    throw ValidationException::withMessages(['status' => 'completed_without_matching_operational_event']);
-                }
+                // Actor authorization was validated above; idempotent retry writes nothing.
                 return $lockedOrder->refresh();
             }
             if ($lockedOrder->status !== OrderStatus::InProgress) {
