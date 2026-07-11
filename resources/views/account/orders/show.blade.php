@@ -160,14 +160,31 @@
   </div>
   <p style="margin:0 0 .85rem;background:rgba(0,0,0,.25);border-radius:8px;padding:.65rem .85rem;font-size:.85rem;border-left:3px solid var(--amber)">Подтверждение сохранено в заказе. Внутренние worker/audit данные не показываются в клиентском ЛК.</p>
   @if($completionProof->status==='submitted')
-  <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-    <form method="POST" action="{{ route('account.completion-proofs.accept', $completionProof) }}">@csrf
-      <button type="submit" class="btn-primary btn-sm">✓ Подтвердить доставку</button>
-    </form>
-    <form method="POST" action="{{ route('account.completion-proofs.dispute', $completionProof) }}">@csrf
-      <button type="submit" class="btn-danger btn-sm">⚠ Оспорить</button>
-    </form>
-  </div>
+    @if($sv === 'completed')
+      <div style="padding:.75rem;border:1px solid var(--green-border);background:var(--green-dim);border-radius:10px;margin-bottom:.75rem;font-size:.82rem">
+        Исполнитель отметил работу завершённой. Проверьте результат перед подтверждением. Подтверждение не означает автоматическое списание, возврат или выплату.
+      </div>
+      <form method="POST" action="{{ route('account.completion-proofs.accept', $completionProof) }}" onsubmit="return confirm('Подтвердить, что работа действительно выполнена? Это действие будет записано в истории заказа.');" style="margin-bottom:.75rem">
+        @csrf
+        <label for="completion-note" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">Комментарий к подтверждению (необязательно)</label>
+        <textarea id="completion-note" name="note" maxlength="2000" rows="3" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="Добавьте комментарий, если нужно"></textarea>
+        <button type="submit" class="btn-primary btn-sm">✓ Подтвердить выполнение</button>
+      </form>
+    @else
+      <div style="padding:.75rem;border:1px solid var(--line);background:var(--bg3);border-radius:10px;margin-bottom:.75rem;font-size:.82rem;color:var(--muted)">
+        Proof получен. Подтверждение станет доступно после того, как исполнитель или оператор завершит operational stage заказа.
+      </div>
+    @endif
+    <details style="border-top:1px solid var(--line);padding-top:.75rem">
+      <summary style="cursor:pointer;color:var(--danger);font-weight:700;font-size:.82rem">Сообщить о проблеме с выполнением</summary>
+      <form method="POST" action="{{ route('account.completion-proofs.dispute', $completionProof) }}" style="margin-top:.75rem">
+        @csrf
+        <label for="completion-dispute-reason" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">Что произошло? <span aria-hidden="true">*</span></label>
+        <textarea id="completion-dispute-reason" name="reason" required maxlength="5000" rows="4" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="Опишите проблему, чтобы поддержка могла проверить заказ">{{ old('reason') }}</textarea>
+        <p style="color:var(--muted);font-size:.74rem;margin:0 0 .55rem">Будет создано обращение в поддержку. Возврат или изменение оплаты не выполняются автоматически.</p>
+        <button type="submit" class="btn-danger btn-sm">⚠ Открыть спор</button>
+      </form>
+    </details>
   @endif
 </div>
 @endif

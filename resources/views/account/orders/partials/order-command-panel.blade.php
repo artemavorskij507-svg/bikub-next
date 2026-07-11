@@ -66,12 +66,23 @@
 
   <div class="bkb-ocp-body bkb-ocp-body-live">
     <div class="bkb-ocp-map bkb-ocp-map-live" aria-label="{{ $t('map.label') }}">
-      <div id="bkb-command-map" class="bkb-command-map"></div>
-      <div class="bkb-map-live-badge">● LIVE</div>
-      <div class="map-pulse" id="command-map-loading">
-        <span>⌖</span>
-        <span>{{ $hasGps ? $t('map.checking_gps') : $t('map.waiting_dispatcher') }}</span>
-      </div>
+      @if($hasGps)
+        <div id="bkb-command-map" class="bkb-command-map"></div>
+        <div class="bkb-map-live-badge">{{ $pingFresh ? '● REAL GPS' : 'GPS CHECK' }}</div>
+        <div class="map-pulse" id="command-map-loading">
+          <span>⌖</span>
+          <span>{{ $t('map.checking_gps') }}</span>
+        </div>
+      @else
+        <div style="min-height:230px;display:grid;place-items:center;padding:1rem;text-align:center;background:var(--bg3)">
+          <div>
+            <div style="font-size:1.45rem;margin-bottom:.4rem" aria-hidden="true">⌖</div>
+            <strong style="display:block;margin-bottom:.25rem">Трекинг не активен</strong>
+            <span style="display:block;color:var(--muted);font-size:.8rem;max-width:360px">{{ $trackingTruth }}</span>
+          </div>
+        </div>
+        <div class="bkb-map-live-badge">NOT LIVE</div>
+      @endif
     </div>
 
     <div class="bkb-ocp-primary">

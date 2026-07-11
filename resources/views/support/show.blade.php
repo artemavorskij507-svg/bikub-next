@@ -81,13 +81,13 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                     @php
                         $isSystem   = $msg->is_system ?? false;
                         $authorType = $msg->author_type ?? 'system';
-                        $isW   = $authorType === 'worker';
+                        $isOwn = $isWorker ? $authorType === 'worker' : $authorType === 'customer';
                         $isSys = $isSystem || $authorType === 'system';
-                        $rowClass = $isSys ? 'system-msg' : ($isW ? 'worker-msg' : 'support-msg');
-                        $avClass  = $isSys ? 'av-sys' : ($isW ? 'av-w' : 'av-s');
-                        $avLabel  = $isSys ? '⚙' : ($isW ? mb_substr(auth()->user()?->name ?? 'W', 0, 1) : 'B');
-                        $bClass   = $isSys ? 'bsys' : ($isW ? 'bw' : 'bs');
-                        $metaName = $isSys ? '' : ($isW ? 'Вы' : 'Поддержка BiKuBe');
+                        $rowClass = $isSys ? 'system-msg' : ($isOwn ? 'worker-msg' : 'support-msg');
+                        $avClass  = $isSys ? 'av-sys' : ($isOwn ? 'av-w' : 'av-s');
+                        $avLabel  = $isSys ? '⚙' : ($isOwn ? mb_substr(auth()->user()?->name ?? 'U', 0, 1) : 'B');
+                        $bClass   = $isSys ? 'bsys' : ($isOwn ? 'bw' : 'bs');
+                        $metaName = $isSys ? '' : ($isOwn ? 'Вы' : 'Поддержка BiKuBe');
                     @endphp
                     <div class="msg-row {{ $rowClass }}">
                         <div class="bubble-wrap {{ $rowClass }}">
@@ -95,7 +95,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                             <div class="bubble {{ $bClass }}">{{ $msg->body }}</div>
                         </div>
                         @if($msg->created_at)
-                        <div class="msg-meta" style="{{ $isW ? 'text-align:right' : '' }}">
+                        <div class="msg-meta" style="{{ $isOwn ? 'text-align:right' : '' }}">
                             @if($metaName){{ $metaName }} · @endif{{ $msg->created_at->format('d.m.Y H:i') }}
                         </div>
                         @endif
