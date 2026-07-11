@@ -8,7 +8,8 @@
     $showNote = filled($record?->verification_note) && $record?->verification_note !== $record?->rejection_reason;
 @endphp
 <style>
-.wdd-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:1.1rem 1.25rem;color:#e2e8f0;font-size:.875rem;line-height:1.45}
+.fi-sc-text:has(.wdd-card){display:block;width:100%}
+.wdd-card{width:100%;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:1.1rem 1.25rem;color:#e2e8f0;font-size:.875rem;line-height:1.45}
 .wdd-title{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:.8rem}
 .wdd-name{font-size:1.15rem;font-weight:700;color:#f1f5f9}
 .wdd-head{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.55rem}
