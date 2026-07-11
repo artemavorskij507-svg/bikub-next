@@ -1,0 +1,56 @@
+{
+  "run_at": "2026-07-11T20:31:42.869Z",
+  "commit_before_run": "ea3ccde plus uncommitted evidence-closure patch",
+  "synthetic_tag": "EVCLOSE-20260711",
+  "viewports": [
+    "390x844",
+    "1440x900"
+  ],
+  "order": {
+    "status": "EVCLOSE-20260711 · BiKuBe",
+    "url": "/account/orders/376",
+    "lang": "nb",
+    "launchCopyCount": 1,
+    "forbiddenServiceabilityConfirmed": false,
+    "cancellationVisible": true,
+    "providerCaveat": true,
+    "containsEmail": false,
+    "containsInternal": false,
+    "overflow": 0
+  },
+  "support": {
+    "url": "/account/support/13",
+    "resolutionVisible": true,
+    "missingFallback": false,
+    "containsEmail": false,
+    "containsInternal": false,
+    "overflow": 0
+  },
+  "internal_direct_access": {
+    "url": "/account/support/14",
+    "title": "Not Found",
+    "body": "404\nNot Found"
+  },
+  "privacy": {
+    "real_customer_data": false,
+    "credentials_persisted": false,
+    "cookies_persisted": false
+  },
+  "automated_suite_pass": false,
+  "notes": [
+    "Runtime browser UAT is not the automated feature suite.",
+    "All records are disposable synthetic data."
+  ],
+  "admin": {
+    "url": "/admin/orders/376",
+    "title": "Vis EVCLOSE-20260711 - BiKuBe Admin OS",
+    "proofSection": true,
+    "supportSection": true,
+    "separationCopy": true,
+    "screenshot_sanitized": {
+      "redactedTextNodes": 1,
+      "emailStillVisible": false,
+      "phoneStillVisible": false
+    }
+  }
+}

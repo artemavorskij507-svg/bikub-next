@@ -1,0 +1,93 @@
+Traversal: BFS depth=2 | Start: ['Pricing', 'Payment', 'Bulky Item', 'Proof Upload', 'Delivery (Доставка)', 'DispatchCenter', 'EvidenceRetentionJob', 'OperationZones', 'SupportCenter'] | 42 nodes found
+
+NODE Admin OS [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Order [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Payment [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Worker [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Customer [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Refund [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Payout [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Invoice [src=bikube/03_CODEBASE_MAP.md loc=None community=]
+NODE Grocery [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Stripe [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Vipps [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE GPS [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Narvik [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Ballangen [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Notifications [src=bikube/02_PLATFORM_ARCHITECTURE.md loc=None community=]
+NODE Pricing [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE NAV [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Payment Reservation [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Filament [src=bikube/03_CODEBASE_MAP.md loc=None community=]
+NODE Errand [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE UDI [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Worker Dashboard [src=bikube/03_CODEBASE_MAP.md loc=None community=]
+NODE ETA [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Payment Capture [src=bikube/05_FAKE_PLACEHOLDER_RISKS.md loc=None community=]
+NODE Proof Upload [src=bikube/06_MASTER_MAP_NARVIK_BUSINESS.md loc=None community=]
+NODE Laravel [src=bikube/03_CODEBASE_MAP.md loc=None community=]
+NODE Small Moving [src=bikube/00_BIKUBE_V1_LAUNCH_BIBLE_INDEX.md loc=None community=]
+NODE Redis [src=bikube/02_PLATFORM_ARCHITECTURE.md loc=None community=]
+NODE Marketplace [src=bikube/06_MASTER_MAP_NARVIK_BUSINESS.md loc=None community=]
+NODE SLA [src=bikube/02_PLATFORM_ARCHITECTURE.md loc=None community=]
+NODE Widget [src=bikube_server_docs/PLUGIN_EXPANSION_PLAN.md loc=None community=]
+NODE Bulky Item [src=bikube/09_NAV_ETABLERER_BUSINESS_SUMMARY.md loc=None community=]
+NODE Livewire [src=bikube/03_CODEBASE_MAP.md loc=None community=]
+NODE Partner Onboarding [src=Димону/BIKUBE_OPERATIONAL_FLOW_MAP.html loc=None community=]
+NODE partner [src= loc= community=]
+NODE GLFMaTPartnerDashboard [src=server:/var/www/bikube-next loc=None community=]
+NODE Delivery (Доставка) [src=server:/var/www/bikube-next loc=None community=]
+NODE DispatchCenter [src=server:/var/www/bikube-next loc=None community=]
+NODE SupportCenter [src=server:/var/www/bikube-next loc=None community=]
+NODE GLFMaTStatsOverview [src=server:/var/www/bikube-next loc=None community=]
+NODE OperationZones [src=server:/var/www/bikube-next loc=None community=]
+NODE EvidenceRetentionJob [src=server:/var/www/bikube-next loc=None community=]
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Worker
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Customer
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Vipps
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Stripe
+EDGE Payment --co_mentioned_in [EXTRACTED]--> NAV
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Narvik
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Ballangen
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Payment Reservation
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Refund
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Payout
+EDGE Payment --co_mentioned_in [EXTRACTED]--> UDI
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Errand
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Grocery
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Small Moving
+EDGE Payment --co_mentioned_in [EXTRACTED]--> GPS
+EDGE Payment --co_mentioned_in [EXTRACTED]--> ETA
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Admin OS
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Redis
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Notifications
+EDGE Payment --co_mentioned_in [EXTRACTED]--> SLA
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Filament
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Laravel
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Livewire
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Worker Dashboard
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Invoice
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Payment Capture
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Marketplace
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Widget
+EDGE Payment --co_mentioned_in [EXTRACTED]--> Partner Onboarding
+EDGE Bulky Item --co_mentioned_in [EXTRACTED]--> Small Moving
+EDGE Bulky Item --co_mentioned_in [EXTRACTED]--> GPS
+EDGE Bulky Item --co_mentioned_in [EXTRACTED]--> SLA
+EDGE Bulky Item --co_mentioned_in [EXTRACTED]--> Invoice
+EDGE Bulky Item --subtype [INFERRED]--> Order
+EDGE Delivery (Доставка) --partner_led [EXTRACTED]--> partner
+EDGE Pricing --co_mentioned_in [EXTRACTED]--> Admin OS
+EDGE Pricing --co_mentioned_in [EXTRACTED]--> Invoice
+EDGE Pricing --co_mentioned_in [EXTRACTED]--> Widget
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Payment Reservation
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Refund
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> UDI
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Marketplace
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Errand
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Grocery
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Small Moving
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Payout
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> GPS
+EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> ETA
+... (truncated — 0 more nodes cut by ~2000-token budget. Narrow with context_filter=['call'] or use get_node for a specific symbol)

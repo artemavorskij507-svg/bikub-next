@@ -35,4 +35,6 @@ return [
         'closed' => 'Sporingen er avsluttet. Åpne Support hvis resultatet eller pengestatusen er uklar.',
         'proof_review' => 'Kontroller resultatet og utførelsesbeviset: godta det eller åpne en tvist.', 'support' => 'Åpne Support',
     ],
+    'cancellation' => ['title'=>'Kansellering og betalingskonsekvens','reason'=>'Årsak til kansellering','reason_missing'=>'Årsak er ikke registrert','cancelled_at'=>'Kansellert','payment_consequence'=>'Betalingskonsekvens','provider_note'=>'Betalingsstatusen er faktisk; frigivelse eller refusjon hos leverandøren krever separat bekreftelse.'],
+    'support_resolution' => ['title'=>'Løsning fra kundestøtte','summary'=>'Oppsummering av løsning','missing'=>'Ingen kundesynlig løsningsoppsummering er registrert.'],
 ];

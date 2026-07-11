@@ -6,7 +6,7 @@
 @php($currentPath = request()->path())
 @php($unreadNotifications = rescue(fn () => $user?->unreadNotifications()->count() ?? 0, 0, report: false))
 <!doctype html>
-<html lang="ru">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>@yield('title', 'Аккаунт') · {{ $brand }}</title>
+  <title>@yield('title', __('account_shell.title')) · {{ $brand }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,900;1,400&display=swap" rel="stylesheet">
@@ -56,63 +56,63 @@
     <nav class="bkb-sidebar-nav">
 
       <div class="bkb-nav-section">
-        <span class="bkb-nav-label">Основное</span>
+        <span class="bkb-nav-label">{{ __('account_shell.sections.main') }}</span>
         <a href="{{ route('account.dashboard') }}" class="bkb-nav-item {{ $currentRoute === 'account.dashboard' ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg></span>
-          <span class="bkb-nav-text">Обзор</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.overview') }}</span>
         </a>
       </div>
 
       <div class="bkb-nav-section">
-        <span class="bkb-nav-label">Заказы</span>
+        <span class="bkb-nav-label">{{ __('account_shell.sections.orders') }}</span>
         <a href="{{ route('account.orders.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.orders') ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-orders"/></svg></span>
-          <span class="bkb-nav-text">Мои заказы</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.orders') }}</span>
         </a>
         <a href="{{ route('account.rewards.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.rewards') ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span>
-          <span class="bkb-nav-text">Награды</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.rewards') }}</span>
         </a>
         <a href="/" class="bkb-nav-item">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span>
-          <span class="bkb-nav-text">Новый заказ</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.new_order') }}</span>
         </a>
         <a href="/services/delivery-bulky/request" class="bkb-nav-item">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-truck"/></svg></span>
-          <span class="bkb-nav-text">Доставка</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.delivery') }}</span>
         </a>
         <a href="{{ route('account.billing.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.billing') ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span>
-          <span class="bkb-nav-text">Платежи</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.payments') }}</span>
         </a>
       </div>
 
       <div class="bkb-nav-section">
-        <span class="bkb-nav-label">Коммуникации</span>
+        <span class="bkb-nav-label">{{ __('account_shell.sections.communications') }}</span>
         <a href="{{ route('account.notifications.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.notifications') ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-bell"/></svg></span>
-          <span class="bkb-nav-text">Уведомления</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.notifications') }}</span>
           @if($unreadNotifications > 0)<span class="bkb-nav-badge">{{ $unreadNotifications }}</span>@endif
         </a>
         <a href="{{ route('account.support.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-support"/></svg></span>
-          <span class="bkb-nav-text">Служба поддержки</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.support') }}</span>
         </a>
       </div>
 
       <div class="bkb-nav-section">
-        <span class="bkb-nav-label">Профиль</span>
+        <span class="bkb-nav-label">{{ __('account_shell.sections.profile') }}</span>
         <a href="{{ route('account.profile.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.profile.index' ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></span>
-          <span class="bkb-nav-text">Профиль</span>
+          <span class="bkb-nav-text">{{ __('account_shell.sections.profile') }}</span>
         </a>
         <a href="{{ route('account.settings.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.settings.index' ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg></span>
-          <span class="bkb-nav-text">Настройки</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.settings') }}</span>
         </a>
         <a href="{{ route('account.security.index') }}" class="bkb-nav-item {{ $currentRoute === 'account.security.index' ? 'active' : '' }}">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg></span>
-          <span class="bkb-nav-text">Безопасность</span>
+          <span class="bkb-nav-text">{{ __('account_shell.nav.security') }}</span>
         </a>
       </div>
 
@@ -122,11 +122,11 @@
       <div class="bkb-sidebar-avatar">{{ $userInitial }}</div>
       <div class="bkb-sidebar-user-info">
         <div class="bkb-sidebar-user-name">{{ $userName }}</div>
-        <div class="bkb-sidebar-user-location">Narvik kommune · доступность проверяется для каждого запроса</div>
+        <div class="bkb-sidebar-user-location">{{ __('account_shell.launch_area') }}</div>
       </div>
       <form method="POST" action="{{ route('logout') }}" style="margin:0">
         @csrf
-        <button type="submit" class="bkb-signout-btn" title="Выйти" aria-label="Выйти">
+        <button type="submit" class="bkb-signout-btn" title="{{ __('account_shell.sign_out') }}" aria-label="{{ __('account_shell.sign_out') }}">
           <svg viewBox="0 0 24 24" width="15" height="15"><use href="#i-out"/></svg>
         </button>
       </form>
@@ -137,15 +137,15 @@
   <div class="bkb-main-area">
 
     <header class="bkb-topbar">
-      <button class="bkb-sidebar-toggle" id="sidebar-toggle" aria-label="Открыть меню">
+      <button class="bkb-sidebar-toggle" id="sidebar-toggle" aria-label="{{ __('account_shell.open_menu') }}">
         <span></span><span></span><span></span>
       </button>
       <div class="bkb-topbar-right">
         <div class="bkb-location-pill">
           <svg viewBox="0 0 24 24" width="13" height="13"><use href="#i-pin"/></svg>
-          <span>Narvik kommune · доступность не гарантирована</span>
+          <span>{{ __('account_shell.launch_area') }}</span>
         </div>
-        <a href="{{ route('account.notifications.index') }}" class="bkb-bell" aria-label="Уведомления">
+        <a href="{{ route('account.notifications.index') }}" class="bkb-bell" aria-label="{{ __('account_shell.nav.notifications') }}">
           <svg viewBox="0 0 24 24" width="16" height="16"><use href="#i-bell"/></svg>
           @if($unreadNotifications > 0)<span class="bkb-bell-badge">{{ $unreadNotifications }}</span>@endif
         </a>
@@ -165,11 +165,11 @@
     </main>
 
     <footer class="bkb-footer">
-      <span>© 2025 {{ $brand }} AS. Все права защищены.</span>
+      <span>© 2025 {{ $brand }} AS. {{ __('account_shell.footer.rights') }}</span>
       <nav>
-      <a href="{{ route('public.legal.terms') }}">Условия использования</a>
-      <a href="{{ route('public.legal.privacy') }}">Политика конфиденциальности</a>
-      <a href="{{ route('public.legal.cookies') }}">Настройки cookie</a>
+      <a href="{{ route('public.legal.terms') }}">{{ __('account_shell.footer.terms') }}</a>
+      <a href="{{ route('public.legal.privacy') }}">{{ __('account_shell.footer.privacy') }}</a>
+      <a href="{{ route('public.legal.cookies') }}">{{ __('account_shell.footer.cookies') }}</a>
       </nav>
       </footer>
 
@@ -179,21 +179,21 @@
 <div class="bkb-overlay" id="sidebar-overlay"></div>
 
 {{-- Mobile bottom nav --}}
-<nav class="bkb-mobile-nav" aria-label="Mobile navigation">
+<nav class="bkb-mobile-nav" aria-label="{{ __('account_shell.mobile_nav') }}">
   <a href="{{ route('account.dashboard') }}" class="bkb-mnav-item {{ $currentRoute === 'account.dashboard' ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span>Главная</span>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span>{{ __('account_shell.nav.home') }}</span>
   </a>
   <a href="{{ route('account.orders.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.orders') ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-orders"/></svg></span><span>Заказы</span>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-orders"/></svg></span><span>{{ __('account_shell.sections.orders') }}</span>
   </a>
   <a href="{{ route('account.support.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-support"/></svg></span><span>Поддержка</span>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-support"/></svg></span><span>{{ __('account_shell.nav.support') }}</span>
   </a>
   <a href="{{ route('account.rewards.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.rewards') ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><span>Награды</span>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><span>{{ __('account_shell.nav.rewards') }}</span>
   </a>
   <button type="button" class="bkb-mnav-item" id="bkb-mnav-more">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></span><span>Ещё</span>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></span><span>{{ __('account_shell.nav.more') }}</span>
   </button>
 </nav>
 

@@ -157,6 +157,17 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
             </div>
         </div>
         @endif
+        @if(in_array($ticket->status, ['resolved', 'closed'], true))
+        <section class="tp" aria-labelledby="support-resolution-heading">
+            <div class="tp-inner">
+                <p class="tp-title" id="support-resolution-heading">{{ __('account_order.support_resolution.title') }}</p>
+                <div class="kv-row" style="display:block">
+                    <span style="display:block;color:var(--muted);margin-bottom:.35rem">{{ __('account_order.support_resolution.summary') }}</span>
+                    <strong style="display:block;font-size:.8rem;line-height:1.55">{{ data_get($ticket->metadata, 'resolution_summary') ?: __('account_order.support_resolution.missing') }}</strong>
+                </div>
+            </div>
+        </section>
+        @endif
         <div class="tp" style="border-color:rgba(251,113,133,.18)">
             <div class="tp-inner">
                 <p class="tp-title" style="color:var(--danger)">Срочная помощь</p>

@@ -219,6 +219,20 @@
   </div>
 </div>
 
+@if($sv === 'cancelled')
+@php
+  $cancellationReason = data_get($order->metadata, 'cancellation.reason')
+      ?? data_get($order->metadata, 'cancellation_reason');
+@endphp
+<section class="bkb-card fade-up fade-up-3" aria-labelledby="cancellation-heading" style="margin-bottom:1rem;border-color:rgba(255,90,112,.24)">
+  <div class="bkb-section-title" id="cancellation-heading" style="margin-bottom:.75rem">{{ __('account_order.cancellation.title') }}</div>
+  <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.reason') }}</span><span class="bkb-kv-val">{{ $cancellationReason ?: __('account_order.cancellation.reason_missing') }}</span></div>
+  <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.cancelled_at') }}</span><span class="bkb-kv-val">{{ $order->cancelled_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</span></div>
+  <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.payment_consequence') }}</span><span class="bkb-kv-val">{{ str($paymentValue ?? 'pending')->replace('_',' ')->title() }}</span></div>
+  <p style="margin:.65rem 0 0;color:var(--muted);font-size:.76rem">{{ __('account_order.cancellation.provider_note') }}</p>
+</section>
+@endif
+
 @if($order->supportTickets->isNotEmpty())
 <div class="bkb-card fade-up fade-up-3">
   <div class="bkb-section-header">

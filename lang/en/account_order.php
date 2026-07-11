@@ -35,4 +35,6 @@ return [
         'closed' => 'Tracking is closed. Open Support if the result or money status is unclear.',
         'proof_review' => 'Review the result and completion proof: accept it or open a dispute.', 'support' => 'Open Support',
     ],
+    'cancellation' => ['title'=>'Cancellation and money consequence','reason'=>'Cancellation reason','reason_missing'=>'Reason not recorded','cancelled_at'=>'Cancelled at','payment_consequence'=>'Payment consequence','provider_note'=>'Payment status is factual; any provider release or refund requires separate confirmation.'],
+    'support_resolution' => ['title'=>'Support resolution','summary'=>'Resolution summary','missing'=>'No customer-visible resolution summary was recorded.'],
 ];

@@ -1,0 +1,46 @@
+{
+  "review_type": "scale_and_automation_readiness_smoke_test",
+  "scope": {
+    "scenario_key": "delivery.bulky",
+    "service_scenario_id": 3,
+    "commercial_area": "Narvik kommune intent; persisted serviceability decision not implemented",
+    "time_window": "unspecified",
+    "cohort": "unspecified"
+  },
+  "verified_runtime": {
+    "scenario_status": "active",
+    "requires_pickup_address": true,
+    "requires_dropoff_address": true,
+    "requires_worker": true,
+    "requires_partner": false,
+    "requires_payment": true,
+    "supports_scheduling_flag": true,
+    "supports_live_tracking_flag": true,
+    "base_price": null,
+    "currency": "NOK",
+    "metadata": null,
+    "form_schema": null,
+    "source": "read-only Eloquent query on production service_scenarios, 2026-07-11"
+  },
+  "verified_code_policy": {
+    "worker_dispatch_gate": "explicit owner-controlled pilot eligibility required",
+    "payment_capture": "owner approval required; no readiness inferred",
+    "gps": "customer live map only with active assignment plus real fresh ping",
+    "address_service_area": "GIS ADR only; no approved schema or persisted ServiceAreaChecker decision",
+    "source": "Graphify query plus current project safety policy"
+  },
+  "unknown_or_missing": [
+    "approved commercial launch cell",
+    "persisted address serviceability decision",
+    "base price and verified quote method",
+    "unit economics and VAT treatment evidence",
+    "safe worker capacity by zone/time",
+    "support/recovery SLA and drill evidence",
+    "payment reservation/provider reconciliation evidence",
+    "approved worker cohort",
+    "scenario-specific proof acceptance policy",
+    "owner-approved scheduling capacity"
+  ],
+  "requested_decision": "May delivery.bulky be automated or scaled beyond a bounded manual pilot?",
+  "mutation_permission": "none"
+}
