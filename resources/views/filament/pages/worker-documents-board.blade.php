@@ -72,6 +72,7 @@
 .wd-list{position:sticky;top:5rem;display:flex;flex-direction:column;gap:.55rem;max-height:calc(100vh - 6.5rem);overflow-y:auto;padding:.7rem;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.35) transparent}
 .wd-list::-webkit-scrollbar{width:.4rem}
 .wd-list::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(148,163,184,.35)}
+@media(max-width:1000px){.wd-list{position:static;max-height:19rem}}
 .wd-item{flex-shrink:0;position:relative;display:flex;flex-direction:column;gap:.35rem;border:1px solid var(--line);border-radius:.8rem;padding:.65rem .8rem;background:rgba(10,17,32,.6);cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s,transform .15s;color:inherit;width:100%}
 .wd-item:hover{border-color:rgba(132,255,42,.32);transform:translateX(2px)}
 .wd-item.on{border-color:rgba(132,255,42,.72);box-shadow:0 0 0 1px rgba(132,255,42,.18),0 0 30px rgba(132,255,42,.14),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -107,7 +108,8 @@
 .wd-btn.bad{border-color:rgba(248,113,113,.45);color:#fca5a5;background:rgba(248,113,113,.08)}
 .wd-btn.warn{border-color:rgba(251,191,36,.45);color:#fcd34d;background:rgba(251,191,36,.08)}
 .wd-btn svg{width:.95rem;height:.95rem}
-.wd-note{font-size:.72rem;color:var(--muted);font-style:italic}
+.wd-note{font-size:.72rem;color:var(--muted);font-style:italic;overflow-wrap:anywhere;min-width:0}
+.wd-found{font-size:.72rem;font-weight:700;color:#bdf6d9;white-space:nowrap}
 .wd-modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(3,7,15,.7);backdrop-filter:blur(4px)}
 .wd-modal-card{width:100%;max-width:30rem;display:flex;flex-direction:column;gap:.8rem;border:1px solid rgba(148,163,184,.25);border-radius:1rem;padding:1.2rem;background:#0b1426;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:wdFade .25s ease both;color-scheme:dark}
 .wd-modal-card h3{margin:0;font-size:.95rem;font-weight:800;color:#f8fafc}
@@ -116,6 +118,7 @@
 .wd-modal-card textarea,.wd-modal-card input,.wd-modal-card select{border:1px solid var(--line);border-radius:.6rem;padding:.5rem .7rem;background:rgba(8,14,26,.8);color:#e2e8f0;font-size:.8rem;outline:none;color-scheme:dark}
 .wd-modal-card textarea:focus,.wd-modal-card input:focus,.wd-modal-card select:focus{border-color:rgba(132,255,42,.55)}
 .wd-modal-card select option{background:#0b1426;color:#e2e8f0}
+.wd-modal-card input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.75);cursor:pointer}
 .wd-modal-foot{display:flex;justify-content:flex-end;gap:.5rem}
 .wd-empty{display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:3rem 1rem;color:var(--muted);font-size:.82rem}
 @media(prefers-reduced-motion:reduce){.wd *,.wd::before,.wd::after,.wd-bgfx::after{animation:none!important;transition:none!important}.wd-spark polyline{stroke-dashoffset:0!important}}
@@ -162,6 +165,9 @@
                 <button type="button" class="wd-tab {{ $tab === $key ? 'on' : '' }}" wire:click="setTab('{{ $key }}')">{{ $label }} <b>{{ $counts[$key] }}</b></button>
             @endforeach
         </div>
+        @if (trim($search) !== '')
+            <span class="wd-found">{{ __('bikube.worker_docs.results_count', ['count' => $docs->count()]) }}</span>
+        @endif
     </div>
 
     <div class="wd-layout">
@@ -277,8 +283,9 @@
     </div>
 
     @if ($modal !== '' && $sel)
-        <div class="wd-modal" wire:click.self="closeModal">
-            <div class="wd-modal-card">
+        {{-- x-on: (not @) — morphed-in elements lose @-shorthand attributes --}}
+        <div class="wd-modal" wire:click.self="closeModal" x-data x-on:keydown.escape.window="$wire.closeModal()" role="dialog" aria-modal="true">
+            <div class="wd-modal-card" x-init="$nextTick(() => $el.querySelector('textarea, input, select')?.focus())">
                 @if ($modal === 'approve')
                     <h3>{{ __('bikube.worker_docs.act_approve') }}</h3>
                     <p>{{ __('bikube.worker_docs.approve_desc') }}</p>
@@ -346,6 +353,23 @@
                 if (f / ((performance.now() - t0) / 1000) < 32) root.classList.add('wb-lite');
             })();
         }, 2200);
+    })();
+    </script>
+
+    <script>
+    (function () {
+        if (window.__wdUx) return; window.__wdUx = 1;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        document.querySelectorAll('.wd-tile-n').forEach(function (el) {
+            var target = parseInt(el.textContent.trim(), 10);
+            if (!target || target < 1) return;
+            var t0 = performance.now(), dur = 800;
+            requestAnimationFrame(function step(t) {
+                var k = Math.min((t - t0) / dur, 1);
+                el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+                if (k < 1) requestAnimationFrame(step);
+            });
+        });
     })();
     </script>
 </div>

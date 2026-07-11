@@ -151,16 +151,16 @@ body {
     background: transparent;
     box-shadow: none;
     scrollbar-width: thin;
-    scrollbar-color: rgba(34, 229, 138, 0.32) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
 }
 
 .bkb-top-module-nav__bar::-webkit-scrollbar {
-    height: 0.28rem;
+    height: 0.18rem;
 }
 
 .bkb-top-module-nav__bar::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: rgba(34, 229, 138, 0.32);
+    background: rgba(148, 163, 184, 0.28);
 }
 
 .bkb-top-module-nav__link,
