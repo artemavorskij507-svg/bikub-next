@@ -38,6 +38,10 @@ class ListWorkerDocuments extends Page
 
     public string $mSummary = '';
 
+    private ?array $countsCache = null;
+
+    private ?array $statsCache = null;
+
     public function mount(): void
     {
         abort_unless(WorkerDocumentResource::canAccess(), 403);
@@ -83,10 +87,11 @@ class ListWorkerDocuments extends Page
         return WorkerDocument::query()
             ->with(['application', 'media'])
             ->when(trim($this->search) !== '', function ($q) {
+                // "ilike": PostgreSQL "like" is case-sensitive; search must not be.
                 $s = '%'.trim($this->search).'%';
                 $q->where(function ($q) use ($s) {
-                    $q->where('document_type', 'like', $s)
-                        ->orWhereHas('application', fn ($a) => $a->where('name', 'like', $s)->orWhere('email', 'like', $s));
+                    $q->where('document_type', 'ilike', $s)
+                        ->orWhereHas('application', fn ($a) => $a->where('name', 'ilike', $s)->orWhere('email', 'ilike', $s));
                 });
             })
             ->when($this->tab === 'review', fn ($q) => $q->where('status', 'submitted'))
@@ -99,38 +104,72 @@ class ListWorkerDocuments extends Page
 
     public function tabCounts(): array
     {
-        $base = fn () => WorkerDocument::query();
+        if ($this->countsCache !== null) {
+            return $this->countsCache;
+        }
 
-        return [
-            'all' => $base()->count(),
-            'review' => $base()->where('status', 'submitted')->count(),
-            'requested' => $base()->where('status', 'pending')->count(),
-            'approved' => $base()->where('status', 'approved')->count(),
-            'issues' => $base()->whereIn('status', ['rejected', 'expired'])->count(),
+        // One aggregate query instead of five separate count() round-trips.
+        $r = WorkerDocument::query()->toBase()->selectRaw("
+            count(*) as c_all,
+            sum(case when status = 'submitted' then 1 else 0 end) as c_review,
+            sum(case when status = 'pending' then 1 else 0 end) as c_requested,
+            sum(case when status = 'approved' then 1 else 0 end) as c_approved,
+            sum(case when status in ('rejected','expired') then 1 else 0 end) as c_issues
+        ")->first();
+
+        return $this->countsCache = [
+            'all' => (int) ($r->c_all ?? 0),
+            'review' => (int) ($r->c_review ?? 0),
+            'requested' => (int) ($r->c_requested ?? 0),
+            'approved' => (int) ($r->c_approved ?? 0),
+            'issues' => (int) ($r->c_issues ?? 0),
         ];
     }
 
     public function stats(): array
     {
-        $spark = function (\Closure $scope): array {
-            $rows = $scope(WorkerDocument::query())
-                ->where('created_at', '>=', now()->subDays(6)->startOfDay())
-                ->selectRaw('date(created_at) as d, count(*) as c')
-                ->groupBy('d')->pluck('c', 'd');
+        if ($this->statsCache !== null) {
+            return $this->statsCache;
+        }
+
+        $counts = $this->tabCounts();
+
+        // One grouped query for all status sparklines instead of one per tile.
+        $rows = WorkerDocument::query()->toBase()
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->selectRaw('date(created_at) as d, status, count(*) as c')
+            ->groupBy('d', 'status')->get();
+
+        $series = function (array $statuses) use ($rows): array {
+            $byDate = [];
+            foreach ($rows as $row) {
+                if (in_array($row->status, $statuses, true)) {
+                    $byDate[$row->d] = ($byDate[$row->d] ?? 0) + (int) $row->c;
+                }
+            }
             $out = [];
             for ($i = 6; $i >= 0; $i--) {
-                $out[] = (int) ($rows[now()->subDays($i)->toDateString()] ?? 0);
+                $out[] = (int) ($byDate[now()->subDays($i)->toDateString()] ?? 0);
             }
 
             return $out;
         };
 
-        return [
-            ['key' => 'review', 'label' => __('bikube.worker_docs.tile_review'), 'value' => WorkerDocument::where('status', 'submitted')->count(), 'spark' => $spark(fn ($q) => $q->where('status', 'submitted')), 'h' => '#0b7cff', 'h2' => '#003b95'],
-            ['key' => 'requested', 'label' => __('bikube.worker_docs.tile_requested'), 'value' => WorkerDocument::where('status', 'pending')->count(), 'spark' => $spark(fn ($q) => $q->where('status', 'pending')), 'h' => '#ffb020', 'h2' => '#5a3100'],
-            ['key' => 'approved', 'label' => __('bikube.worker_docs.tile_approved'), 'value' => WorkerDocument::where('status', 'approved')->count(), 'spark' => $spark(fn ($q) => $q->where('status', 'approved')), 'h' => '#33e26f', 'h2' => '#053d1d'],
-            ['key' => 'issues', 'label' => __('bikube.worker_docs.tile_issues'), 'value' => WorkerDocument::whereIn('status', ['rejected', 'expired'])->count(), 'spark' => $spark(fn ($q) => $q->whereIn('status', ['rejected', 'expired'])), 'h' => '#ff3d75', 'h2' => '#5b1028'],
-            ['key' => 'evidence', 'label' => __('bikube.worker_docs.tile_evidence'), 'value' => WorkerDocument::whereHas('media')->count(), 'spark' => $spark(fn ($q) => $q->whereHas('media')), 'h' => '#00e5ff', 'h2' => '#003f52'],
+        $evidenceRows = WorkerDocument::query()->whereHas('media')
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->selectRaw('date(created_at) as d, count(*) as c')
+            ->groupBy('d')->pluck('c', 'd');
+        $evidenceSpark = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $evidenceSpark[] = (int) ($evidenceRows[now()->subDays($i)->toDateString()] ?? 0);
+        }
+
+        return $this->statsCache = [
+            ['key' => 'review', 'label' => __('bikube.worker_docs.tile_review'), 'value' => $counts['review'], 'spark' => $series(['submitted']), 'h' => '#0b7cff', 'h2' => '#003b95'],
+            ['key' => 'requested', 'label' => __('bikube.worker_docs.tile_requested'), 'value' => $counts['requested'], 'spark' => $series(['pending']), 'h' => '#ffb020', 'h2' => '#5a3100'],
+            ['key' => 'approved', 'label' => __('bikube.worker_docs.tile_approved'), 'value' => $counts['approved'], 'spark' => $series(['approved']), 'h' => '#33e26f', 'h2' => '#053d1d'],
+            ['key' => 'issues', 'label' => __('bikube.worker_docs.tile_issues'), 'value' => $counts['issues'], 'spark' => $series(['rejected', 'expired']), 'h' => '#ff3d75', 'h2' => '#5b1028'],
+            ['key' => 'evidence', 'label' => __('bikube.worker_docs.tile_evidence'), 'value' => WorkerDocument::whereHas('media')->count(), 'spark' => $evidenceSpark, 'h' => '#00e5ff', 'h2' => '#003f52'],
         ];
     }
 
@@ -147,6 +186,29 @@ class ListWorkerDocuments extends Page
         $label = __($key);
 
         return $label === $key ? str((string) $type)->replace('_', ' ')->title()->toString() : $label;
+    }
+
+    /** Never render a raw "bikube." key: fall back to humanized value for historical free-form states. */
+    public static function complianceLabel(?string $value): string
+    {
+        if (blank($value)) {
+            return __('bikube.worker_docs.not_evaluated');
+        }
+        $key = 'bikube.worker_docs.c_'.$value;
+        $label = __($key);
+
+        return $label === $key ? str((string) $value)->replace('_', ' ')->ucfirst()->toString() : $label;
+    }
+
+    public static function riskLabel(?string $value): string
+    {
+        if (blank($value)) {
+            return __('bikube.worker_docs.not_evaluated');
+        }
+        $key = 'bikube.worker_docs.r_'.$value;
+        $label = __($key);
+
+        return $label === $key ? str((string) $value)->replace('_', ' ')->ucfirst()->toString() : $label;
     }
 
     public static function statusHex(?string $status): array
@@ -172,6 +234,10 @@ class ListWorkerDocuments extends Page
             $fn();
             $this->modal = '';
             $this->modalText = '';
+            // Keep list and detail consistent: if the action moved the document
+            // out of the current tab filter, advance selection to the next visible item.
+            $this->countsCache = $this->statsCache = null;
+            $this->ensureSelectionVisible();
             Notification::make()->title(__('bikube.worker_board.n_done'))->success()->send();
         } catch (ValidationException $e) {
             Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
@@ -182,6 +248,11 @@ class ListWorkerDocuments extends Page
     {
         $doc = $this->selected();
         if (! $doc) {
+            return;
+        }
+        if (trim($this->mExpires) !== '' && ! preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($this->mExpires))) {
+            Notification::make()->title(__('bikube.worker_docs.n_bad_date'))->danger()->send();
+
             return;
         }
         $this->runAction(fn () => app(WorkerDocumentReviewService::class)->approve($doc, auth()->user(), [
@@ -258,15 +329,19 @@ class ListWorkerDocuments extends Page
             $out = fopen('php://output', 'w');
             fputcsv($out, ['ID', __('bikube.worker_docs.csv_applicant'), __('bikube.worker_docs.csv_type'), __('bikube.worker_docs.csv_status'), __('bikube.worker_docs.csv_required'), __('bikube.worker_docs.csv_evidence'), __('bikube.worker_docs.csv_compliance'), __('bikube.worker_docs.csv_risk'), __('bikube.worker_docs.csv_expires'), __('bikube.worker_docs.csv_updated')]);
             foreach ($rows as $d) {
+                $applicant = $d->application?->name.' <'.($d->application?->email ?? '—').'>';
+                if (preg_match('/^[=+\-@]/', $applicant)) {
+                    $applicant = "'".$applicant; // spreadsheet formula-injection guard
+                }
                 fputcsv($out, [
                     $d->id,
-                    $d->application?->name.' <'.($d->application?->email ?? '—').'>',
+                    $applicant,
                     self::docTypeLabel($d->document_type),
                     __('bikube.worker_docs.st_'.$d->status),
                     $d->required ? '1' : '0',
                     $d->hasMedia('worker_documents') ? '1' : '0',
-                    (string) $d->compliance_status,
-                    (string) $d->risk_level,
+                    filled($d->compliance_status) ? self::complianceLabel($d->compliance_status) : '',
+                    filled($d->risk_level) ? self::riskLabel($d->risk_level) : '',
                     $d->expires_at?->toDateString() ?? '',
                     $d->updated_at?->toDateTimeString() ?? '',
                 ]);

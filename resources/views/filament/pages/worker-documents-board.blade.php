@@ -118,13 +118,16 @@
 .wd-modal-card select option{background:#0b1426;color:#e2e8f0}
 .wd-modal-foot{display:flex;justify-content:flex-end;gap:.5rem}
 .wd-empty{display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:3rem 1rem;color:var(--muted);font-size:.82rem}
-@media(prefers-reduced-motion:reduce){.wd *,.wd::before,.wd::after,.wd-bgfx::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.wd *,.wd::before,.wd::after,.wd-bgfx::after{animation:none!important;transition:none!important}.wd-spark polyline{stroke-dashoffset:0!important}}
 .wb-lite .wd-bar::after,.wb-lite .wd-live i,.wb-lite .wd-dot.pulse{animation:none}
+.wb-lite .wd-spark polyline{animation:none;stroke-dashoffset:0}
+.wb-lite .wd-enter,.wb-lite .wd-fadein{animation:none}
 </style>
 
 <div class="dark:block hidden wd-bgfx" aria-hidden="true"></div>
 
-<div class="wd" wire:poll.60s>
+{{-- Poll only while no modal is open: a background refresh must never re-render under a dialog the admin is typing in. --}}
+<div class="wd" @if ($modal === '') wire:poll.60s @endif>
     <div class="wd-head wd-enter">
         <div>
             <h1>{{ __('bikube.worker_docs.title') }}</h1>
@@ -226,8 +229,8 @@
                     <div class="wd-sec" style="margin-bottom:.5rem">{{ __('bikube.worker_docs.sec_details') }}</div>
                     <dl class="wd-meta" style="margin:0">
                         <div><dt>{{ __('bikube.worker_docs.f_required') }}</dt><dd>{{ $sel->required ? __('bikube.worker_board.doc_required') : __('bikube.worker_board.doc_optional') }}</dd></div>
-                        <div><dt>{{ __('bikube.worker_docs.f_compliance') }}</dt><dd>{{ filled($sel->compliance_status) ? __('bikube.worker_docs.c_'.$sel->compliance_status) : __('bikube.worker_docs.not_evaluated') }}</dd></div>
-                        <div><dt>{{ __('bikube.worker_docs.f_risk') }}</dt><dd>{{ filled($sel->risk_level) ? __('bikube.worker_docs.r_'.$sel->risk_level) : __('bikube.worker_docs.not_evaluated') }}</dd></div>
+                        <div><dt>{{ __('bikube.worker_docs.f_compliance') }}</dt><dd>{{ $B::complianceLabel($sel->compliance_status) }}</dd></div>
+                        <div><dt>{{ __('bikube.worker_docs.f_risk') }}</dt><dd>{{ $B::riskLabel($sel->risk_level) }}</dd></div>
                         <div><dt>{{ __('bikube.worker_docs.f_expires') }}</dt><dd>{{ $sel->expires_at?->translatedFormat('j M Y') ?? '—' }}</dd></div>
                         <div><dt>{{ __('bikube.worker_docs.f_reviewed') }}</dt><dd>{{ $sel->reviewed_at ? $sel->reviewed_at->translatedFormat('j M Y H:i') : '—' }}</dd></div>
                         <div><dt>{{ __('bikube.worker_docs.f_updated') }}</dt><dd>{{ $sel->updated_at?->translatedFormat('j M Y H:i') }}</dd></div>
@@ -279,9 +282,9 @@
                 @if ($modal === 'approve')
                     <h3>{{ __('bikube.worker_docs.act_approve') }}</h3>
                     <p>{{ __('bikube.worker_docs.approve_desc') }}</p>
-                    <label>{{ __('bikube.worker_docs.f_note') }} *<textarea rows="3" wire:model="modalText"></textarea></label>
+                    <label>{{ __('bikube.worker_docs.f_note') }} *<textarea rows="3" wire:model.live.debounce.300ms="modalText"></textarea></label>
                     <label>{{ __('bikube.worker_docs.f_compliance') }}
-                        <select wire:model="mCompliance">
+                        <select wire:model.live="mCompliance">
                             <option value="controlled_pilot_verified">{{ __('bikube.worker_docs.c_controlled_pilot_verified') }}</option>
                             <option value="verified">{{ __('bikube.worker_docs.c_verified') }}</option>
                             <option value="needs_legal_review">{{ __('bikube.worker_docs.c_needs_legal_review') }}</option>
@@ -289,13 +292,13 @@
                         </select>
                     </label>
                     <label>{{ __('bikube.worker_docs.f_risk') }}
-                        <select wire:model="mRisk">
+                        <select wire:model.live="mRisk">
                             <option value="low">{{ __('bikube.worker_docs.r_low') }}</option>
                             <option value="medium">{{ __('bikube.worker_docs.r_medium') }}</option>
                             <option value="high">{{ __('bikube.worker_docs.r_high') }}</option>
                         </select>
                     </label>
-                    <label>{{ __('bikube.worker_docs.f_expires_opt') }}<input type="date" wire:model="mExpires" /></label>
+                    <label>{{ __('bikube.worker_docs.f_expires_opt') }}<input type="date" wire:model.live="mExpires" /></label>
                     <div class="wd-modal-foot">
                         <button type="button" class="wd-btn" wire:click="closeModal">{{ __('bikube.worker_board.m_cancel') }}</button>
                         <button type="button" class="wd-btn ok" wire:click="actApprove" wire:loading.attr="disabled">{{ __('bikube.worker_board.m_confirm') }}</button>
@@ -303,7 +306,7 @@
                 @elseif ($modal === 'reject' || $modal === 'replace')
                     <h3>{{ $modal === 'reject' ? __('bikube.worker_docs.act_reject') : __('bikube.worker_docs.act_replace') }}</h3>
                     <p>{{ $modal === 'reject' ? __('bikube.worker_docs.reject_desc') : __('bikube.worker_docs.replace_desc') }}</p>
-                    <label>{{ __('bikube.worker_board.m_reason_required') }}<textarea rows="4" wire:model="modalText"></textarea></label>
+                    <label>{{ __('bikube.worker_board.m_reason_required') }}<textarea rows="4" wire:model.live.debounce.300ms="modalText"></textarea></label>
                     <div class="wd-modal-foot">
                         <button type="button" class="wd-btn" wire:click="closeModal">{{ __('bikube.worker_board.m_cancel') }}</button>
                         <button type="button" class="wd-btn bad" wire:click="{{ $modal === 'reject' ? 'actReject' : 'actReplace' }}" wire:loading.attr="disabled">{{ __('bikube.worker_board.m_confirm') }}</button>
@@ -311,16 +314,16 @@
                 @elseif ($modal === 'notrequired')
                     <h3>{{ __('bikube.worker_docs.act_not_required') }}</h3>
                     <p>{{ __('bikube.worker_docs.not_required_desc') }}</p>
-                    <label>{{ __('bikube.worker_board.m_reason_required') }}<textarea rows="4" wire:model="modalText"></textarea></label>
+                    <label>{{ __('bikube.worker_board.m_reason_required') }}<textarea rows="4" wire:model.live.debounce.300ms="modalText"></textarea></label>
                     <div class="wd-modal-foot">
                         <button type="button" class="wd-btn" wire:click="closeModal">{{ __('bikube.worker_board.m_cancel') }}</button>
                         <button type="button" class="wd-btn warn" wire:click="actNotRequired" wire:loading.attr="disabled">{{ __('bikube.worker_board.m_confirm') }}</button>
                     </div>
                 @elseif ($modal === 'ticket')
                     <h3>{{ __('bikube.worker_docs.act_ticket') }}</h3>
-                    <label>{{ __('bikube.worker_docs.t_subject') }} *<input type="text" wire:model="mSubject" /></label>
-                    <label>{{ __('bikube.worker_docs.t_summary') }}<textarea rows="2" wire:model="mSummary"></textarea></label>
-                    <label>{{ __('bikube.worker_docs.t_internal_note') }}<textarea rows="2" wire:model="modalText"></textarea></label>
+                    <label>{{ __('bikube.worker_docs.t_subject') }} *<input type="text" wire:model.live.debounce.300ms="mSubject" /></label>
+                    <label>{{ __('bikube.worker_docs.t_summary') }}<textarea rows="2" wire:model.live.debounce.300ms="mSummary"></textarea></label>
+                    <label>{{ __('bikube.worker_docs.t_internal_note') }}<textarea rows="2" wire:model.live.debounce.300ms="modalText"></textarea></label>
                     <div class="wd-modal-foot">
                         <button type="button" class="wd-btn" wire:click="closeModal">{{ __('bikube.worker_board.m_cancel') }}</button>
                         <button type="button" class="wd-btn ok" wire:click="actTicket" wire:loading.attr="disabled">{{ __('bikube.worker_board.m_confirm') }}</button>
@@ -329,5 +332,21 @@
             </div>
         </div>
     @endif
+
+    <script>
+    (function () {
+        if (window.__wdFx) return; window.__wdFx = 1;
+        var root = document.documentElement; /* survives Livewire morphs, matches .wb-lite .wd-* rules */
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { root.classList.add('wb-lite'); return; }
+        setTimeout(function () {
+            var f = 0, t0 = performance.now();
+            (function probe() {
+                f++;
+                if (performance.now() - t0 < 1100) return requestAnimationFrame(probe);
+                if (f / ((performance.now() - t0) / 1000) < 32) root.classList.add('wb-lite');
+            })();
+        }, 2200);
+    })();
+    </script>
 </div>
 </x-filament-panels::page>
