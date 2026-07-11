@@ -44,7 +44,7 @@
   <div style="position:absolute;bottom:0;left:0;right:0;height:35px;background:linear-gradient(to top,rgba(0,40,80,.8),transparent);z-index:1;filter:blur(1px)"></div>
   <div class="bkb-hero-content">
     <h1 class="bkb-hero-greeting">Здравствуйте, {{ $firstName }}!</h1>
-    <p class="bkb-hero-sub">Ваши заказы, платежи и поддержка — всё в одном месте. Narvik, Norway</p>
+    <p class="bkb-hero-sub">Ваши заказы, документы и поддержка — в одном месте. Зона запуска: Narvik / Ballangen.</p>
     <div class="bkb-hero-actions">
       <a href="/" class="btn-primary">+ Новый заказ</a>
       @if($activeOrder)
@@ -246,7 +246,7 @@
         <div class="bkb-premium-icon">✦</div>
         <div style="flex:1">
           <div class="bkb-premium-title">BiKuBe Client OS</div>
-          <div class="bkb-premium-text">Заказ, оплата, GPS, proof и поддержка — в одном защищённом коридоре.</div>
+          <div class="bkb-premium-text">Заказ, подтверждение выполнения и поддержка — в одном защищённом кабинете.</div>
         </div>
         <a href="{{ route('account.orders.index') }}" class="btn-primary btn-sm">Открыть OS</a>
       </div>

@@ -156,6 +156,7 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::get("/settings", [AccountSettingsController::class, "index"])->name("settings.index");
     Route::get("/security", [AccountSecurityController::class, "index"])->name("security.index");
     Route::get("/notifications", [AccountNotificationController::class, "index"])->name("notifications.index");
+    Route::get('/rewards', \App\Http\Controllers\AccountRewardsController::class)->name('rewards.index');
     Route::get('/rewards/referrals', [\App\Http\Controllers\AccountRewardsReferralsController::class, 'index'])->name('rewards.referrals');
     Route::get('/rewards/loyalty', [\App\Http\Controllers\AccountRewardsLoyaltyController::class, 'index'])->name('rewards.loyalty');
     Route::get('/rewards/coupons', [\App\Http\Controllers\AccountRewardsCouponsController::class, 'index'])->name('rewards.coupons');

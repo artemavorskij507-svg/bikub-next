@@ -69,6 +69,10 @@
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-orders"/></svg></span>
           <span class="bkb-nav-text">Мои заказы</span>
         </a>
+        <a href="{{ route('account.rewards.index') }}" class="bkb-nav-item {{ str_starts_with($currentRoute, 'account.rewards') ? 'active' : '' }}">
+          <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span>
+          <span class="bkb-nav-text">Награды</span>
+        </a>
         <a href="/" class="bkb-nav-item">
           <span class="bkb-nav-icon"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span>
           <span class="bkb-nav-text">Новый заказ</span>
@@ -118,7 +122,7 @@
       <div class="bkb-sidebar-avatar">{{ $userInitial }}</div>
       <div class="bkb-sidebar-user-info">
         <div class="bkb-sidebar-user-name">{{ $userName }}</div>
-        <div class="bkb-sidebar-user-location">Narvik, Norway</div>
+        <div class="bkb-sidebar-user-location">Launch area: Narvik / Ballangen</div>
       </div>
       <form method="POST" action="{{ route('logout') }}" style="margin:0">
         @csrf
@@ -139,7 +143,7 @@
       <div class="bkb-topbar-right">
         <div class="bkb-location-pill">
           <svg viewBox="0 0 24 24" width="13" height="13"><use href="#i-pin"/></svg>
-          <span>Narvik, Norway</span>
+          <span>Narvik / Ballangen launch area</span>
         </div>
         <a href="{{ route('account.notifications.index') }}" class="bkb-bell" aria-label="Уведомления">
           <svg viewBox="0 0 24 24" width="16" height="16"><use href="#i-bell"/></svg>
@@ -185,8 +189,8 @@
   <a href="{{ route('account.support.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-support"/></svg></span><span>Поддержка</span>
   </a>
-  <a href="{{ route('account.billing.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.billing') ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><span>Платежи</span>
+  <a href="{{ route('account.rewards.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.rewards') ? 'active' : '' }}">
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><span>Награды</span>
   </a>
   <button type="button" class="bkb-mnav-item" id="bkb-mnav-more">
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></span><span>Ещё</span>
