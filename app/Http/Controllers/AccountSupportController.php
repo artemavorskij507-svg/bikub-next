@@ -45,6 +45,7 @@ class AccountSupportController extends Controller
             'subject' => 'required|string|max:255',
             'summary' => 'required|string|max:5000',
             'order_id' => 'nullable|integer',
+            'category' => 'required|string|in:order_issue,delivery_issue,payment_issue,customer_question,account_access,other',
         ]);
         $order = filled($data['order_id'] ?? null)
             ? Order::query()->where('customer_id', $request->user()->id)->findOrFail($data['order_id'])
@@ -54,7 +55,7 @@ class AccountSupportController extends Controller
             'summary' => $data['summary'],
             'customer_id' => $request->user()->id,
             'order_id' => $order?->id,
-            'category' => $order ? 'order_issue' : 'customer_question',
+            'category' => $order ? 'order_issue' : $data['category'],
             'priority' => 'normal',
             'source' => 'account',
             'visibility' => 'customer_visible',

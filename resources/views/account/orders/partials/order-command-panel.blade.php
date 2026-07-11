@@ -58,7 +58,7 @@
       <h2 id="order-command-title">{{ $order->order_number }}</h2>
       <p>{{ $order->scenario?->title ?? $order->service_scenario_key }}</p>
     </div>
-    <div class="bkb-ocp-status {{ $isActive ? 'is-live' : 'is-closed' }}">
+    <div class="bkb-ocp-status {{ $isActive ? 'is-active' : 'is-closed' }}">
       <span></span>
       {{ $statusLabel ?? str($sv)->replace('_',' ')->title() }}
     </div>
@@ -68,7 +68,7 @@
     <div class="bkb-ocp-map bkb-ocp-map-live" aria-label="{{ $t('map.label') }}">
       @if($hasGps)
         <div id="bkb-command-map" class="bkb-command-map"></div>
-        <div class="bkb-map-live-badge">{{ $pingFresh ? '● REAL GPS' : 'GPS CHECK' }}</div>
+        <div class="bkb-map-live-badge">{{ $pingFresh ? $t('map.real_gps') : $t('map.gps_check') }}</div>
         <div class="map-pulse" id="command-map-loading">
           <span>⌖</span>
           <span>{{ $t('map.checking_gps') }}</span>
@@ -77,11 +77,11 @@
         <div style="min-height:230px;display:grid;place-items:center;padding:1rem;text-align:center;background:var(--bg3)">
           <div>
             <div style="font-size:1.45rem;margin-bottom:.4rem" aria-hidden="true">⌖</div>
-            <strong style="display:block;margin-bottom:.25rem">Трекинг не активен</strong>
+            <strong style="display:block;margin-bottom:.25rem">{{ $t('map.inactive') }}</strong>
             <span style="display:block;color:var(--muted);font-size:.8rem;max-width:360px">{{ $trackingTruth }}</span>
           </div>
         </div>
-        <div class="bkb-map-live-badge">NOT LIVE</div>
+        <div class="bkb-map-live-badge">{{ $t('map.not_live') }}</div>
       @endif
     </div>
 
@@ -92,19 +92,20 @@
           <span>{{ $t('now.label') }}</span>
           <strong>{{ $nowTitle }}</strong>
           <p>{{ $nowText }}</p>
-          <small id="gps-age">{{ $hasGps ? $t('map.awaiting_real_ping') : $t('map.dispatcher_estimate') }}</small>
+          <small id="gps-age">{{ $hasGps ? $t('map.awaiting_real_ping') : $t('map.no_estimate') }}</small>
         </div>
       </div>
 
-      <div class="bkb-ocp-timeline" aria-label="{{ $t('steps.aria') }}">
+      <ol class="bkb-ocp-timeline" aria-label="{{ $t('steps.aria') }}">
         @foreach($commandSteps as $i => $step)
           @php $state = $i < $commandIndex ? 'done' : ($i === $commandIndex ? 'current' : 'pending'); @endphp
-          <div class="bkb-ocp-step {{ $state }}">
+          <li class="bkb-ocp-step {{ $state }}" @if($state === 'current') aria-current="step" @endif>
             <i>{{ $step['icon'] }}</i>
             <b>{{ $step['label'] }}</b>
-          </div>
+            <span class="sr-only">{{ $t("steps.state_$state") }}</span>
+          </li>
         @endforeach
-      </div>
+      </ol>
     </div>
   </div>
 

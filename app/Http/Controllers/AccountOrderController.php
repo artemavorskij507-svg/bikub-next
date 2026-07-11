@@ -13,7 +13,7 @@ class AccountOrderController extends Controller
         return view('account.orders.index', [
             'orders' => $request->user()
                 ->customerOrders()
-                ->with(['scenario', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents'])
+                ->with(['scenario', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents', 'completionProofs'])
                 ->latest()
                 ->get(),
         ]);
@@ -32,7 +32,9 @@ class AccountOrderController extends Controller
                 'dispatchEvents',
                 'items',
                 'completionProofs.events',
-                'supportTickets' => fn ($query) => $query->where('customer_id', $request->user()->id),
+                'supportTickets' => fn ($query) => $query
+                    ->where('customer_id', $request->user()->id)
+                    ->where('visibility', 'customer_visible'),
                 'billingDocuments' => fn ($query) => $query->whereIn('status', ['issued', 'paid', 'refunded']),
             ]),
         ]);

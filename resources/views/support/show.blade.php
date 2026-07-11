@@ -40,7 +40,7 @@ $isWorker = ($portal ?? 'account') === 'worker';
 .reply-form textarea{width:100%;border:1px solid var(--line);border-radius:11px;background:rgba(4,12,23,.75);color:var(--text);padding:.75rem;font-family:inherit;font-size:.86rem;resize:vertical;min-height:90px;box-sizing:border-box;transition:border-color .2s}
 .reply-form textarea:focus{outline:none;border-color:rgba(var(--brand-rgb),.4)}
 .send-btn{display:inline-flex;align-items:center;gap:.5rem;margin-top:.6rem;padding:.62rem 1.2rem;border-radius:10px;border:1px solid rgba(var(--brand-rgb),.45);background:linear-gradient(135deg,var(--brand-a),var(--brand-b));color:#fff;font-weight:950;font-size:.86rem;cursor:pointer}
-@media(max-width:900px){.ticket-shell{grid-template-columns:1fr}.ticket-detail-panel{display:none}}
+@media(max-width:900px){.ticket-shell{grid-template-columns:1fr}.ticket-main{order:1}.ticket-detail-panel{display:grid;order:2}}
 </style>
 
 @php
@@ -143,6 +143,10 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                 <div class="kv-row"><span style="color:var(--muted)">Обновлён</span><span style="font-size:.76rem">{{ $ticket->updated_at->diffForHumans() }}</span></div>
                 @endif
                 <div class="kv-row"><span style="color:var(--muted)">Сообщений</span><strong>{{ $ticket->messages->count() }}</strong></div>
+                <div class="kv-row"><span style="color:var(--muted)">Категория</span><strong style="font-size:.76rem">{{ str($ticket->category ?? 'other')->replace('_', ' ')->title() }}</strong></div>
+                @if($ticket->resolved_at)
+                <div class="kv-row"><span style="color:var(--muted)">Решение зафиксировано</span><span style="font-size:.76rem">{{ $ticket->resolved_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
+                @endif
             </div>
         </div>
         @if($ticket->summary)

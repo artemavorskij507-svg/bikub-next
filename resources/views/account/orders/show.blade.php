@@ -1,7 +1,9 @@
 @extends('layouts.account-shell')
 @section('title', $order->order_number)
 @push('styles')
+@if(in_array($order->status->value, ['accepted','in_progress'], true))
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+@endif
 <style>
 .bkb-map-live {
   height: 260px;
@@ -58,7 +60,7 @@
   $proofWorkerId = $completionProof?->worker_id ?? $completionProof?->user_id ?? null;
   $msgs = [
     'submitted'   => 'Ваш заказ получен и обрабатывается диспетчером BiKuBe.',
-    'accepted'    => 'Курьер назначен и принял заказ. Скоро начнётся выполнение.',
+    'accepted'    => 'Заказ принят в работу. Проверяйте подтверждённое назначение ниже.',
     'in_progress' => 'Курьер выполняет ваш заказ.',
     'completed'   => 'Заказ выполнен! Спасибо за использование BiKuBe!',
     'cancelled'   => 'Этот заказ был отменён.',
@@ -67,18 +69,19 @@
     ['key'=>'submitted',   'label'=>'Принят',    'desc'=>'Заказ получен'],
     ['key'=>'accepted',    'label'=>'Назначен',   'desc'=>'Курьер назначен'],
     ['key'=>'in_progress', 'label'=>'В пути',    'desc'=>'Выполняется'],
-    ['key'=>'completed',   'label'=>'Доставлен',  'desc'=>'Выполнено'],
+    ['key'=>'completed',   'label'=>'Завершён',  'desc'=>'Операционно выполнено'],
   ];
-  $hasGps = in_array($sv, ['accepted','in_progress']);
+  $hasGps = in_array($sv, ['accepted','in_progress'], true);
   $latestPing = $aa?->assigned_user_id
     ? $order->workerLocationPings()->where('user_id', $aa->assigned_user_id)->latest('created_at')->first()
     : null;
   $pingAge = $latestPing?->created_at ? now()->diffInSeconds($latestPing->created_at) : null;
   $pingFresh = $pingAge !== null && $pingAge < 120;
+  $hasGps = $hasGps && $aa && $latestPing && $pingFresh;
   $paymentValue = $order->payment_status?->value ?? $order->payment_status;
   $statusLabel = match($sv) {
     'submitted' => 'Ожидает диспетчера',
-    'accepted' => 'Курьер назначен',
+    'accepted' => 'Принят в работу',
     'in_progress' => 'Выполняется',
     'completed' => 'Выполнен',
     'cancelled' => 'Отменён',
@@ -195,8 +198,8 @@
     <div class="bkb-section-title" style="margin-bottom:.75rem">Детали заказа</div>
     <div class="bkb-kv"><span class="bkb-kv-key">Услуга</span><span class="bkb-kv-val">{{ $order->scenario?->title ?? $order->service_scenario_key }}</span></div>
     <div class="bkb-kv"><span class="bkb-kv-key">Номер</span><span class="bkb-kv-val">{{ $order->order_number }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Создан</span><span class="bkb-kv-val">{{ $order->created_at?->format('d M Y, H:i') }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Стоимость</span><span class="bkb-kv-val">{{ $latestQuote?->total ? number_format((float)$latestQuote->total,2).' NOK' : 'По согласованию' }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">Создан</span><span class="bkb-kv-val">{{ $order->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">Стоимость</span><span class="bkb-kv-val">{{ $latestQuote?->total ? Illuminate\Support\Number::currency((float)$latestQuote->total, in: 'NOK', locale: app()->getLocale()) : 'По согласованию' }}</span></div>
     <div class="bkb-kv"><span class="bkb-kv-key">Оплата</span><span class="bkb-kv-val" style="color:{{ $paymentValue === 'reserved' ? 'var(--green)' : 'var(--muted)' }}">{{ $paymentValue === 'reserved' ? '✓ Зарезервировано — списание только после проверки' : str($paymentValue ?? 'В ожидании')->replace('_',' ')->title() }}</span></div>
     @if($paymentValue === 'reserved')
     <div style="margin:-.35rem 0 .45rem;color:var(--muted);font-size:.74rem">Средства только зарезервированы, не списаны. Списание выполняется отдельно после проверки BiKuBe.</div>
@@ -236,6 +239,7 @@
 @endif
 
 @push('scripts')
+@if($hasGps)
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function() {
@@ -280,5 +284,6 @@
   poll(); const interval = setInterval(poll, 10000); document.addEventListener('visibilitychange', () => { if (document.hidden) clearInterval(interval); });
 })();
 </script>
+@endif
 @endpush
 @endsection

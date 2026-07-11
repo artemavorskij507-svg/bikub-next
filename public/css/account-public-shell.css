@@ -265,6 +265,9 @@ body,button,input,textarea,select{font-family:'Inter',system-ui,sans-serif;-webk
   display: grid; place-items: center;
 }
 
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+ol.bkb-ocp-timeline{list-style:none;margin:0;padding:0}
+
 /* ── FLASH ── */
 .bkb-flash {
   padding: .65rem 1.5rem;
@@ -1293,6 +1296,12 @@ a .bkb-card:active, a.bkb-card:active { transform: translateY(0) scale(.995) }
 
 @media (max-width: 480px) {
   .shell-header nav a:not(:last-child) { display: none }
+  .shell-header { padding:.7rem 1rem }
+  .shell-main { min-height:auto;padding:.75rem 1rem 1rem;place-items:start center }
+  .shell-auth { padding:1rem;border-radius:16px }
+  .shell-auth > p { margin-bottom:.8rem;line-height:1.4 }
+  .shell-form { gap:.7rem }
+  .shell-footer { position:relative;z-index:0;padding:.55rem 1rem .8rem }
 }
 
 .shell-pw { position: relative; display: block }

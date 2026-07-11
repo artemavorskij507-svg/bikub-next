@@ -82,7 +82,7 @@ class OrderResource extends Resource
                         })
                         ->columnSpanFull(),
                     TextEntry::make('pilot_safety_rules')
-                        ->label('Pilot safety rules — Narvik/Ballangen only')
+                        ->label('Pilot safety rules — owner-approved commercial area only')
                         ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
                         ->columnSpanFull(),
                 ])->columns(1),
@@ -417,7 +417,7 @@ class OrderResource extends Resource
                         })
                         ->columnSpanFull(),
                     TextEntry::make('pilot_safety_rules')
-                        ->label('Pilot safety rules — Narvik/Ballangen only')
+                        ->label('Pilot safety rules — owner-approved commercial area only')
                         ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
                         ->columnSpanFull(),
                 ])->columns(1),
@@ -456,6 +456,31 @@ class OrderResource extends Resource
                 TextEntry::make('customer.email')->label('Owner email')->placeholder('Ownership not linked'),
                 TextEntry::make('account_visibility')->label('Account visibility')->state(fn (Order $record) => $record->customer_id ? 'Visible to linked account' : 'Admin-only'),
             ])->columns(2),
+            Section::make('Completion proof and customer decision')
+                ->description('Read-only operational truth. Worker completion never implies customer acceptance.')
+                ->schema([
+                    TextEntry::make('proof_status')->label('Latest proof status')
+                        ->state(fn (Order $record) => $record->completionProofs()->latest()->first()?->status ?? 'No proof submitted')->badge(),
+                    TextEntry::make('proof_submitted_at')->label('Proof submitted at')
+                        ->state(fn (Order $record) => $record->completionProofs()->latest()->first()?->submitted_at?->format('Y-m-d H:i:s') ?? 'Not submitted'),
+                    TextEntry::make('proof_worker')->label('Proof submitter')
+                        ->state(fn (Order $record) => $record->completionProofs()->latest()->first()?->worker?->name ?? 'Not recorded'),
+                    TextEntry::make('customer_decision')->label('Customer decision')
+                        ->state(function (Order $record): string {
+                            $proof = $record->completionProofs()->latest()->first();
+                            if (! $proof) return 'No proof — no customer decision';
+                            if ($proof->status === 'accepted') return 'Accepted separately by customer';
+                            if ($proof->status === 'disputed') return 'Disputed by customer — support/recovery required';
+                            return 'Customer decision pending';
+                        })->badge(),
+                    TextEntry::make('customer_decision_at')->label('Customer decision at')
+                        ->state(function (Order $record): string {
+                            $proof = $record->completionProofs()->latest()->first();
+                            return $proof?->accepted_at?->format('Y-m-d H:i:s')
+                                ?? $proof?->disputed_at?->format('Y-m-d H:i:s')
+                                ?? 'Not decided';
+                        }),
+                ])->columns(2),
             Section::make('Support')->description('Customer-linked support visibility follows the explicit order owner.')->schema([TextEntry::make('support_open')->label('Open tickets')->state(fn(Order $record)=>$record->supportTickets()->whereNotIn('status',['resolved','closed'])->count()),TextEntry::make('support_total')->label('Total tickets')->state(fn(Order $record)=>$record->supportTickets()->count()),TextEntry::make('support_latest')->label('Latest ticket')->state(fn(Order $record)=>optional($record->supportTickets()->first(),fn($t)=>$t->ticket_number.' · '.str($t->status)->replace('_',' ')->title().' · '.str($t->priority)->title().' · '.($t->assignee?->name??'Unassigned').' · '.($t->last_message_at?->diffForHumans()??'No messages'))??'No support tickets')->url(function(Order $record){$ticket=$record->supportTickets()->first();return $ticket?SupportTicketResource::getUrl('view',['record'=>$ticket]):null;}),TextEntry::make('support_all')->label('All linked tickets')->state(fn(Order $record)=>$record->supportTickets()->get()->map(fn($ticket)=>$ticket->ticket_number.' · '.str($ticket->status)->replace('_',' ')->title())->join(' | ')?:'No support tickets')])->columns(2),
             Section::make('Latest worker location')
                 ->description('Read-only Leaflet map from the latest real worker_location_pings record.')

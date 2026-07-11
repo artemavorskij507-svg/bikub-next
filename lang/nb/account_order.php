@@ -1,9 +1,38 @@
 <?php
+
 return [
-'kicker'=>'BiKuBe Order Command Panel',
-'steps'=>['aria'=>'Жизненный цикл заказа','created'=>'Создан','dispatcher'=>'Диспетчер','courier'=>'Курьер','en_route'=>'В пути','proof'=>'Proof','completed'=>'Завершён'],
-'now'=>['label'=>'Что происходит сейчас','submitted_title'=>'Ожидает диспетчера','submitted_text'=>'Ищем свободного исполнителя рядом с Narvik. Статус обновляется по реальным событиям заказа.','accepted_title'=>'Курьер назначен','accepted_text'=>'Исполнитель назначен. Карта покажет только реальный GPS ping, когда он появится.','in_progress_title'=>'Заказ выполняется','in_progress_text'=>'Курьер выполняет заказ. Движение и ETA не выдумываются.','completed_title'=>'Заказ выполнен','completed_text'=>'Работа закрыта. Proof и подтверждение доступны ниже, если они есть.','cancelled_title'=>'Заказ отменён','cancelled_text'=>'Активное выполнение остановлено.','default_title'=>'Статус обновляется','default_text'=>'BiKuBe показывает только реальные состояния заказа.'],
-'map'=>['label'=>'Живая карта заказа','checking_gps'=>'Проверяем реальный GPS назначенного курьера...','waiting_dispatcher'=>'Ожидаем диспетчера — карта показывает зону Narvik без fake courier marker.','awaiting_real_ping'=>'Ожидание реального GPS ping...','dispatcher_estimate'=>'Среднее время назначения: 2–5 мин','no_fake_marker'=>'Нет реального GPS ping — fake marker не рисуем.','city_anchor'=>'Зона обслуживания Narvik. Это не позиция курьера.','courier_popup'=>'Курьер BiKuBe — реальный GPS ping. Без fake ETA/route/movement.','updated_now'=>'📍 Только что обновлено','updated_seconds'=>'📍 Обновлено :secondsс назад','updated_minutes'=>'📍 Обновлено :minutesмин назад','stale'=>'⚠ Последняя локация устарела — показан только последний реальный ping'],
-'metrics'=>['aria'=>'Сводка заказа','payment'=>'Оплата','courier'=>'Курьер','tracking'=>'Трекинг','proof'=>'Proof','confirmation'=>'Подтверждение','payment_reserved'=>'Betaling reservert','pending'=>'pending'],
-'next'=>['title'=>'Следующее действие','active'=>'Следите за статусом заказа в реальном времени. Мы уведомим вас, когда курьер будет назначен.','closed'=>'Живое отслеживание закрыто; поддержка доступна, если есть проблема.','proof_review'=>'Проверьте proof и подтвердите доставку или откройте спор.','support'=>'Поддержка'],
+    'kicker' => 'BiKuBe ordresenter',
+    'steps' => [
+        'aria' => 'Ordreforløp', 'created' => 'Opprettet', 'dispatcher' => 'Kontroll',
+        'courier' => 'Tildeling', 'en_route' => 'Utførelse', 'proof' => 'Bekreftelse', 'completed' => 'Fullført',
+        'state_done' => 'Fullført', 'state_current' => 'Nåværende trinn', 'state_pending' => 'Venter',
+    ],
+    'now' => [
+        'label' => 'Dette skjer nå',
+        'submitted_title' => 'Ordren venter på kontroll', 'submitted_text' => 'BiKuBe kontrollerer forespørselen. En utfører er ikke tildelt ennå.',
+        'accepted_title' => 'Ordren er tatt inn til behandling', 'accepted_text' => 'Se tildelingsstatus nedenfor. Kart vises bare ved aktiv tildeling og ekte GPS-data.',
+        'in_progress_title' => 'Ordren utføres', 'in_progress_text' => 'Arbeidet har startet. BiKuBe viser ikke en oppdiktet rute eller ankomsttid.',
+        'completed_title' => 'Operativt arbeid er fullført', 'completed_text' => 'Kontroller dokumentasjonen og bekreft resultatet separat, eller åpne en tvist.',
+        'cancelled_title' => 'Ordren er kansellert', 'cancelled_text' => 'Aktiv utførelse er stoppet. Se årsak og betalingskonsekvens i ordren eller Support.',
+        'default_title' => 'Status oppdateres', 'default_text' => 'BiKuBe viser bare bekreftede ordretilstander.',
+    ],
+    'map' => [
+        'label' => 'Sporingsstatus for ordren', 'checking_gps' => 'Kontrollerer ekte GPS-data fra tildelt utfører …',
+        'awaiting_real_ping' => 'Venter på et ekte GPS-signal.', 'no_estimate' => 'Nøyaktig tildelings- og ankomsttid er ikke kjent ennå.',
+        'inactive' => 'Sporing er ikke aktiv', 'not_live' => 'IKKE DIREKTE', 'real_gps' => '● EKTE GPS', 'gps_check' => 'GPS-KONTROLL',
+        'no_fake_marker' => 'Ingen ekte GPS-data — ingen markør vises.',
+        'city_anchor' => 'Referanse for Narvik kommune. Dette er ikke utførerens posisjon.',
+        'courier_popup' => 'Siste ekte posisjon fra tildelt utfører.',
+        'updated_now' => '📍 Oppdatert nå', 'updated_seconds' => '📍 Oppdatert for :seconds sek. siden',
+        'updated_minutes' => '📍 Oppdatert for :minutes min. siden', 'stale' => '⚠ Posisjonen er gammel — siste ekte signal vises',
+    ],
+    'metrics' => [
+        'aria' => 'Ordresammendrag', 'payment' => 'Betaling', 'courier' => 'Utfører', 'tracking' => 'Sporing',
+        'proof' => 'Utførelsesbevis', 'confirmation' => 'Kundens avgjørelse', 'payment_reserved' => 'Beløpet er reservert, ikke belastet', 'pending' => 'Venter',
+    ],
+    'next' => [
+        'title' => 'Neste sikre handling', 'active' => 'Følg bekreftet status. Åpne Support fra ordren hvis informasjonen ikke endrer seg.',
+        'closed' => 'Sporingen er avsluttet. Åpne Support hvis resultatet eller pengestatusen er uklar.',
+        'proof_review' => 'Kontroller resultatet og utførelsesbeviset: godta det eller åpne en tvist.', 'support' => 'Åpne Support',
+    ],
 ];

@@ -1,65 +1,38 @@
 <?php
 
-return array (
-  'kicker' => 'BiKuBe Order Command Panel',
-  'steps' =>
-  array (
-    'aria' => 'Order lifecycle',
-    'created' => 'Created',
-    'dispatcher' => 'Dispatcher',
-    'courier' => 'Courier',
-    'en_route' => 'En route',
-    'proof' => 'Proof',
-    'completed' => 'Completed',
-  ),
-  'now' =>
-  array (
-    'label' => 'Current stage',
-    'submitted_title' => 'Waiting for dispatcher',
-    'submitted_text' => 'We are looking for an available worker near Narvik. Status changes only from real order events.',
-    'accepted_title' => 'Courier assigned',
-    'accepted_text' => 'A worker is assigned. The map shows only a real GPS ping when available.',
-    'in_progress_title' => 'Order in progress',
-    'in_progress_text' => 'The courier is working on the order. Movement and ETA are not fabricated.',
-    'completed_title' => 'Order completed',
-    'completed_text' => 'The work is closed. Proof and confirmation are shown below when available.',
-    'cancelled_title' => 'Order cancelled',
-    'cancelled_text' => 'Active execution has stopped.',
-    'default_title' => 'Status updating',
-    'default_text' => 'BiKuBe shows only real order states.',
-  ),
-  'map' =>
-  array (
-    'label' => 'Live order map',
-    'checking_gps' => 'Checking real GPS from the assigned courier...',
-    'waiting_dispatcher' => 'Waiting for dispatcher — map shows the Narvik service area without a fake courier marker.',
-    'awaiting_real_ping' => 'Waiting for a real GPS ping...',
-    'dispatcher_estimate' => 'Average assignment time: 2–5 min',
-    'no_fake_marker' => 'No real GPS ping — no fake marker is drawn.',
-    'city_anchor' => 'Narvik service area. This is not the courier position.',
-    'courier_popup' => 'BiKuBe courier — real GPS ping. No fake ETA, route or movement.',
-    'updated_now' => '📍 Updated just now',
-    'updated_seconds' => '📍 Updated :seconds seconds ago',
-    'updated_minutes' => '📍 Updated :minutes min ago',
-    'stale' => '⚠ Last location is stale — showing only the last real ping',
-  ),
-  'metrics' =>
-  array (
-    'aria' => 'Order summary',
-    'payment' => 'Payment',
-    'courier' => 'Courier',
-    'tracking' => 'Tracking',
-    'proof' => 'Proof',
-    'confirmation' => 'Confirmation',
-    'payment_reserved' => 'Payment reserved',
-    'pending' => 'pending',
-  ),
-  'next' =>
-  array (
-    'title' => 'Next action',
-    'active' => 'Follow the order status in real time. We will notify you when a courier is assigned.',
-    'closed' => 'Live tracking is closed; support is available if there is a problem.',
-    'proof_review' => 'Review the proof and confirm delivery or open a dispute.',
-    'support' => 'Support',
-  ),
-);
+return [
+    'kicker' => 'BiKuBe order centre',
+    'steps' => [
+        'aria' => 'Order lifecycle', 'created' => 'Created', 'dispatcher' => 'Review',
+        'courier' => 'Assignment', 'en_route' => 'In progress', 'proof' => 'Proof', 'completed' => 'Completed',
+        'state_done' => 'Completed', 'state_current' => 'Current step', 'state_pending' => 'Pending',
+    ],
+    'now' => [
+        'label' => 'What is happening now',
+        'submitted_title' => 'Order awaiting review', 'submitted_text' => 'BiKuBe is reviewing the request. A worker is not assigned yet.',
+        'accepted_title' => 'Order accepted for handling', 'accepted_text' => 'Check assignment status below. A map appears only with an active assignment and real GPS data.',
+        'in_progress_title' => 'Order in progress', 'in_progress_text' => 'Work has started. BiKuBe does not invent a route or arrival time.',
+        'completed_title' => 'Operational work completed', 'completed_text' => 'Review the completion proof and separately confirm the result or open a dispute.',
+        'cancelled_title' => 'Order cancelled', 'cancelled_text' => 'Active work has stopped. Check the reason and payment consequence in the order or Support.',
+        'default_title' => 'Status is being updated', 'default_text' => 'BiKuBe shows only verified order states.',
+    ],
+    'map' => [
+        'label' => 'Order tracking status', 'checking_gps' => 'Checking real GPS data from the assigned worker…',
+        'awaiting_real_ping' => 'Waiting for a real GPS signal.', 'no_estimate' => 'The exact assignment and arrival time is not known yet.',
+        'inactive' => 'Tracking is not active', 'not_live' => 'NOT LIVE', 'real_gps' => '● REAL GPS', 'gps_check' => 'GPS CHECK',
+        'no_fake_marker' => 'No real GPS data — no marker is shown.',
+        'city_anchor' => 'Narvik municipality reference area. This is not the worker position.',
+        'courier_popup' => 'Latest real position from the assigned worker.',
+        'updated_now' => '📍 Updated just now', 'updated_seconds' => '📍 Updated :seconds seconds ago',
+        'updated_minutes' => '📍 Updated :minutes minutes ago', 'stale' => '⚠ Position is stale — only the last real signal is shown',
+    ],
+    'metrics' => [
+        'aria' => 'Order summary', 'payment' => 'Payment', 'courier' => 'Worker', 'tracking' => 'Tracking',
+        'proof' => 'Completion proof', 'confirmation' => 'Customer decision', 'payment_reserved' => 'Funds reserved, not captured', 'pending' => 'Pending',
+    ],
+    'next' => [
+        'title' => 'Next safe action', 'active' => 'Follow the verified status. Open Support from this order if the information does not change.',
+        'closed' => 'Tracking is closed. Open Support if the result or money status is unclear.',
+        'proof_review' => 'Review the result and completion proof: accept it or open a dispute.', 'support' => 'Open Support',
+    ],
+];

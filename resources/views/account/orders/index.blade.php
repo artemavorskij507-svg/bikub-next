@@ -16,15 +16,17 @@
 </div>
 
 <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
-  <div class="bkb-filter-tabs">
-    <button class="bkb-filter-tab active" data-filter="all">Все</button>
-    <button class="bkb-filter-tab" data-filter="active">Активные</button>
-    <button class="bkb-filter-tab" data-filter="completed">Выполненные</button>
-    <button class="bkb-filter-tab" data-filter="cancelled">Отменённые</button>
+  <div class="bkb-filter-tabs" role="group" aria-label="Фильтр заказов">
+    <button type="button" class="bkb-filter-tab active" data-filter="all" aria-pressed="true">Все</button>
+    <button type="button" class="bkb-filter-tab" data-filter="active" aria-pressed="false">Активные</button>
+    <button type="button" class="bkb-filter-tab" data-filter="completed" aria-pressed="false">Выполненные</button>
+    <button type="button" class="bkb-filter-tab" data-filter="cancelled" aria-pressed="false">Отменённые</button>
+    <button type="button" class="bkb-filter-tab" data-filter="disputed" aria-pressed="false">Оспоренные</button>
   </div>
   <div class="bkb-search" style="margin-left:auto;max-width:260px">
     <span class="bkb-search-icon" style="position:absolute;left:.75rem;top:50%;transform:translateY(-50%);color:var(--muted)">🔍</span>
-    <input class="bkb-input bkb-search-field" type="search" placeholder="Поиск заказов..." style="padding-left:2.1rem">
+    <label for="order-search" class="sr-only">Поиск по заказам</label>
+    <input id="order-search" class="bkb-input bkb-search-field" type="search" placeholder="Номер или услуга…" style="padding-left:2.1rem">
   </div>
 </div>
 
@@ -33,7 +35,8 @@
   @php
     $sv = $order->status->value;
     $isActive = !in_array($sv, ['completed','cancelled']);
-    $fg = $isActive ? 'active' : $sv;
+    $isDisputed = $order->completionProofs->contains(fn ($proof) => $proof->status === 'disputed');
+    $fg = $isDisputed ? 'disputed' : ($isActive ? 'active' : $sv);
     $cc = match($sv) { 'completed'=>'chip-blue','cancelled'=>'chip-danger','in_progress'=>'chip-green',default=>'chip-amber' };
     $sp = ['submitted'=>0,'accepted'=>1,'in_progress'=>2,'completed'=>3];
     $cs = $sp[$sv] ?? 0;
@@ -41,7 +44,9 @@
     $assignment = $order->dispatchAssignments->whereIn('status',['assigned','accepted'])->first();
     $manualQuote = $order->latestPriceQuote();
     $evTypes = $order->dispatchEvents->pluck('event_type')->all();
-    $opsCopy = in_array('worker.started',$evTypes) ? 'В работе' : ($assignment ? ($assignment->status==='accepted' ? 'Курьер принял' : 'Курьер назначен') : 'Ожидает отправки');
+    $opsCopy = in_array('worker.started',$evTypes) ? 'Выполняется' : ($assignment ? ($assignment->status==='accepted' ? 'Исполнитель принял назначение' : 'Исполнитель назначен') : 'Назначение ожидается');
+    $statusCopy = match($sv) { 'submitted'=>'Ожидает проверки','accepted'=>'Принят в работу','in_progress'=>'Выполняется','completed'=>'Операционно завершён','cancelled'=>'Отменён',default=>str($sv)->replace('_',' ')->title() };
+    $nextAction = match(true) { $isDisputed=>'Следующее действие: следите за обращением в Support', $sv==='submitted'=>'Следующее действие: ожидайте проверки запроса', $sv==='accepted'=>'Следующее действие: проверяйте назначение и подтверждённые обновления', $sv==='in_progress'=>'Следующее действие: следите за подтверждённым ходом выполнения', $sv==='completed'=>'Следующее действие: проверьте proof и результат', $sv==='cancelled'=>'Следующее действие: проверьте причину и последствия для оплаты', default=>'Следующее действие: откройте заказ' };
     $ico = match(true) { str_contains($order->service_scenario_key??'','food')=>'🍔', str_contains($order->service_scenario_key??'','move')=>'📦', str_contains($order->service_scenario_key??'','errand')=>'🤝', default=>'🚚' };
   @endphp
   <article class="bkb-card order-card" data-filter-group="{{ $fg }}"
@@ -55,10 +60,11 @@
         <div style="flex:1;min-width:180px">
           <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.2rem">
             <strong style="font-size:.95rem">{{ $order->order_number }}</strong>
-            <span class="chip {{ $cc }}">{{ str($sv)->replace('_',' ')->title() }}</span>
+            <span class="chip {{ $isDisputed ? 'chip-danger' : $cc }}">{{ $isDisputed ? 'Оспорен' : $statusCopy }}</span>
           </div>
-          <div style="color:var(--muted);font-size:.8rem">{{ $order->scenario?->title ?? $order->service_scenario_key }} · {{ $order->created_at?->format('d M Y') }}</div>
+          <div style="color:var(--muted);font-size:.8rem">{{ $order->scenario?->title ?? $order->service_scenario_key }} · {{ $order->created_at?->locale(app()->getLocale())->translatedFormat('d M Y') }}</div>
           @if($isActive)<div style="color:var(--green);font-size:.75rem;font-weight:600;margin-top:.15rem">{{ $opsCopy }}</div>@endif
+          <div style="color:var(--muted);font-size:.72rem;margin-top:.18rem">{{ $nextAction }}</div>
           @if($manualQuote?->status === 'quote_prepared')
           <div style="color:var(--amber);font-size:.74rem;font-weight:700;margin-top:.18rem">Manual quote ready: {{ number_format((float) $manualQuote->total, 2) }} {{ $manualQuote->currency }} · not paid / not reserved</div>
           @elseif($manualQuote?->status === 'quote_accepted')
@@ -69,7 +75,7 @@
         </div>
         <div style="text-align:right;flex-shrink:0">
           <div style="font-weight:700;font-size:.88rem">{{ $order->priceQuotes->first() ? number_format((float)$order->priceQuotes->first()->total_nok,0).' kr' : '—' }}</div>
-          <div style="color:var(--muted);font-size:.75rem;margin-top:.1rem">{{ $order->created_at?->diffForHumans() }}</div>
+          <div style="font-size:.75rem;color:var(--muted);margin-top:.2rem">{{ $order->created_at?->locale(app()->getLocale())->diffForHumans() }}</div>
         </div>
         <span style="color:var(--muted);font-size:1.1rem;flex-shrink:0">›</span>
       </div>
@@ -107,8 +113,8 @@
 <script>
 document.querySelectorAll('.bkb-filter-tab').forEach(tab=>{
   tab.addEventListener('click',()=>{
-    document.querySelectorAll('.bkb-filter-tab').forEach(t=>t.classList.remove('active'));
-    tab.classList.add('active'); filterOrders();
+    document.querySelectorAll('.bkb-filter-tab').forEach(t=>{t.classList.remove('active');t.setAttribute('aria-pressed','false')});
+    tab.classList.add('active'); tab.setAttribute('aria-pressed','true'); filterOrders();
   });
 });
 document.querySelector('.bkb-search-field')?.addEventListener('input',filterOrders);

@@ -122,7 +122,7 @@
       <div class="bkb-sidebar-avatar">{{ $userInitial }}</div>
       <div class="bkb-sidebar-user-info">
         <div class="bkb-sidebar-user-name">{{ $userName }}</div>
-        <div class="bkb-sidebar-user-location">Launch area: Narvik / Ballangen</div>
+        <div class="bkb-sidebar-user-location">Narvik kommune · доступность проверяется для каждого запроса</div>
       </div>
       <form method="POST" action="{{ route('logout') }}" style="margin:0">
         @csrf
@@ -143,7 +143,7 @@
       <div class="bkb-topbar-right">
         <div class="bkb-location-pill">
           <svg viewBox="0 0 24 24" width="13" height="13"><use href="#i-pin"/></svg>
-          <span>Narvik / Ballangen launch area</span>
+          <span>Narvik kommune · доступность не гарантирована</span>
         </div>
         <a href="{{ route('account.notifications.index') }}" class="bkb-bell" aria-label="Уведомления">
           <svg viewBox="0 0 24 24" width="16" height="16"><use href="#i-bell"/></svg>
