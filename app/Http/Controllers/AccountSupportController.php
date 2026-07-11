@@ -9,7 +9,27 @@ use Illuminate\Http\Request;
 
 class AccountSupportController extends Controller
 {
-    public function index(Request $request) { return view('support.index', ['tickets' => SupportTicket::where('customer_id', $request->user()->id)->latest()->get(), 'portal' => 'account']); }
+    private const CUSTOMER_REPLYABLE_STATUSES = [
+        'open',
+        'in_progress',
+        'pending_customer',
+        'pending_worker',
+        'pending_internal',
+        'escalated',
+    ];
+
+    public function index(Request $request)
+    {
+        $tickets = SupportTicket::query()
+            ->where('customer_id', $request->user()->id)
+            ->where('visibility', 'customer_visible')
+            ->latest('updated_at')
+            ->latest('id')
+            ->get();
+
+        return view('support.index', ['tickets' => $tickets, 'portal' => 'account']);
+    }
+
     public function create(Request $request)
     {
         $order = filled($request->integer('order_id'))
@@ -18,6 +38,7 @@ class AccountSupportController extends Controller
 
         return view('support.create', ['order' => $order]);
     }
+
     public function store(Request $request, SupportTicketService $service)
     {
         $data = $request->validate([
@@ -38,19 +59,61 @@ class AccountSupportController extends Controller
             'source' => 'account',
             'visibility' => 'customer_visible',
         ], $request->user());
-        $service->addMessage($ticket, ['body' => $data['summary'], 'message_type' => 'public_reply', 'visibility' => 'customer_visible', 'author_type' => 'customer'], $request->user());
+        $service->addMessage($ticket, [
+            'body' => $data['summary'],
+            'message_type' => 'public_reply',
+            'visibility' => 'customer_visible',
+            'author_type' => 'customer',
+        ], $request->user());
+
         return redirect()->route('account.support.show', $ticket);
     }
+
     public function show(Request $request, SupportTicket $ticket, CustomerOwnershipService $ownership)
     {
-        abort_unless($ownership->canViewSupportTicket($request->user(), $ticket), 403);
-        return view('support.show', ['ticket' => $ticket->load(['messages' => fn ($query) => $query->whereIn('visibility', ['customer_visible'])->orWhere(fn ($q) => $q->where('is_system', true)->where('visibility', 'customer_visible'))]), 'portal' => 'account']);
+        $this->authorizeCustomerTicket($request, $ticket, $ownership);
+        $ticket->load([
+            'messages' => fn ($query) => $query
+                ->where('visibility', 'customer_visible')
+                ->oldest('created_at')
+                ->oldest('id'),
+        ]);
+
+        return view('support.show', ['ticket' => $ticket, 'portal' => 'account']);
     }
-    public function reply(Request $request, SupportTicket $ticket, SupportTicketService $service, CustomerOwnershipService $ownership)
-    {
-        abort_unless($ownership->canViewSupportTicket($request->user(), $ticket), 403);
+
+    public function reply(
+        Request $request,
+        SupportTicket $ticket,
+        SupportTicketService $service,
+        CustomerOwnershipService $ownership,
+    ) {
+        $this->authorizeCustomerTicket($request, $ticket, $ownership);
+        abort_unless(
+            in_array($ticket->status, self::CUSTOMER_REPLYABLE_STATUSES, true),
+            422,
+            'This ticket is not accepting replies.',
+        );
         $data = $request->validate(['body' => 'required|string|max:10000']);
-        $service->addMessage($ticket, [...$data, 'message_type' => 'public_reply', 'visibility' => 'customer_visible', 'author_type' => 'customer'], $request->user());
+        $service->addMessage($ticket, [
+            ...$data,
+            'message_type' => 'public_reply',
+            'visibility' => 'customer_visible',
+            'author_type' => 'customer',
+        ], $request->user());
+
         return back();
+    }
+
+    private function authorizeCustomerTicket(
+        Request $request,
+        SupportTicket $ticket,
+        CustomerOwnershipService $ownership,
+    ): void {
+        abort_unless(
+            $ticket->visibility === 'customer_visible'
+                && $ownership->canViewSupportTicket($request->user(), $ticket),
+            404,
+        );
     }
 }
