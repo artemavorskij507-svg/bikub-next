@@ -34,8 +34,8 @@
 <div class="bkb-card fade-up fade-up-2" style="margin-top:1rem;max-width:560px;display:flex;gap:.75rem;align-items:center">
   <span style="font-size:1.1rem">🔔</span>
   <div>
-    <div style="font-weight:700;font-size:.88rem">Уведомления по email/SMS</div>
-    <div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Настройка каналов уведомлений появится позже. Сейчас важные обновления по заказу приходят на ваш email.</div>
+    <div style="font-weight:700;font-size:.88rem">Уведомления</div>
+    <div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Самостоятельные настройки email/SMS ещё не реализованы. Проверяйте фактические обновления в разделе «Уведомления»; доставка по внешним каналам зависит от настроенного backend-канала.</div>
   </div>
 </div>
 

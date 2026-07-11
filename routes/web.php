@@ -153,8 +153,10 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::get('/support/{ticket}', [AccountSupportController::class, 'show'])->name('support.show');
     Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->name('support.reply');
     Route::get("/profile", [AccountProfileController::class, "index"])->name("profile.index");
+    Route::patch("/profile", [AccountProfileController::class, "update"])->middleware('throttle:10,1')->name("profile.update");
     Route::get("/settings", [AccountSettingsController::class, "index"])->name("settings.index");
     Route::get("/security", [AccountSecurityController::class, "index"])->name("security.index");
+    Route::put("/security/password", [AccountSecurityController::class, "updatePassword"])->middleware('throttle:5,1')->name("security.password.update");
     Route::get("/notifications", [AccountNotificationController::class, "index"])->name("notifications.index");
     Route::get('/rewards', \App\Http\Controllers\AccountRewardsController::class)->name('rewards.index');
     Route::get('/rewards/referrals', [\App\Http\Controllers\AccountRewardsReferralsController::class, 'index'])->name('rewards.referrals');
