@@ -27,7 +27,7 @@ class AccountOrderController extends Controller
 
     public function show(Request $request, Order $order, CustomerOwnershipService $ownership)
     {
-        abort_unless($ownership->canViewOrder($request->user(), $order), 403);
+        abort_unless($ownership->canViewOrder($request->user(), $order), 404);
 
         return view('account.orders.show', [
             'order' => $order->load([
@@ -48,7 +48,7 @@ class AccountOrderController extends Controller
 
     public function location(Request $request, Order $order, CustomerOwnershipService $ownership)
     {
-        abort_unless($ownership->canViewOrder($request->user(), $order), 403);
+        abort_unless($ownership->canViewOrder($request->user(), $order), 404);
 
         $activeStatuses = ['accepted', 'in_progress'];
 
