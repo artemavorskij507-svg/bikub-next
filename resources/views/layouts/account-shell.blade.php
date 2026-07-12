@@ -15,10 +15,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', __('account_shell.title')) · {{ $brand }}</title>
+  <link rel="stylesheet" href="{{ asset('css/account-public-shell.css') }}?v=15">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,900;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ asset('css/account-public-shell.css') }}?v=7">
   @stack('styles')
 </head>
 <body class="bkb-body">

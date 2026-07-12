@@ -1,5 +1,4 @@
 /* BiKuBe Customer LK — Sidebar Layout v3 */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap');
 
 :root {
   --sidebar-w: 260px;
@@ -1343,10 +1342,14 @@ a .bkb-card:active, a.bkb-card:active { transform: translateY(0) scale(.995) }
 .bkb-nav-item,.bkb-mnav-item,.bkb-signout-btn,.bkb-sidebar-toggle,.bkb-bell{min-height:44px;min-width:44px}
 .bkb-mnav-badge{position:absolute;top:4px;right:calc(50% - 18px);min-width:17px;height:17px;padding:0 4px;border-radius:999px;display:grid;place-items:center;background:var(--danger);color:#fff;font-size:.6rem;font-weight:900}
 .bkb-page-content:focus{outline:none}
-@media(max-width:900px){.bkb-page-content{padding-bottom:calc(6.5rem + env(safe-area-inset-bottom))}.bkb-footer{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}}
+@media(max-width:900px){html{scroll-padding-bottom:10rem}.bkb-page-content{padding-bottom:calc(10rem + env(safe-area-inset-bottom))}.bkb-page-content :focus{scroll-margin-bottom:10rem}.bkb-footer{padding-bottom:calc(8rem + env(safe-area-inset-bottom))}}
+@media(max-width:768px){.bkb-sidebar{visibility:hidden;pointer-events:none}.bkb-sidebar.open{visibility:visible;pointer-events:auto}}
 @media(prefers-reduced-motion:reduce){.bkb-skip-link,.bkb-nav-item,.bkb-mnav-item{transition:none!important;scroll-behavior:auto!important}}
 
 /* Customer OS final keyboard and touch-target closure */
-.bkb-skip-link:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px rgba(200,255,0,.45)}
+.bkb-skip-link:focus,.bkb-skip-link:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px rgba(200,255,0,.45)}
 .bkb-page-content button,.bkb-page-content select,.bkb-page-content textarea,.bkb-page-content input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),.bkb-filter-tab{min-height:44px}
 .bkb-page-content input[type="checkbox"],.bkb-page-content input[type="radio"]{min-width:24px;min-height:24px}
+.bkb-logo-link,.bkb-page-content a{min-width:44px;min-height:44px;display:inline-flex;align-items:center}
+.bkb-page-content a.bkb-card,.bkb-page-content a.bkb-support-ticket{display:grid}
+@media(max-width:430px){.bkb-page-content a{white-space:normal!important}}

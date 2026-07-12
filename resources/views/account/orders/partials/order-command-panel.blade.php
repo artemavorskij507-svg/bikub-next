@@ -34,7 +34,7 @@
     'in_progress' => $t('now.in_progress_text'),
     'completed' => $t('now.completed_text'),
     'cancelled' => $t('now.cancelled_text'),
-    default => $msgs[$sv] ?? $t('now.default_text'),
+    default => $t('now.default_text'),
   };
 
   $nextActionCommand = $completionProof?->status === 'submitted'
@@ -43,7 +43,7 @@
 
   $paymentCommand = $paymentValue === 'reserved'
     ? $t('metrics.payment_reserved')
-    : str($paymentValue ?? $t('metrics.pending'))->replace('_',' ')->title();
+    : __('account_orders_ui.payment.'.(in_array($paymentValue, ['pending','captured','refunded','refund_pending'], true) ? $paymentValue : 'unknown'));
 
   $proofCommand = $proofLabel ?? $proofTruth;
 @endphp
@@ -55,12 +55,12 @@
   <header class="bkb-ocp-header">
     <div>
       <span class="bkb-ocp-kicker">{{ $t('kicker') }}</span>
-      <h2 id="order-command-title">{{ $order->order_number }}</h2>
+      <h2 id="order-command-title" class="sr-only">{{ $t('kicker') }}</h2>
       <p>{{ $order->scenario?->title ?? $order->service_scenario_key }}</p>
     </div>
     <div class="bkb-ocp-status {{ $isActive ? 'is-active' : 'is-closed' }}">
       <span></span>
-      {{ $statusLabel ?? str($sv)->replace('_',' ')->title() }}
+      {{ $statusLabel ?? __('account_orders_ui.statuses.updated') }}
     </div>
   </header>
 

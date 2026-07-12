@@ -58,19 +58,6 @@
   $aa = $order->dispatchAssignments->whereIn('status',['assigned','accepted'])->first();
   $lastAssignment = $order->dispatchAssignments->sortByDesc('created_at')->first();
   $proofWorkerId = $completionProof?->worker_id ?? $completionProof?->user_id ?? null;
-  $msgs = [
-    'submitted'   => 'Ваш заказ получен и обрабатывается диспетчером BiKuBe.',
-    'accepted'    => 'Заказ принят в работу. Проверяйте подтверждённое назначение ниже.',
-    'in_progress' => 'Курьер выполняет ваш заказ.',
-    'completed'   => 'Заказ выполнен! Спасибо за использование BiKuBe!',
-    'cancelled'   => 'Этот заказ был отменён.',
-  ];
-  $tlSteps = [
-    ['key'=>'submitted',   'label'=>'Принят',    'desc'=>'Заказ получен'],
-    ['key'=>'accepted',    'label'=>'Назначен',   'desc'=>'Курьер назначен'],
-    ['key'=>'in_progress', 'label'=>'В пути',    'desc'=>'Выполняется'],
-    ['key'=>'completed',   'label'=>'Завершён',  'desc'=>'Операционно выполнено'],
-  ];
   $hasGps = in_array($sv, ['accepted','in_progress'], true);
   $latestPing = $aa?->assigned_user_id
     ? $order->workerLocationPings()->where('user_id', $aa->assigned_user_id)->latest('created_at')->first()
@@ -80,53 +67,53 @@
   $hasGps = $hasGps && $aa && $latestPing && $pingFresh;
   $paymentValue = $order->payment_status?->value ?? $order->payment_status;
   $statusLabel = match($sv) {
-    'submitted' => 'Ожидает диспетчера',
-    'accepted' => 'Принят в работу',
-    'in_progress' => 'Выполняется',
-    'completed' => 'Выполнен',
-    'cancelled' => 'Отменён',
-    default => str($sv)->replace('_',' ')->title(),
+    'submitted' => __('account_orders_ui.statuses.submitted'),
+    'accepted' => __('account_orders_ui.statuses.accepted'),
+    'in_progress' => __('account_orders_ui.statuses.in_progress'),
+    'completed' => __('account_orders_ui.statuses.completed'),
+    'cancelled' => __('account_orders_ui.statuses.cancelled'),
+    default => __('account_orders_ui.statuses.updated'),
   };
   $proofLabel = $completionProof
     ? match($completionProof->status) {
-        'submitted' => 'Ожидает подтверждения',
-        'accepted' => 'Принято',
-        'disputed' => 'Оспорено',
-        default => str($completionProof->status)->replace('_',' ')->title(),
+        'submitted' => __('account_orders_ui.proof.submitted'),
+        'accepted' => __('account_orders_ui.proof.accepted'),
+        'disputed' => __('account_orders_ui.proof.disputed'),
+        default => __('account_orders_ui.proof.updated'),
       }
     : null;
   $workerTruth = match (true) {
-    $sv === 'submitted' && ! $aa => 'Курьер ещё не назначен',
-    in_array($sv, ['accepted', 'in_progress'], true) && $aa => $aa->status === 'accepted' ? 'Курьер принял заказ' : 'Курьер назначен',
-    in_array($sv, ['accepted', 'in_progress'], true) => 'Курьер ещё не назначен',
-    $sv === 'completed' && $proofWorkerId => 'Работа завершена назначенным исполнителем',
-    $sv === 'completed' => 'Работа завершена — активное назначение закрыто',
-    $sv === 'cancelled' => 'Заказ отменён — активного назначения нет',
-    $lastAssignment => 'Предыдущее назначение закрыто',
-    default => 'Активное назначение отсутствует',
+    $sv === 'submitted' && ! $aa => __('account_orders_ui.worker.waiting'),
+    in_array($sv, ['accepted', 'in_progress'], true) && $aa => $aa->status === 'accepted' ? __('account_orders_ui.worker.accepted') : __('account_orders_ui.worker.assigned'),
+    in_array($sv, ['accepted', 'in_progress'], true) => __('account_orders_ui.worker.waiting'),
+    $sv === 'completed' && $proofWorkerId => __('account_orders_ui.worker.completed_assigned'),
+    $sv === 'completed' => __('account_orders_ui.worker.completed_closed'),
+    $sv === 'cancelled' => __('account_orders_ui.worker.cancelled'),
+    $lastAssignment => __('account_orders_ui.worker.previous_closed'),
+    default => __('account_orders_ui.worker.none'),
   };
   $trackingTruth = match (true) {
     $latestPing && ! $pingFresh => __('account_orders_ui.tracking_stale', ['time' => $latestPing->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i')]),
-    $hasGps => 'Доступны свежие координаты назначенного исполнителя',
-    $sv === 'completed' => 'Отслеживание закрыто: заказ выполнен',
+    $hasGps => __('account_orders_ui.tracking_fresh'),
+    $sv === 'completed' => __('account_orders_ui.tracking_completed'),
     default => __('account_orders_ui.tracking_unavailable'),
   };
   $proofTruth = $completionProof
-    ? ($proofLabel ?? 'Статус подтверждения обновляется')
-    : ($sv === 'completed' ? 'Подтверждение выполнения пока не получено' : 'Подтверждение ожидается после выполнения');
+    ? ($proofLabel ?? __('account_orders_ui.proof.updated'))
+    : ($sv === 'completed' ? __('account_orders_ui.proof.missing_completed') : __('account_orders_ui.proof.expected'));
   $confirmationTruth = $completionProof
     ? match($completionProof->status) {
-        'submitted' => 'Требуется подтверждение или сообщение о проблеме',
-        'accepted' => 'Подтверждение клиента принято',
-        'disputed' => 'Проблема передана в поддержку',
-        default => 'Статус подтверждения обновляется',
+        'submitted' => __('account_orders_ui.confirmation.required'),
+        'accepted' => __('account_orders_ui.confirmation.accepted'),
+        'disputed' => __('account_orders_ui.confirmation.disputed'),
+        default => __('account_orders_ui.proof.updated'),
       }
-    : 'Действие клиента пока не требуется';
+    : __('account_orders_ui.confirmation.none');
 @endphp
 
 <nav class="bkb-breadcrumbs">
-  <a href="{{ route('account.dashboard') }}">Аккаунт</a><span>/</span>
-  <a href="{{ route('account.orders.index') }}">Заказы</a><span>/</span>
+  <a href="{{ route('account.dashboard') }}">{{ __('account_orders_ui.account') }}</a><span>/</span>
+  <a href="{{ route('account.orders.index') }}">{{ __('account_orders_ui.title') }}</a><span>/</span>
   <span>{{ $order->order_number }}</span>
 </nav>
 
@@ -136,7 +123,7 @@
     <p class="bkb-page-sub">{{ $order->scenario?->title ?? $order->service_scenario_key }}</p>
   </div>
   <span class="chip {{ $cc }}" style="font-size:.85rem;padding:.3rem .85rem">
-    {{ $statusLabel ?? str($sv)->replace('_',' ')->title() }}
+    {{ $statusLabel ?? __('account_orders_ui.statuses.updated') }}
   </span>
 </div>
 
@@ -152,39 +139,39 @@
 <div class="bkb-proof-card fade-up" style="margin-bottom:1rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.5rem">
     <div>
-      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);margin-bottom:.2rem">Подтверждение доставки</div>
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);margin-bottom:.2rem">{{ __('account_orders_ui.proof.eyebrow') }}</div>
       <div style="font-weight:700;font-size:.95rem">{{ __('account_orders_ui.proof_title') }}</div>
     </div>
-    @if($completionProof->status==='submitted') <span class="chip chip-amber">Ожидает проверки</span>
-    @elseif($completionProof->status==='accepted') <span class="chip chip-blue">Подтверждено ✓</span>
-    @else <span class="chip chip-danger">Оспорено</span>
+    @if($completionProof->status==='submitted') <span class="chip chip-amber">{{ __('account_orders_ui.proof.submitted') }}</span>
+    @elseif($completionProof->status==='accepted') <span class="chip chip-blue">{{ __('account_orders_ui.proof.accepted') }}</span>
+    @else <span class="chip chip-danger">{{ __('account_orders_ui.proof.disputed') }}</span>
     @endif
   </div>
   <p style="margin:0 0 .85rem;background:rgba(0,0,0,.25);border-radius:8px;padding:.65rem .85rem;font-size:.85rem;border-left:3px solid var(--amber)">{{ __('account_orders_ui.proof_received') }}</p>
   @if($completionProof->status==='submitted')
     @if($sv === 'completed')
       <div style="padding:.75rem;border:1px solid var(--green-border);background:var(--green-dim);border-radius:10px;margin-bottom:.75rem;font-size:.82rem">
-        Исполнитель отметил работу завершённой. Проверьте результат перед подтверждением. Подтверждение не означает автоматическое списание, возврат или выплату.
+        {{ __('account_orders_ui.proof.review_truth') }}
       </div>
-      <form method="POST" action="{{ route('account.completion-proofs.accept', $completionProof) }}" onsubmit="return confirm('Подтвердить, что работа действительно выполнена? Это действие будет записано в истории заказа.');" style="margin-bottom:.75rem">
+      <form method="POST" action="{{ route('account.completion-proofs.accept', $completionProof) }}" onsubmit="return confirm(@js(__('account_orders_ui.proof.confirm_prompt')));" style="margin-bottom:.75rem">
         @csrf
-        <label for="completion-note" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">Комментарий к подтверждению (необязательно)</label>
-        <textarea id="completion-note" name="note" maxlength="2000" rows="3" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="Добавьте комментарий, если нужно"></textarea>
-        <button type="submit" class="btn-primary btn-sm">✓ Подтвердить выполнение</button>
+        <label for="completion-note" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">{{ __('account_orders_ui.proof.note_label') }}</label>
+        <textarea id="completion-note" name="note" maxlength="2000" rows="3" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="{{ __('account_orders_ui.proof.note_placeholder') }}"></textarea>
+        <button type="submit" class="btn-primary btn-sm">{{ __('account_orders_ui.proof.accept_action') }}</button>
       </form>
     @else
       <div style="padding:.75rem;border:1px solid var(--line);background:var(--bg3);border-radius:10px;margin-bottom:.75rem;font-size:.82rem;color:var(--muted)">
-        Подтверждение получено. Проверка станет доступна после завершения заказа.
+        {{ __('account_orders_ui.proof.wait_completed') }}
       </div>
     @endif
     <details style="border-top:1px solid var(--line);padding-top:.75rem">
-      <summary style="cursor:pointer;color:var(--danger);font-weight:700;font-size:.82rem">Сообщить о проблеме с выполнением</summary>
+      <summary style="cursor:pointer;color:var(--danger);font-weight:700;font-size:.82rem">{{ __('account_orders_ui.proof.report_problem') }}</summary>
       <form method="POST" action="{{ route('account.completion-proofs.dispute', $completionProof) }}" style="margin-top:.75rem">
         @csrf
-        <label for="completion-dispute-reason" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">Что произошло? <span aria-hidden="true">*</span></label>
-        <textarea id="completion-dispute-reason" name="reason" required maxlength="5000" rows="4" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="Опишите проблему, чтобы поддержка могла проверить заказ">{{ old('reason') }}</textarea>
-        <p style="color:var(--muted);font-size:.74rem;margin:0 0 .55rem">Будет создано обращение в поддержку. Возврат или изменение оплаты не выполняются автоматически.</p>
-        <button type="submit" class="btn-danger btn-sm">⚠ Открыть спор</button>
+        <label for="completion-dispute-reason" style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.3rem">{{ __('account_orders_ui.proof.problem_label') }} <span aria-hidden="true">*</span></label>
+        <textarea id="completion-dispute-reason" name="reason" required maxlength="5000" rows="4" class="bkb-input" style="width:100%;box-sizing:border-box;margin-bottom:.5rem" placeholder="{{ __('account_orders_ui.proof.problem_placeholder') }}">{{ old('reason') }}</textarea>
+        <p style="color:var(--muted);font-size:.74rem;margin:0 0 .55rem">{{ __('account_orders_ui.proof.dispute_truth') }}</p>
+        <button type="submit" class="btn-danger btn-sm">{{ __('account_orders_ui.proof.dispute_action') }}</button>
       </form>
     </details>
   @endif
@@ -194,26 +181,26 @@
 {{-- DETAILS + ACTIONS --}}
 <div class="bkb-grid bkb-grid-2 fade-up fade-up-2" style="margin-bottom:1rem;align-items:start">
   <div class="bkb-card">
-    <div class="bkb-section-title" style="margin-bottom:.75rem">Детали заказа</div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Услуга</span><span class="bkb-kv-val">{{ $order->scenario?->title ?? $order->service_scenario_key }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Номер</span><span class="bkb-kv-val">{{ $order->order_number }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Создан</span><span class="bkb-kv-val">{{ $order->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Стоимость</span><span class="bkb-kv-val">{{ $latestQuote?->total ? Illuminate\Support\Number::currency((float)$latestQuote->total, in: 'NOK', locale: app()->getLocale()) : 'По согласованию' }}</span></div>
-    <div class="bkb-kv"><span class="bkb-kv-key">Оплата</span><span class="bkb-kv-val" style="color:{{ $paymentValue === 'reserved' ? 'var(--green)' : 'var(--muted)' }}">{{ $paymentValue === 'reserved' ? '✓ Зарезервировано — списание только после проверки' : str($paymentValue ?? 'В ожидании')->replace('_',' ')->title() }}</span></div>
+    <div class="bkb-section-title" style="margin-bottom:.75rem">{{ __('account_orders_ui.detail.title') }}</div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.service') }}</span><span class="bkb-kv-val">{{ $order->scenario?->title ?? $order->service_scenario_key }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.number') }}</span><span class="bkb-kv-val">{{ $order->order_number }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.created') }}</span><span class="bkb-kv-val">{{ $order->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.price') }}</span><span class="bkb-kv-val">{{ $latestQuote?->total ? Illuminate\Support\Number::currency((float)$latestQuote->total, in: 'NOK', locale: app()->getLocale()) : __('account_orders_ui.detail.price_pending') }}</span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.payment') }}</span><span class="bkb-kv-val" style="color:{{ $paymentValue === 'reserved' ? 'var(--green)' : 'var(--muted)' }}">{{ $paymentValue === 'reserved' ? __('account_orders_ui.payment.reserved') : __('account_orders_ui.payment.'.(in_array($paymentValue,['pending','reserved','captured','refunded','refund_pending'],true)?$paymentValue:'unknown')) }}</span></div>
     @if($paymentValue === 'reserved')
-    <div style="margin:-.35rem 0 .45rem;color:var(--muted);font-size:.74rem">Средства только зарезервированы, не списаны. Списание выполняется отдельно после проверки BiKuBe.</div>
+    <div style="margin:-.35rem 0 .45rem;color:var(--muted);font-size:.74rem">{{ __('account_orders_ui.payment.reserved_truth') }}</div>
     @endif
     @if($invoice)
-    <div class="bkb-kv"><span class="bkb-kv-key">Счёт</span><span class="bkb-kv-val"><a href="{{ route('account.billing.documents.show', $invoice) }}" style="color:var(--green)">{{ $invoice->document_number }}</a></span></div>
+    <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_orders_ui.detail.document') }}</span><span class="bkb-kv-val"><a href="{{ route('account.billing.documents.show', $invoice) }}" style="color:var(--green)">{{ $invoice->document_number }}</a></span></div>
     @endif
   </div>
   <div class="bkb-card">
-    <div class="bkb-section-title" style="margin-bottom:.75rem">Действия</div>
+    <div class="bkb-section-title" style="margin-bottom:.75rem">{{ __('account_orders_ui.actions.title') }}</div>
     <div style="display:grid;gap:.4rem">
-      <a href="{{ route('public.orders.status', $order->order_number) }}" class="btn-secondary btn-sm" target="_blank">🔗 Публичный статус</a>
-      <a href="{{ route('account.support.create', ['order_id'=>$order->id]) }}" class="btn-secondary btn-sm">🛟 Написать в поддержку</a>
-      @if($invoice)<a href="{{ route('account.billing.documents.show', $invoice) }}" class="btn-secondary btn-sm">📄 Посмотреть счёт</a>@endif
-      <a href="{{ route('account.orders.index') }}" class="btn-secondary btn-sm">← Все заказы</a>
+      <a href="{{ route('public.orders.status', $order->order_number) }}" class="btn-secondary btn-sm" target="_blank">{{ __('account_orders_ui.actions.public_status') }}</a>
+      <a href="{{ route('account.support.create', ['order_id'=>$order->id]) }}" class="btn-secondary btn-sm">{{ __('account_orders_ui.actions.support') }}</a>
+      @if($invoice)<a href="{{ route('account.billing.documents.show', $invoice) }}" class="btn-secondary btn-sm">{{ __('account_orders_ui.actions.document') }}</a>@endif
+      <a href="{{ route('account.orders.index') }}" class="btn-secondary btn-sm">{{ __('account_orders_ui.actions.all_orders') }}</a>
     </div>
   </div>
 </div>
@@ -227,7 +214,7 @@
   <div class="bkb-section-title" id="cancellation-heading" style="margin-bottom:.75rem">{{ __('account_order.cancellation.title') }}</div>
   <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.reason') }}</span><span class="bkb-kv-val">{{ $cancellationReason ?: __('account_order.cancellation.reason_missing') }}</span></div>
   <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.cancelled_at') }}</span><span class="bkb-kv-val">{{ $order->cancelled_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</span></div>
-  <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.payment_consequence') }}</span><span class="bkb-kv-val">{{ str($paymentValue ?? 'pending')->replace('_',' ')->title() }}</span></div>
+  <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.payment_consequence') }}</span><span class="bkb-kv-val">{{ __('account_orders_ui.payment.'.(in_array($paymentValue,['pending','reserved','captured','refunded','refund_pending'],true)?$paymentValue:'unknown')) }}</span></div>
   <p style="margin:.65rem 0 0;color:var(--muted);font-size:.76rem">{{ __('account_order.cancellation.provider_note') }}</p>
   <p style="margin:.35rem 0 0;color:var(--muted);font-size:.76rem">{{ __('account_orders_ui.payment_cancelled') }}</p>
 </section>
@@ -236,8 +223,8 @@
 @if($order->supportTickets->isNotEmpty())
 <div class="bkb-card fade-up fade-up-3">
   <div class="bkb-section-header">
-    <span class="bkb-section-title">Тикеты поддержки</span>
-    <a href="{{ route('account.support.create', ['order_id'=>$order->id]) }}" class="bkb-section-link">+ Новый тикет</a>
+    <span class="bkb-section-title">{{ __('account_orders_ui.support_tickets') }}</span>
+    <a href="{{ route('account.support.create', ['order_id'=>$order->id]) }}" class="bkb-section-link">{{ __('account_orders_ui.new_support_ticket') }}</a>
   </div>
   @foreach($order->supportTickets as $ticket)
   <a href="{{ route('account.support.show', $ticket) }}" class="bkb-order-row">
@@ -246,7 +233,7 @@
       <div class="bkb-order-num">{{ $ticket->ticket_number }}</div>
       <div class="bkb-order-desc">{{ str($ticket->subject)->limit(56) }}</div>
     </div>
-    <span class="chip chip-muted">{{ str($ticket->status)->replace('_',' ')->title() }}</span>
+    <span class="chip chip-muted">{{ __('account_ui.support.status.'.(is_object($ticket->status) ? $ticket->status->value : $ticket->status)) }}</span>
   </a>
   @endforeach
 </div>

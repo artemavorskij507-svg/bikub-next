@@ -5,14 +5,14 @@
 $isWorker = ($portal ?? 'account') === 'worker';
 @endphp
 <style>
-.ticket-shell{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem;align-items:start}
+.ticket-shell{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem;align-items:start;width:100%;max-width:100%;min-width:0}.ticket-shell>*{min-width:0}
 .ticket-main{display:grid;gap:.75rem}
 .ticket-detail-panel{display:grid;gap:.75rem}
 .tp{border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .tp-inner{padding:1rem}
 .tp-title{font-size:.72rem;font-weight:950;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:0 0 .75rem}
-.kv-row{display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(148,163,184,.08);font-size:.82rem}
-.kv-row:last-child{border-bottom:none}
+.kv-row{min-width:0;gap:.5rem;display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(148,163,184,.08);font-size:.82rem}
+.kv-row:last-child{border-bottom:none}.kv-row>*{min-width:0;overflow-wrap:anywhere}.ticket-shell h1{overflow-wrap:anywhere}
 .s-pill{display:inline-flex;align-items:center;border-radius:999px;padding:.18rem .55rem;font-size:.64rem;font-weight:900;text-transform:uppercase;letter-spacing:.04em;border:1px solid}
 .sp-open{border-color:rgba(var(--brand-rgb),.3);background:rgba(var(--brand-rgb),.08);color:var(--green)}
 .sp-in_progress{border-color:rgba(85,217,255,.3);background:rgba(85,217,255,.08);color:var(--blue)}
@@ -60,7 +60,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
     <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
         <span class="s-pill sp-{{ $ticket->status }}">{{ $stLabel }}</span>
         <span class="s-pill pr-{{ $ticket->priority ?? 'normal' }}">{{ $prLabel }}</span>
-        <a href="{{ route($portal.'.support.index') }}" style="padding:.42rem .75rem;border-radius:8px;border:1px solid var(--line);text-decoration:none;color:var(--muted);font-size:.78rem">← Все тикеты</a>
+        <a href="{{ route($portal.'.support.index') }}" style="padding:.42rem .75rem;border-radius:8px;border:1px solid var(--line);text-decoration:none;color:var(--muted);font-size:.78rem">{{ $isWorker ? '← Все тикеты' : __('account_ui.support.all_requests') }}</a>
     </div>
 </div>
 
@@ -73,7 +73,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                 @if($ticket->messages->isEmpty())
                 <div style="text-align:center;padding:2rem;color:var(--muted)">
                     <div style="font-size:1.8rem;margin-bottom:.5rem">💬</div>
-                    <p style="margin:0;font-size:.82rem">Сообщений пока нет. Используйте форму ниже для ответа.</p>
+                    <p style="margin:0;font-size:.82rem">{{ $isWorker ? 'Сообщений пока нет. Используйте форму ниже для ответа.' : __('account_ui.support.no_messages') }}</p>
                 </div>
                 @else
                 <div class="thread">
@@ -87,7 +87,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                         $avClass  = $isSys ? 'av-sys' : ($isOwn ? 'av-w' : 'av-s');
                         $avLabel  = $isSys ? '⚙' : ($isOwn ? mb_substr(auth()->user()?->name ?? 'U', 0, 1) : 'B');
                         $bClass   = $isSys ? 'bsys' : ($isOwn ? 'bw' : 'bs');
-                        $metaName = $isSys ? '' : ($isOwn ? 'Вы' : 'Поддержка BiKuBe');
+                        $metaName = $isSys ? '' : ($isOwn ? ($isWorker ? 'Вы' : __('account_ui.support.you')) : ($isWorker ? 'Поддержка BiKuBe' : __('account_ui.support.team')));
                     @endphp
                     <div class="msg-row {{ $rowClass }}">
                         <div class="bubble-wrap {{ $rowClass }}">
@@ -113,7 +113,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
                 <p class="tp-title">{{ $isWorker ? 'Ответить' : __('account_ui.support.reply') }}</p>
                 <form method="POST" action="{{ route($portal.'.support.reply', $ticket) }}">
                     @csrf
-                    <textarea name="body" required placeholder="{{ $isWorker ? 'Опишите проблему или уточните детали…' : __('account_ui.support.reply_placeholder') }}"></textarea>
+                    <textarea name="body" required aria-label="{{ $isWorker ? 'Ответ' : __('account_ui.support.reply') }}" placeholder="{{ $isWorker ? 'Опишите проблему или уточните детали…' : __('account_ui.support.reply_placeholder') }}"></textarea>
                     <button type="submit" class="send-btn">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                         {{ $isWorker ? 'Отправить ответ' : __('account_ui.support.send') }}
@@ -124,7 +124,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         @else
         <div class="tp" style="border-color:rgba(148,163,184,.1)">
             <div class="tp-inner" style="text-align:center;color:var(--muted);padding:1.2rem">
-                <p style="margin:0;font-size:.8rem">Тикет {{ strtolower($stLabel) }} — ответы недоступны.<br>Создайте новый тикет если вопрос не решён.</p>
+                <p style="margin:0;font-size:.8rem">{{ $isWorker ? 'Тикет '.strtolower($stLabel).' — ответы недоступны. Создайте новый тикет, если вопрос не решён.' : __('account_ui.support.closed_reply', ['status' => $stLabel]) }}</p>
             </div>
         </div>
         @endif
@@ -135,17 +135,17 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         <div class="tp">
             <div class="tp-inner">
                 <p class="tp-title">{{ $isWorker ? 'Детали тикета' : __('account_ui.support.details') }}</p>
-                <div class="kv-row"><span style="color:var(--muted)">Номер</span><strong style="font-size:.8rem">{{ $ticket->ticket_number }}</strong></div>
-                <div class="kv-row"><span style="color:var(--muted)">Статус</span><span class="s-pill sp-{{ $ticket->status }}">{{ $stLabel }}</span></div>
-                <div class="kv-row"><span style="color:var(--muted)">Приоритет</span><span class="s-pill pr-{{ $ticket->priority ?? 'normal' }}">{{ $prLabel }}</span></div>
-                <div class="kv-row"><span style="color:var(--muted)">Создан</span><span style="font-size:.76rem;color:var(--text)">{{ $ticket->created_at?->format('d.m.Y H:i') }}</span></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Номер' : __('account_ui.support.number') }}</span><strong style="font-size:.8rem">{{ $ticket->ticket_number }}</strong></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Статус' : __('account_ui.support.status_label') }}</span><span class="s-pill sp-{{ $ticket->status }}">{{ $stLabel }}</span></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Приоритет' : __('account_ui.support.priority_label') }}</span><span class="s-pill pr-{{ $ticket->priority ?? 'normal' }}">{{ $prLabel }}</span></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Создан' : __('account_ui.support.created_label') }}</span><span style="font-size:.76rem;color:var(--text)">{{ $ticket->created_at?->format('d.m.Y H:i') }}</span></div>
                 @if($ticket->updated_at && $ticket->updated_at->ne($ticket->created_at))
-                <div class="kv-row"><span style="color:var(--muted)">Обновлён</span><span style="font-size:.76rem">{{ $ticket->updated_at->diffForHumans() }}</span></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Обновлён' : __('account_ui.support.updated_label') }}</span><span style="font-size:.76rem">{{ $ticket->updated_at->diffForHumans() }}</span></div>
                 @endif
-                <div class="kv-row"><span style="color:var(--muted)">Сообщений</span><strong>{{ $ticket->messages->count() }}</strong></div>
-                <div class="kv-row"><span style="color:var(--muted)">Категория</span><strong style="font-size:.76rem">{{ str($ticket->category ?? 'other')->replace('_', ' ')->title() }}</strong></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Сообщений' : __('account_ui.support.messages_label') }}</span><strong>{{ $ticket->messages->count() }}</strong></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Категория' : __('account_ui.support.category_label') }}</span><strong style="font-size:.76rem">{{ $isWorker ? str($ticket->category ?? 'other')->replace('_', ' ')->title() : __('account_ui.support.categories.'.($ticket->category ?? 'other')) }}</strong></div>
                 @if($ticket->resolved_at)
-                <div class="kv-row"><span style="color:var(--muted)">Решение зафиксировано</span><span style="font-size:.76rem">{{ $ticket->resolved_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
+                <div class="kv-row"><span style="color:var(--muted)">{{ $isWorker ? 'Решение зафиксировано' : __('account_ui.support.resolution_recorded') }}</span><span style="font-size:.76rem">{{ $ticket->resolved_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span></div>
                 @endif
             </div>
         </div>
@@ -170,10 +170,10 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         @endif
         <div class="tp" style="border-color:rgba(251,113,133,.18)">
             <div class="tp-inner">
-                <p class="tp-title" style="color:var(--danger)">Срочная помощь</p>
-                <p style="color:var(--muted);font-size:.75rem;margin:0 0 .6rem;line-height:1.5">Если ситуация критическая — свяжитесь с поддержкой напрямую.</p>
+                <p class="tp-title" style="color:var(--danger)">{{ $isWorker ? 'Срочная помощь' : __('account_ui.support.urgent_title') }}</p>
+                <p style="color:var(--muted);font-size:.75rem;margin:0 0 .6rem;line-height:1.5">{{ $isWorker ? 'Если ситуация критическая — свяжитесь с поддержкой напрямую.' : __('account_ui.support.urgent_text') }}</p>
                 <a href="{{ route($portal.'.support.index') }}" style="display:flex;align-items:center;gap:.5rem;padding:.55rem .75rem;border-radius:9px;border:1px solid rgba(251,113,133,.25);background:rgba(251,113,133,.05);color:var(--danger);font-size:.8rem;font-weight:850;text-decoration:none">
-                    🚨 Все тикеты
+                    {{ $isWorker ? '🚨 Все тикеты' : __('account_ui.support.all_requests') }}
                 </a>
             </div>
         </div>
