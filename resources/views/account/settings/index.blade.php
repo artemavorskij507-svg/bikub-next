@@ -1,42 +1,8 @@
 @extends('layouts.account-shell')
-@section('title', 'Настройки')
+@section('title', __('account_utility.settings'))
 @section('content')
-
-<nav class="bkb-breadcrumbs">
-  <a href="{{ route('account.dashboard') }}">Аккаунт</a><span>/</span><span>Настройки</span>
-</nav>
-
-<div class="bkb-page-header fade-up">
-  <div>
-    <h1 class="bkb-page-title">Настройки</h1>
-    <p class="bkb-page-sub">Язык интерфейса и коммуникации</p>
-  </div>
-</div>
-
-@if(session('status'))
-<div class="bkb-flash bkb-flash-success">✓ {{ session('status') }}</div>
-@endif
-
-<div class="bkb-card fade-up fade-up-1" style="max-width:560px">
-  <div class="bkb-section-header" style="margin-bottom:.75rem">
-    <span class="bkb-section-title">Язык интерфейса</span>
-  </div>
-  <form method="POST" action="{{ route('locale.update') }}" class="bkb-form">
-    @csrf
-    <select name="locale" class="bkb-select" onchange="this.form.submit()">
-      @foreach($locales as $code => $label)
-        <option value="{{ $code }}" @selected($currentLocale === $code)>{{ $label }}</option>
-      @endforeach
-    </select>
-  </form>
-</div>
-
-<div class="bkb-card fade-up fade-up-2" style="margin-top:1rem;max-width:560px;display:flex;gap:.75rem;align-items:center">
-  <span style="font-size:1.1rem">🔔</span>
-  <div>
-    <div style="font-weight:700;font-size:.88rem">Уведомления</div>
-    <div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Самостоятельные настройки email/SMS ещё не реализованы. Проверяйте фактические обновления в разделе «Уведомления»; доставка по внешним каналам зависит от настроенного backend-канала.</div>
-  </div>
-</div>
-
+<nav class="bkb-breadcrumbs"><a href="{{ route('account.dashboard') }}">{{ __('account_utility.account') }}</a><span>/</span><span>{{ __('account_utility.settings') }}</span></nav>
+<div class="bkb-page-header"><div><h1 class="bkb-page-title">{{ __('account_utility.settings') }}</h1><p class="bkb-page-sub">{{ __('account_utility.settings_sub') }}</p></div></div>
+<div class="bkb-card" style="max-width:560px"><h2 class="bkb-section-title">{{ __('account_utility.interface_language') }}</h2><form method="POST" action="{{ route('locale.update') }}">@csrf<select name="locale" class="bkb-select" onchange="this.form.submit()">@foreach($locales as $code => $label)<option value="{{ $code }}" @selected($currentLocale === $code)>{{ $label }}</option>@endforeach</select></form></div>
+<div class="bkb-card" style="margin-top:1rem;max-width:560px"><strong>{{ __('account_utility.notifications') }}</strong><p style="color:var(--muted)">{{ __('account_utility.notification_settings_help') }}</p></div>
 @endsection

@@ -27,6 +27,6 @@ class AccountSecurityController extends Controller
 
         $request->session()->regenerate();
 
-        return back()->with('status', 'Пароль обновлён. Другие активные сессии не были автоматически завершены.');
+        return back()->with('status', __('account_utility.update_password'));
     }
 }

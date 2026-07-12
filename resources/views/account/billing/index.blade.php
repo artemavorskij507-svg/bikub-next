@@ -17,12 +17,12 @@
   <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-blue">📄</div><div><div class="bkb-stat-value">{{ $documents->where('status','issued')->count() }}</div><div class="bkb-stat-label">Счетов</div><div class="bkb-stat-sub">Выставлено</div></div></div>
   <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-green">💰</div><div><div class="bkb-stat-value" style="font-size:1.5rem">{{ number_format((float)$issuedAmount,0) }}</div><div class="bkb-stat-label">NOK</div><div class="bkb-stat-sub">Всего выставлено</div></div></div>
   <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-amber">✅</div><div><div class="bkb-stat-value" style="font-size:1.5rem">{{ number_format((float)$paidAmount,0) }}</div><div class="bkb-stat-label">NOK</div><div class="bkb-stat-sub">Оплачено</div></div></div>
-  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-amber">💳</div><div><div class="bkb-stat-value" style="font-size:1rem;color:var(--amber)">Vipps</div><div class="bkb-stat-label">Оплата</div><div class="bkb-stat-sub">Скоро</div></div></div>
+  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-amber">💳</div><div><div class="bkb-stat-value" style="font-size:1rem;color:var(--muted)">{{ __('account_utility.not_available') }}</div><div class="bkb-stat-label">{{ __('account_utility.payment_unavailable') }}</div></div></div>
 </div>
 
 <div class="bkb-card fade-up" style="border-color:rgba(245,189,84,.25);background:rgba(245,189,84,.05);margin-bottom:1.25rem;display:flex;gap:.75rem;align-items:center">
   <span style="font-size:1.1rem">💳</span>
-  <div><div style="font-weight:700;font-size:.88rem">Оплата после quote</div><div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">Оплата включается только после принятия quote и owner-approved payment step. Сейчас счета отображаются без автоматического списания.</div></div>
+  <div><div style="font-weight:700;font-size:.88rem">{{ __('account_utility.payment_unavailable') }}</div><div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">{{ __('account_utility.payment_help') }}</div></div>
 </div>
 
 <div class="fade-up fade-up-2">

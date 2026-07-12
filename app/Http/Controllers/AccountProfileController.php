@@ -21,6 +21,6 @@ class AccountProfileController extends Controller
 
         $request->user()->update($data);
 
-        return back()->with('status', 'Имя профиля обновлено.');
+        return back()->with('status', __('account_utility.save_name'));
     }
 }
