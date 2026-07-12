@@ -5,4 +5,7 @@ return [
  'launch_area'=>'Lanseringsområde: Narvik kommune. Tilgjengelighet kontrolleres separat for hver bestilling.',
  'sign_out'=>'Logg ut','open_menu'=>'Åpne meny','mobile_nav'=>'Mobil navigasjon',
  'footer'=>['rights'=>'Alle rettigheter forbeholdt.','terms'=>'Bruksvilkår','privacy'=>'Personvernerklæring','cookies'=>'Informasjonskapsler'],
+    'skip_to_content' => 'Gå til innhold',
+    'sidebar_nav' => 'Kontonavigasjon',
+    'unread_count' => 'Uleste varsler: :count',
 ];

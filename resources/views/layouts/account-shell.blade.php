@@ -22,6 +22,7 @@
   @stack('styles')
 </head>
 <body class="bkb-body">
+<a class="bkb-skip-link" href="#account-main">{{ __('account_shell.skip_to_content') }}</a>
 
 {{-- Inline SVG icon sprite: crisp stroke icons, no emoji/font dependency --}}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,7 +54,7 @@
       </a>
     </div>
 
-    <nav class="bkb-sidebar-nav">
+    <nav class="bkb-sidebar-nav" aria-label="{{ __('account_shell.sidebar_nav') }}">
 
       <div class="bkb-nav-section">
         <span class="bkb-nav-label">{{ __('account_shell.sections.main') }}</span>
@@ -137,7 +138,7 @@
   <div class="bkb-main-area">
 
     <header class="bkb-topbar">
-      <button class="bkb-sidebar-toggle" id="sidebar-toggle" aria-label="{{ __('account_shell.open_menu') }}">
+      <button class="bkb-sidebar-toggle" id="sidebar-toggle" aria-controls="bkb-sidebar" aria-expanded="false" aria-label="{{ __('account_shell.open_menu') }}">
         <span></span><span></span><span></span>
       </button>
       <div class="bkb-topbar-right">
@@ -160,7 +161,7 @@
     <div class="bkb-flash bkb-flash-error">! {{ collect($errors->all())->join(' · ') }}</div>
     @endif
 
-    <main class="bkb-page-content">
+    <main class="bkb-page-content" id="account-main" tabindex="-1">
       @yield('content')
     </main>
 
@@ -180,17 +181,18 @@
 
 {{-- Mobile bottom nav --}}
 <nav class="bkb-mobile-nav" aria-label="{{ __('account_shell.mobile_nav') }}">
-  <a href="{{ route('account.dashboard') }}" class="bkb-mnav-item {{ $currentRoute === 'account.dashboard' ? 'active' : '' }}">
+  <a href="{{ route('account.dashboard') }}" class="bkb-mnav-item {{ $currentRoute === 'account.dashboard' ? 'active' : '' }}" @if($currentRoute === 'account.dashboard') aria-current="page" @endif>
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg></span><span>{{ __('account_shell.nav.home') }}</span>
   </a>
-  <a href="{{ route('account.orders.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.orders') ? 'active' : '' }}">
+  <a href="{{ route('account.orders.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.orders') ? 'active' : '' }}" @if(str_starts_with($currentRoute, 'account.orders')) aria-current="page" @endif>
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-orders"/></svg></span><span>{{ __('account_shell.sections.orders') }}</span>
   </a>
-  <a href="{{ route('account.support.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}">
+  <a href="{{ route('account.support.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.support') ? 'active' : '' }}" @if(str_starts_with($currentRoute, 'account.support')) aria-current="page" @endif>
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-support"/></svg></span><span>{{ __('account_shell.nav.support') }}</span>
   </a>
-  <a href="{{ route('account.rewards.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.rewards') ? 'active' : '' }}">
-    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-card"/></svg></span><span>{{ __('account_shell.nav.rewards') }}</span>
+  <a href="{{ route('account.notifications.index') }}" class="bkb-mnav-item {{ str_starts_with($currentRoute, 'account.notifications') ? 'active' : '' }}" @if(str_starts_with($currentRoute, 'account.notifications')) aria-current="page" @endif>
+    <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-bell"/></svg></span><span>{{ __('account_shell.nav.notifications') }}</span>
+    @if($unreadNotifications > 0)<span class="bkb-mnav-badge" aria-label="{{ __('account_shell.unread_count', ['count' => $unreadNotifications]) }}">{{ $unreadNotifications }}</span>@endif
   </a>
   <button type="button" class="bkb-mnav-item" id="bkb-mnav-more">
     <span class="bkb-mnav-icon"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></span><span>{{ __('account_shell.nav.more') }}</span>
@@ -205,12 +207,14 @@ const sidebar = document.getElementById('bkb-sidebar');
 const overlay = document.getElementById('sidebar-overlay');
 if(toggle && sidebar) {
   toggle.addEventListener('click', () => {
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('show');
+    const open = sidebar.classList.toggle('open');
+    overlay.classList.toggle('show', open);
+    toggle.setAttribute('aria-expanded', String(open));
   });
   overlay.addEventListener('click', () => {
     sidebar.classList.remove('open');
     overlay.classList.remove('show');
+    toggle?.setAttribute('aria-expanded', 'false');
   });
 }
 const mnavMore = document.getElementById('bkb-mnav-more');
