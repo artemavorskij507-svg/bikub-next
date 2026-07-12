@@ -80,9 +80,9 @@
       <div class="bkb-map-placeholder" style="min-height:128px;margin-bottom:1rem;display:grid;place-items:center;padding:1rem;text-align:center">
         <div>
           <div style="font-size:1.5rem;margin-bottom:.35rem">🛰️</div>
-          <div style="font-weight:800;margin-bottom:.2rem">Tracking truth</div>
+          <div style="font-weight:800;margin-bottom:.2rem">{{ __('account_ui.dashboard.tracking_title') }}</div>
           <div style="color:var(--muted);font-size:.8rem;max-width:420px">
-            Live worker GPS appears only on the order detail page after a real assigned-worker ping. No fake route, ETA, or movement is shown here.
+            {{ __('account_ui.dashboard.tracking_text') }}
           </div>
         </div>
       </div>
@@ -245,7 +245,7 @@
       <div class="bkb-premium bkb-service-promise">
         <div class="bkb-premium-icon">✦</div>
         <div style="flex:1">
-          <div class="bkb-premium-title">BiKuBe Client OS</div>
+          <div class="bkb-premium-title">{{ __('account_ui.dashboard.promise_title') }}</div>
           <div class="bkb-premium-text">Заказ, подтверждение выполнения и поддержка — в одном защищённом кабинете.</div>
         </div>
         <a href="{{ route('account.orders.index') }}" class="btn-primary btn-sm">Открыть OS</a>

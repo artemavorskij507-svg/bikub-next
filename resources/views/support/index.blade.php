@@ -271,49 +271,28 @@ $faqs = [
 </section>
 
 @else
-{{-- ══════════════════════════════════════════════════════════════════════ --}}
-{{-- ACCOUNT PORTAL — BASIC                                               --}}
-{{-- ══════════════════════════════════════════════════════════════════════ --}}
-
-<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap">
-    <div>
-        <span class="shell-eyebrow">Account support</span>
-        <h1 style="margin:.35rem 0 .4rem;font-size:clamp(1.5rem,4vw,2.2rem);font-weight:950">Support tickets</h1>
-        <p style="color:var(--shell-muted);margin:0">Open a ticket for any issue with orders, payments or account access.</p>
-    </div>
-    <a class="shell-primary" href="{{ route('account.support.create') }}"
-       style="display:inline-flex;align-items:center;text-decoration:none;padding:.65rem 1.1rem;border-radius:6px">
-        New ticket
-    </a>
-</div>
-
+<nav class="bkb-breadcrumbs"><a href="{{ route('account.dashboard') }}">{{ __('account_ui.common.account') }}</a><span>/</span><span>{{ __('account_ui.support.title') }}</span></nav>
+<header class="bkb-page-header fade-up">
+  <div><p class="bkb-eyebrow">{{ __('account_ui.support.eyebrow') }}</p><h1 class="bkb-page-title">{{ __('account_ui.support.title') }}</h1><p class="bkb-page-sub">{{ __('account_ui.support.subtitle') }}</p></div>
+  <a class="btn-primary" href="{{ route('account.support.create') }}">{{ __('account_ui.support.new') }}</a>
+</header>
+<section class="bkb-support-summary fade-up fade-up-1" aria-label="{{ __('account_ui.support.summary') }}">
+  <div class="bkb-support-summary__item"><strong>{{ $tickets->whereNotIn('status',['resolved','closed'])->count() }}</strong><span>{{ __('account_ui.support.active') }}</span></div>
+  <div class="bkb-support-summary__item"><strong>{{ $tickets->whereIn('status',['resolved','closed'])->count() }}</strong><span>{{ __('account_ui.support.finished') }}</span></div>
+  <div class="bkb-support-summary__help"><span>{{ __('account_ui.support.safe_next') }}</span><a href="{{ route('account.orders.index') }}">{{ __('account_ui.support.open_orders') }} →</a></div>
+</section>
+<div class="bkb-support-list fade-up fade-up-2">
 @forelse($tickets as $ticket)
-    <a href="{{ route('account.support.show', $ticket) }}"
-       style="display:block;text-decoration:none;color:inherit;margin-bottom:.65rem">
-        <article class="shell-card" style="display:grid;grid-template-columns:1fr auto;gap:.85rem;align-items:center">
-            <div>
-                <strong>{{ $ticket->ticket_number }}</strong>
-                <p style="margin:.2rem 0 0;color:var(--shell-muted);font-size:.85rem">{{ str($ticket->subject)->limit(72) }}</p>
-            </div>
-            <div style="text-align:right">
-                <span style="display:inline-flex;border:1px solid rgba(37,220,145,.24);border-radius:999px;background:rgba(37,220,145,.06);padding:.2rem .55rem;color:var(--bkb-accent,#25dc91);font-size:.72rem;font-weight:900;text-transform:uppercase">
-                    @php $st = $ticket->status ?? 'open'; @endphp
-                    {{ ['open'=>'Open','in_progress'=>'In progress','resolved'=>'Resolved','closed'=>'Closed'][$st] ?? ucfirst($st) }}
-                </span>
-                <p style="margin:.25rem 0 0;font-size:.75rem;color:var(--shell-muted)">{{ str($ticket->priority ?? 'normal')->title() }}</p>
-            </div>
-        </article>
-    </a>
+  @php $st=$ticket->status ?? 'open'; $statusLabel=__('account_ui.support.status.'.$st); @endphp
+  <a href="{{ route('account.support.show',$ticket) }}" class="bkb-support-ticket">
+    <div class="bkb-support-ticket__icon" aria-hidden="true">?</div>
+    <div class="bkb-support-ticket__body"><div class="bkb-support-ticket__top"><strong>{{ $ticket->ticket_number }}</strong><span class="chip {{ in_array($st,['resolved','closed']) ? 'chip-muted' : 'chip-blue' }}">{{ $statusLabel }}</span></div><h2>{{ str($ticket->subject)->limit(88) }}</h2><p>{{ __('account_ui.support.updated') }} {{ $ticket->updated_at?->locale(app()->getLocale())->diffForHumans() }}</p></div>
+    <span class="bkb-support-ticket__arrow" aria-hidden="true">›</span>
+  </a>
 @empty
-    <article class="shell-card" style="text-align:center;padding:3rem 1.5rem">
-        <p style="margin:0 0 1rem;color:var(--shell-muted)">No support tickets yet.</p>
-        <a class="shell-primary" href="{{ route('account.support.create') }}"
-           style="display:inline-flex;text-decoration:none;padding:.65rem 1.1rem;border-radius:6px">
-            Create first ticket
-        </a>
-    </article>
+  <div class="bkb-empty bkb-card"><div class="bkb-empty-icon" aria-hidden="true">?</div><h2>{{ __('account_ui.support.empty_title') }}</h2><p>{{ __('account_ui.support.empty_text') }}</p><a class="btn-primary" href="{{ route('account.support.create') }}">{{ __('account_ui.support.first') }}</a></div>
 @endforelse
-
+</div>
 @endif
 
 @endsection

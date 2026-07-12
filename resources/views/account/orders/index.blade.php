@@ -66,11 +66,11 @@
           @if($isActive)<div style="color:var(--green);font-size:.75rem;font-weight:600;margin-top:.15rem">{{ $opsCopy }}</div>@endif
           <div style="color:var(--muted);font-size:.72rem;margin-top:.18rem">{{ $nextAction }}</div>
           @if($manualQuote?->status === 'quote_prepared')
-          <div style="color:var(--amber);font-size:.74rem;font-weight:700;margin-top:.18rem">Manual quote ready: {{ number_format((float) $manualQuote->total, 2) }} {{ $manualQuote->currency }} · not paid / not reserved</div>
+          <div style="color:var(--amber);font-size:.74rem;font-weight:700;margin-top:.18rem">{{ __('account_ui.orders.quote_ready', ['amount' => number_format((float) $manualQuote->total, 2), 'currency' => $manualQuote->currency]) }}</div>
           @elseif($manualQuote?->status === 'quote_accepted')
-          <div style="color:var(--blue);font-size:.74rem;font-weight:700;margin-top:.18rem">Quote accepted · payment reservation not started</div>
+          <div style="color:var(--blue);font-size:.74rem;font-weight:700;margin-top:.18rem">{{ __('account_ui.orders.quote_accepted') }}</div>
           @elseif($manualQuote?->status === 'quote_declined')
-          <div style="color:var(--danger);font-size:.74rem;font-weight:700;margin-top:.18rem">Manual quote declined · no payment reserved</div>
+          <div style="color:var(--danger);font-size:.74rem;font-weight:700;margin-top:.18rem">{{ __('account_ui.orders.quote_declined') }}</div>
           @endif
         </div>
         <div style="text-align:right;flex-shrink:0">
