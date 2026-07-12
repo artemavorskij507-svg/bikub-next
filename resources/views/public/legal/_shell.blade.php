@@ -153,6 +153,21 @@
 .lgl-glance .lgl-rv.lgl-in:nth-child(3) { transition-delay: .14s; }
 .lgl-glance .lgl-rv.lgl-in:nth-child(4) { transition-delay: .21s; }
 
+/* ---- 3D depth scene (hex wireframes, scroll parallax; JS-injected) ---- */
+.lgl-scene { position: absolute; inset: 0; perspective: 1000px; transform-style: preserve-3d; pointer-events: none; }
+.lgl-hex { position: absolute; will-change: transform; transform: translate3d(0, calc(var(--sy, 0px) * var(--dp, .2)), calc(var(--dz, 0) * 1px)) rotate(var(--ra, 0deg)); }
+.lgl-hex svg { display: block; width: 100%; height: 100%; }
+.lgl-hex svg polygon { fill: none; stroke: rgba(37,220,145,var(--so, .22)); stroke-width: 1.2; }
+.lgl-hex--b svg polygon { stroke: rgba(56,189,248,var(--so, .18)); }
+.lgl-hex--fill svg polygon { fill: rgba(37,220,145,.045); }
+
+/* ---- 3D tilt cards (html.lgl-3d set by JS on fine pointers) ---- */
+html.lgl-3d .lgl-glance-card, html.lgl-3d .lgl-crosslink, html.lgl-3d .lgl-cat {
+  transform: perspective(820px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
+  transition: transform .18s ease-out, border-color .3s, box-shadow .3s; }
+html.lgl-3d .lgl-glance-card:hover, html.lgl-3d .lgl-crosslink:hover { --ty: -4px; }
+html.lgl-3d .lgl-cat:hover { --ty: -3px; }
+
 /* ---- Responsive ---- */
 @media (max-width: 900px) {
   .lgl-glance { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -176,6 +191,8 @@
 /* ---- Motion (only when the visitor allows it) ---- */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+  .lgl-rv { opacity: 0; transform: perspective(900px) rotateX(7deg) translateY(22px); transform-origin: 50% 0; }
+  .lgl-rv.lgl-in { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0); transition: opacity .6s ease, transform .7s var(--lift); }
   .lgl-bg span:nth-child(1) { animation: lglDriftA 26s ease-in-out infinite alternate; }
   .lgl-bg span:nth-child(2) { animation: lglDriftB 32s ease-in-out infinite alternate; }
   .lgl-bg span:nth-child(3) { animation: lglDriftA 38s ease-in-out infinite alternate-reverse; }
@@ -187,6 +204,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lgl-bg span { display: none; }
+  .lgl-scene { display: none; }
   .lgl-rv { opacity: 1; transform: none; }
 }
 @keyframes lglUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -207,6 +225,52 @@
   bg.setAttribute('aria-hidden', 'true');
   bg.innerHTML = '<span></span><span></span><span></span>';
   root.insertBefore(bg, root.firstChild);
+
+  /* 3D hex depth scene (decorative, transform-only, scroll parallax) */
+  var fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var scene = null;
+  if (!reduce) {
+    scene = doc.createElement('div');
+    scene.className = 'lgl-scene';
+    scene.setAttribute('aria-hidden', 'true');
+    var HEXES = [
+      { x: '4%',  y: '6%',  s: 130, dp: .34, dz: -180, ra: 8,  o: .20, cls: '' },
+      { x: '15%', y: '58%', s: 66,  dp: .52, dz: -60,  ra: -14, o: .26, cls: 'lgl-hex--fill' },
+      { x: '38%', y: '12%', s: 44,  dp: .70, dz: 40,   ra: 22, o: .30, cls: '' },
+      { x: '60%', y: '48%', s: 90,  dp: .42, dz: -120, ra: -6, o: .18, cls: 'lgl-hex--b' },
+      { x: '76%', y: '10%', s: 150, dp: .28, dz: -220, ra: 14, o: .16, cls: 'lgl-hex--b lgl-hex--fill' },
+      { x: '88%', y: '52%', s: 56,  dp: .62, dz: 10,   ra: -20, o: .28, cls: '' },
+      { x: '50%', y: '78%', s: 38,  dp: .80, dz: 70,   ra: 30, o: .24, cls: 'lgl-hex--b' },
+      { x: '27%', y: '84%', s: 110, dp: .36, dz: -150, ra: -10, o: .15, cls: 'lgl-hex--fill' }
+    ];
+    HEXES.forEach(function (hx) {
+      var el = doc.createElement('span');
+      el.className = ('lgl-hex ' + hx.cls).trim();
+      el.style.cssText = 'left:' + hx.x + ';top:' + hx.y + ';width:' + hx.s + 'px;height:' + (hx.s * 0.87) + 'px;' +
+        '--dp:' + hx.dp + ';--dz:' + hx.dz + ';--ra:' + hx.ra + 'deg;--so:' + hx.o + ';';
+      el.innerHTML = '<svg viewBox="0 0 100 87" preserveAspectRatio="none"><polygon points="25,0 75,0 100,43.5 75,87 25,87 0,43.5"/></svg>';
+      scene.appendChild(el);
+    });
+    bg.appendChild(scene);
+  }
+
+  /* Pointer tilt for cards (fine pointers only) */
+  if (!reduce && fine) {
+    doc.documentElement.classList.add('lgl-3d');
+    doc.querySelectorAll('.lgl-glance-card, .lgl-crosslink, .lgl-cat').forEach(function (card) {
+      card.addEventListener('mousemove', function (ev) {
+        var r = card.getBoundingClientRect();
+        var px = (ev.clientX - r.left) / r.width - .5;
+        var py = (ev.clientY - r.top) / r.height - .5;
+        card.style.setProperty('--ry', (px * 7).toFixed(2) + 'deg');
+        card.style.setProperty('--rx', (py * -7).toFixed(2) + 'deg');
+      }, { passive: true });
+      card.addEventListener('mouseleave', function () {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      }, { passive: true });
+    });
+  }
 
   /* Reading progress bar */
   var bar = doc.createElement('div');
@@ -235,6 +299,7 @@
       var y = window.pageYOffset || h.scrollTop;
       bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(y / max, 1) : 0) + ')';
       btt.classList.toggle('is-show', y > 500);
+      if (scene) scene.style.setProperty('--sy', (y * -1) + 'px');
       ticking = false;
     });
   }
