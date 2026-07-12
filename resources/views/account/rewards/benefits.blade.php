@@ -1,7 +1,7 @@
 @extends('layouts.account-shell')
 @section('title', __('account_rewards_ui.benefit_title'))
 @section('content')
-<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.benefit_title') }}</span></nav>
+<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards.index') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.benefit_title') }}</span></nav>
 <header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.benefit_title') }}</h1><p>{{ __('account_rewards_ui.benefit_intro') }}</p></div></header>
 @unless($activated)<section class="bkb-card bkb-reward-paused"><h2>{{ __('account_rewards_ui.paused_title') }}</h2><p>{{ __('account_rewards_ui.paused_body') }}</p></section>@endunless
 <section class="bkb-card"><h2>{{ __('account_rewards_ui.catalog') }}</h2><div class="bkb-benefit-grid">@foreach($catalog as $policy)<article><strong>{{ $policy['name'] }}</strong><p>{{ __('account_rewards_ui.cost') }}: {{ number_format($policy['points_cost']) }}</p><p>{{ __('account_rewards_ui.cap') }}: {{ number_format($policy['cap_ore']/100,2) }} NOK</p></article>@endforeach</div></section>

@@ -35,6 +35,6 @@ return [
         'description' => 'Описание',
         'categories' => ['customer_question' => 'Общий вопрос', 'delivery_issue' => 'Выполнение или доставка', 'payment_issue' => 'Оплата или резервирование', 'account_access' => 'Доступ к аккаунту', 'other' => 'Другое'],
         'priority' => ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'normal' => 'Normal'],
-        'status' => ['open' => 'Открыто', 'pending_customer' => 'Pending customer', 'pending_worker' => 'Pending', 'pending_internal' => 'In review', 'escalated' => 'Escalated', 'in_progress' => 'В работе', 'resolved' => 'Решено', 'closed' => 'Закрыто'],
+        'status' => ['open' => 'Открыто', 'pending_customer' => 'Ожидает ответа клиента', 'pending_worker' => 'Ожидает исполнителя', 'pending_internal' => 'На внутренней проверке', 'escalated' => 'Передано на следующий уровень', 'in_progress' => 'В работе', 'resolved' => 'Решено', 'closed' => 'Закрыто', 'draft' => 'Черновик', 'submitted' => 'Отправлен', 'quote_prepared' => 'Расчёт подготовлен', 'accepted' => 'Принят', 'assigned' => 'Исполнитель назначен', 'en_route' => 'Исполнитель в пути', 'arrived' => 'Исполнитель прибыл', 'shopping' => 'Закупка', 'picked_up' => 'Получен', 'delivering' => 'Доставляется', 'completed' => 'Выполнен', 'cancelled' => 'Отменён']
     ],
 ];

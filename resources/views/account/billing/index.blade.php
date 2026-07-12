@@ -1,60 +1,8 @@
 @extends('layouts.account-shell')
-@section('title', 'Биллинг')
+@section('title', __('account_rewards_ui.billing_index'))
 @section('content')
-
-<nav class="bkb-breadcrumbs">
-  <a href="{{ route('account.dashboard') }}">Аккаунт</a><span>/</span><span>Биллинг</span>
-</nav>
-
-<div class="bkb-page-header fade-up">
-  <div>
-    <h1 class="bkb-page-title">Биллинг</h1>
-    <p class="bkb-page-sub">Счета и платёжные документы вашего аккаунта</p>
-  </div>
-</div>
-
-<div class="bkb-grid bkb-grid-4 fade-up fade-up-1" style="margin-bottom:1.25rem">
-  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-blue">📄</div><div><div class="bkb-stat-value">{{ $documents->where('status','issued')->count() }}</div><div class="bkb-stat-label">Счетов</div><div class="bkb-stat-sub">Выставлено</div></div></div>
-  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-green">💰</div><div><div class="bkb-stat-value" style="font-size:1.5rem">{{ number_format((float)$issuedAmount,0) }}</div><div class="bkb-stat-label">NOK</div><div class="bkb-stat-sub">Всего выставлено</div></div></div>
-  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-amber">✅</div><div><div class="bkb-stat-value" style="font-size:1.5rem">{{ number_format((float)$paidAmount,0) }}</div><div class="bkb-stat-label">NOK</div><div class="bkb-stat-sub">Оплачено</div></div></div>
-  <div class="bkb-stat"><div class="bkb-stat-icon bkb-stat-icon-amber">💳</div><div><div class="bkb-stat-value" style="font-size:1rem;color:var(--muted)">{{ __('account_utility.not_available') }}</div><div class="bkb-stat-label">{{ __('account_utility.payment_unavailable') }}</div></div></div>
-</div>
-
-<div class="bkb-card fade-up" style="border-color:rgba(245,189,84,.25);background:rgba(245,189,84,.05);margin-bottom:1.25rem;display:flex;gap:.75rem;align-items:center">
-  <span style="font-size:1.1rem">💳</span>
-  <div><div style="font-weight:700;font-size:.88rem">{{ __('account_utility.payment_unavailable') }}</div><div style="color:var(--muted);font-size:.78rem;margin-top:.1rem">{{ __('account_utility.payment_help') }}</div></div>
-</div>
-
-<div class="fade-up fade-up-2">
-  <div class="bkb-section-header" style="margin-bottom:.75rem">
-    <span class="bkb-section-title">Все документы</span>
-  </div>
-  @forelse($documents as $document)
-  <a href="{{ route('account.billing.documents.show', $document) }}" style="display:block;text-decoration:none;color:inherit;margin-bottom:.5rem">
-    <div class="bkb-card" style="display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;padding:.9rem 1.1rem">
-      <div style="width:40px;height:40px;border-radius:10px;background:rgba(57,204,255,.1);border:1px solid rgba(57,204,255,.2);display:grid;place-items:center;font-size:1rem;flex-shrink:0">📄</div>
-      <div style="flex:1;min-width:150px">
-        <div style="font-weight:700;font-size:.9rem">{{ $document->document_number }}</div>
-        <div style="color:var(--muted);font-size:.75rem;margin-top:.1rem">
-          @if($document->order)Заказ {{ $document->order->order_number }} · @endif
-          {{ $document->issued_at?->format('d M Y') ?? 'Не выставлен' }}
-        </div>
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div style="font-weight:900;font-size:1rem">{{ number_format((float)$document->total_amount,2) }} <span style="font-size:.72rem;color:var(--muted)">{{ $document->currency }}</span></div>
-        @php $dc=match($document->status){'paid'=>'chip-blue','issued'=>'chip-amber','refunded'=>'chip-muted',default=>'chip-muted'}; @endphp
-        <span class="chip {{ $dc }}">{{ str($document->status)->title() }}</span>
-      </div>
-      <span style="color:var(--muted);font-size:1.1rem">›</span>
-    </div>
-  </a>
-  @empty
-  <div class="bkb-empty bkb-card">
-    <div class="bkb-empty-icon">📄</div>
-    <h2>Документов нет</h2>
-    <p>Счета появятся после обработки ваших заказов.</p>
-  </div>
-  @endforelse
-</div>
-
+<div class="bkb-billing-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.dashboard') }}">{{ __('account_rewards_ui.account') }}</a><span>/</span><span>{{ __('account_rewards_ui.billing_index') }}</span></nav><header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.billing_index') }}</h1><p>{{ __('account_rewards_ui.billing_intro') }}</p></div></header>
+<section class="bkb-card bkb-billing-notice"><h2>{{ __('account_rewards_ui.payment_disabled') }}</h2><p>{{ __('account_rewards_ui.payment_disabled_help') }}</p></section>
+<section><h2>{{ __('account_rewards_ui.documents') }}</h2><div class="bkb-document-list">@forelse($documents as $document)@php($statusKey=in_array($document->status,['issued','paid','refunded'],true)?'document_status_'.$document->status:'document_status_recorded')<a class="bkb-card bkb-document-row" href="{{ route('account.billing.documents.show',$document) }}"><div class="bkb-document-main"><strong>{{ $document->document_number }}</strong><span>@if($document->order){{ __('account_rewards_ui.order') }} {{ $document->order->order_number }} · @endif{{ $document->issued_at?->locale(app()->getLocale())->translatedFormat('d M Y') ?? __('account_rewards_ui.not_issued') }}</span></div><div class="bkb-document-total"><strong>{{ number_format((float)$document->total_amount,2) }} {{ $document->currency }}</strong><span class="chip chip-muted">{{ __('account_rewards_ui.'.$statusKey) }}</span></div></a>@empty<div class="bkb-card"><p>{{ __('account_rewards_ui.no_documents') }}</p></div>@endforelse</div></section></div>
+@push('styles')<style>.bkb-billing-page{max-width:1100px;margin:auto;display:grid;gap:1rem;min-width:0}.bkb-page-header h1,.bkb-billing-page h2{margin:.25rem 0}.bkb-page-header p,.bkb-billing-notice p{color:var(--muted);line-height:1.5}.bkb-billing-notice{border-color:rgba(245,189,84,.35)}.bkb-document-list{display:grid;gap:.65rem}.bkb-document-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;color:inherit;text-decoration:none;min-width:0}.bkb-document-main,.bkb-document-total{display:grid;gap:.35rem;min-width:0}.bkb-document-main strong{overflow-wrap:anywhere}.bkb-document-main span{color:var(--muted);font-size:.8rem}.bkb-document-total{text-align:right;justify-items:end;flex:none}@media(max-width:480px){.bkb-document-row{display:grid}.bkb-document-total{text-align:left;justify-items:start}.bkb-document-row>*{max-width:100%}}</style>@endpush
 @endsection

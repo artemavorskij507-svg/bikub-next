@@ -35,6 +35,6 @@ return [
         'description' => 'Опис',
         'categories' => ['customer_question' => 'Загальне питання', 'delivery_issue' => 'Виконання або доставка', 'payment_issue' => 'Оплата або резервування', 'account_access' => 'Доступ до акаунта', 'other' => 'Інше'],
         'priority' => ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'normal' => 'Normal'],
-        'status' => ['open' => 'Відкрито', 'pending_customer' => 'Pending customer', 'pending_worker' => 'Pending', 'pending_internal' => 'In review', 'escalated' => 'Escalated', 'in_progress' => 'У роботі', 'resolved' => 'Вирішено', 'closed' => 'Закрито'],
+        'status' => ['open' => 'Відкрито', 'pending_customer' => 'Очікує відповіді клієнта', 'pending_worker' => 'Очікує виконавця', 'pending_internal' => 'Внутрішня перевірка', 'escalated' => 'Передано на наступний рівень', 'in_progress' => 'У роботі', 'resolved' => 'Вирішено', 'closed' => 'Закрито', 'draft' => 'Чернетка', 'submitted' => 'Надіслано', 'quote_prepared' => 'Розрахунок готовий', 'accepted' => 'Прийнято', 'assigned' => 'Виконавця призначено', 'en_route' => 'Виконавець у дорозі', 'arrived' => 'Виконавець прибув', 'shopping' => 'Закупівля', 'picked_up' => 'Отримано', 'delivering' => 'Доставляється', 'completed' => 'Виконано', 'cancelled' => 'Скасовано']
     ],
 ];

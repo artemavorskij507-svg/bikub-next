@@ -1,7 +1,7 @@
 @extends('layouts.account-shell')
 @section('title', __('account_rewards_ui.coupon_title'))
 @section('content')
-<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.coupon_title') }}</span></nav>
+<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards.index') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.coupon_title') }}</span></nav>
 <header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.coupon_title') }}</h1><p>{{ __('account_rewards_ui.coupon_intro') }}</p></div></header>
 @forelse($coupons as $coupon)
 @php($statusKey=in_array($coupon->status,['issued','paid','refunded'],true)?$coupon->status:'status_recorded')

@@ -1345,3 +1345,8 @@ a .bkb-card:active, a.bkb-card:active { transform: translateY(0) scale(.995) }
 .bkb-page-content:focus{outline:none}
 @media(max-width:900px){.bkb-page-content{padding-bottom:calc(6.5rem + env(safe-area-inset-bottom))}.bkb-footer{padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.bkb-skip-link,.bkb-nav-item,.bkb-mnav-item{transition:none!important;scroll-behavior:auto!important}}
+
+/* Customer OS final keyboard and touch-target closure */
+.bkb-skip-link:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px rgba(200,255,0,.45)}
+.bkb-page-content button,.bkb-page-content select,.bkb-page-content textarea,.bkb-page-content input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),.bkb-filter-tab{min-height:44px}
+.bkb-page-content input[type="checkbox"],.bkb-page-content input[type="radio"]{min-width:24px;min-height:24px}

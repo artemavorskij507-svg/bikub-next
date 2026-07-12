@@ -35,6 +35,6 @@ return [
         'description' => 'Description',
         'categories' => ['customer_question' => 'General question', 'delivery_issue' => 'Service or delivery', 'payment_issue' => 'Payment or reservation', 'account_access' => 'Account access', 'other' => 'Other'],
         'priority' => ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'normal' => 'Normal'],
-        'status' => ['open' => 'Open', 'pending_customer' => 'Pending customer', 'pending_worker' => 'Pending', 'pending_internal' => 'In review', 'escalated' => 'Escalated', 'in_progress' => 'In progress', 'resolved' => 'Resolved', 'closed' => 'Closed'],
+        'status' => ['open' => 'Open', 'pending_customer' => 'Waiting for customer', 'pending_worker' => 'Waiting for worker', 'pending_internal' => 'Internal review', 'escalated' => 'Escalated', 'in_progress' => 'In progress', 'resolved' => 'Resolved', 'closed' => 'Closed', 'draft' => 'Draft', 'submitted' => 'Submitted', 'quote_prepared' => 'Quote prepared', 'accepted' => 'Accepted', 'assigned' => 'Worker assigned', 'en_route' => 'Worker en route', 'arrived' => 'Worker arrived', 'shopping' => 'Shopping', 'picked_up' => 'Picked up', 'delivering' => 'Delivering', 'completed' => 'Completed', 'cancelled' => 'Cancelled']
     ],
 ];

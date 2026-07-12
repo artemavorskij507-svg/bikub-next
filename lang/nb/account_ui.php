@@ -35,6 +35,6 @@ return [
         'description' => 'Beskrivelse',
         'categories' => ['customer_question' => 'Generelt spørsmål', 'delivery_issue' => 'Oppdrag eller levering', 'payment_issue' => 'Betaling eller reservasjon', 'account_access' => 'Kontotilgang', 'other' => 'Annet'],
         'priority' => ['high' => 'High', 'medium' => 'Medium', 'low' => 'Low', 'normal' => 'Normal'],
-        'status' => ['open' => 'Åpen', 'pending_customer' => 'Pending customer', 'pending_worker' => 'Pending', 'pending_internal' => 'In review', 'escalated' => 'Escalated', 'in_progress' => 'Under behandling', 'resolved' => 'Løst', 'closed' => 'Lukket'],
+        'status' => ['open' => 'Åpen', 'pending_customer' => 'Venter på kunden', 'pending_worker' => 'Venter på utfører', 'pending_internal' => 'Intern vurdering', 'escalated' => 'Eskalert', 'in_progress' => 'Under behandling', 'resolved' => 'Løst', 'closed' => 'Lukket', 'draft' => 'Utkast', 'submitted' => 'Sendt inn', 'quote_prepared' => 'Prisforslag klart', 'accepted' => 'Akseptert', 'assigned' => 'Utfører tildelt', 'en_route' => 'Utfører på vei', 'arrived' => 'Utfører ankommet', 'shopping' => 'Innkjøp pågår', 'picked_up' => 'Hentet', 'delivering' => 'Leveres', 'completed' => 'Fullført', 'cancelled' => 'Kansellert']
     ],
 ];

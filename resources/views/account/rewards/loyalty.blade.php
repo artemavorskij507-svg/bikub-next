@@ -1,7 +1,7 @@
 @extends('layouts.account-shell')
 @section('title', __('account_rewards_ui.loyalty_title'))
 @section('content')
-<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.loyalty_title') }}</span></nav>
+<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards.index') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.loyalty_title') }}</span></nav>
 <header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.loyalty_title') }}</h1><p>{{ __('account_rewards_ui.loyalty_intro') }}</p></div></header>
 @if(!($enabled ?? false))<section class="bkb-card bkb-reward-paused"><h2>{{ __('account_rewards_ui.paused_title') }}</h2><p>{{ __('account_rewards_ui.loyalty_unavailable') }}</p></section>
 @else

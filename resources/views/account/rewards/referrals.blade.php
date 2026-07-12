@@ -2,7 +2,7 @@
 @section('title', __('account_rewards_ui.ref_title'))
 @section('content')
 <div class="bkb-rewards-page">
-<nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.ref_title') }}</span></nav>
+<nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards.index') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.ref_title') }}</span></nav>
 <header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.ref_title') }}</h1><p>{{ __('account_rewards_ui.ref_intro') }}</p></div></header>
 @if(!($enabled ?? false))
 <section class="bkb-card bkb-reward-paused"><h2>{{ __('account_rewards_ui.paused_title') }}</h2><p>{{ __('account_rewards_ui.ref_unavailable') }}</p></section>
