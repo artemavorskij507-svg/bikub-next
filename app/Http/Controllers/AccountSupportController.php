@@ -36,7 +36,13 @@ class AccountSupportController extends Controller
             ? Order::query()->where('customer_id', $request->user()->id)->findOrFail($request->integer('order_id'))
             : null;
 
-        return view('support.create', ['order' => $order]);
+        $orders = Order::query()
+            ->where('customer_id', $request->user()->id)
+            ->latest('created_at')
+            ->limit(50)
+            ->get(['id', 'order_number', 'status', 'created_at']);
+
+        return view('support.create', ['order' => $order, 'orders' => $orders]);
     }
 
     public function store(Request $request, SupportTicketService $service)

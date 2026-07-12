@@ -44,8 +44,8 @@ $isWorker = ($portal ?? 'account') === 'worker';
 </style>
 
 @php
-$stMap  = ['open'=>'Открыт','in_progress'=>'В работе','resolved'=>'Решён','closed'=>'Закрыт'];
-$prMap  = ['high'=>'Высокий','medium'=>'Средний','low'=>'Низкий','normal'=>'Обычный'];
+$stMap  = $isWorker ? ['open'=>'Открыт','in_progress'=>'В работе','resolved'=>'Решён','closed'=>'Закрыт'] : collect(['open','in_progress','pending_customer','pending_worker','pending_internal','escalated','resolved','closed'])->mapWithKeys(fn ($status) => [$status => __('account_ui.support.status.'.$status)])->all();
+$prMap  = $isWorker ? ['high'=>'Высокий','medium'=>'Средний','low'=>'Низкий','normal'=>'Обычный'] : collect(['high','medium','low','normal'])->mapWithKeys(fn ($priority) => [$priority => __('account_ui.support.priority.'.$priority)])->all();
 $stLabel = $stMap[$ticket->status] ?? ucfirst($ticket->status);
 $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
 @endphp
@@ -69,7 +69,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         {{-- Thread --}}
         <div class="tp">
             <div class="tp-inner">
-                <p class="tp-title">Переписка</p>
+                <p class="tp-title">{{ $isWorker ? 'Переписка' : __('account_ui.support.thread') }}</p>
                 @if($ticket->messages->isEmpty())
                 <div style="text-align:center;padding:2rem;color:var(--muted)">
                     <div style="font-size:1.8rem;margin-bottom:.5rem">💬</div>
@@ -110,13 +110,13 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         @if(in_array($ticket->status, ['open','in_progress','pending_customer','pending_worker','pending_internal','escalated']))
         <div class="tp">
             <div class="tp-inner reply-form">
-                <p class="tp-title">Ответить</p>
+                <p class="tp-title">{{ $isWorker ? 'Ответить' : __('account_ui.support.reply') }}</p>
                 <form method="POST" action="{{ route($portal.'.support.reply', $ticket) }}">
                     @csrf
-                    <textarea name="body" required placeholder="Опишите проблему или уточните детали…"></textarea>
+                    <textarea name="body" required placeholder="{{ $isWorker ? 'Опишите проблему или уточните детали…' : __('account_ui.support.reply_placeholder') }}"></textarea>
                     <button type="submit" class="send-btn">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                        Отправить ответ
+                        {{ $isWorker ? 'Отправить ответ' : __('account_ui.support.send') }}
                     </button>
                 </form>
             </div>
@@ -134,7 +134,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
     <aside class="ticket-detail-panel">
         <div class="tp">
             <div class="tp-inner">
-                <p class="tp-title">Детали тикета</p>
+                <p class="tp-title">{{ $isWorker ? 'Детали тикета' : __('account_ui.support.details') }}</p>
                 <div class="kv-row"><span style="color:var(--muted)">Номер</span><strong style="font-size:.8rem">{{ $ticket->ticket_number }}</strong></div>
                 <div class="kv-row"><span style="color:var(--muted)">Статус</span><span class="s-pill sp-{{ $ticket->status }}">{{ $stLabel }}</span></div>
                 <div class="kv-row"><span style="color:var(--muted)">Приоритет</span><span class="s-pill pr-{{ $ticket->priority ?? 'normal' }}">{{ $prLabel }}</span></div>
@@ -152,7 +152,7 @@ $prLabel = $prMap[$ticket->priority] ?? ucfirst($ticket->priority ?? 'normal');
         @if($ticket->summary)
         <div class="tp">
             <div class="tp-inner">
-                <p class="tp-title">Описание</p>
+                <p class="tp-title">{{ $isWorker ? 'Описание' : __('account_ui.support.description') }}</p>
                 <p style="color:#c8d8ec;font-size:.8rem;margin:0;line-height:1.55">{{ $ticket->summary }}</p>
             </div>
         </div>
