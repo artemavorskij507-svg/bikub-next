@@ -99,28 +99,27 @@
     $sv === 'submitted' && ! $aa => 'Курьер ещё не назначен',
     in_array($sv, ['accepted', 'in_progress'], true) && $aa => $aa->status === 'accepted' ? 'Курьер принял заказ' : 'Курьер назначен',
     in_array($sv, ['accepted', 'in_progress'], true) => 'Курьер ещё не назначен',
-    $sv === 'completed' && $proofWorkerId => 'Курьерская часть завершена — proof принят от назначенного курьера',
+    $sv === 'completed' && $proofWorkerId => 'Работа завершена назначенным исполнителем',
     $sv === 'completed' => 'Работа завершена — активное назначение закрыто',
     $sv === 'cancelled' => 'Заказ отменён — активного назначения нет',
-    $lastAssignment => 'Назначение закрыто — статус '.$lastAssignment->status,
+    $lastAssignment => 'Предыдущее назначение закрыто',
     default => 'Активное назначение отсутствует',
   };
   $trackingTruth = match (true) {
-    ! $hasGps => $sv === 'completed' ? 'Трекинг закрыт — заказ выполнен' : 'Трекинг недоступен — ждём назначения/старта',
-    ! $aa => 'Трекинг недоступен — нет активного назначения',
-    ! $latestPing => 'Трекинг недоступен — нет реального GPS ping',
-    $pingFresh => 'Локация курьера доступна — свежий GPS ping назначенного курьера',
-    default => 'Последняя локация устарела — показан только последний реальный ping',
+    $latestPing && ! $pingFresh => __('account_orders_ui.tracking_stale', ['time' => $latestPing->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i')]),
+    $hasGps => 'Доступны свежие координаты назначенного исполнителя',
+    $sv === 'completed' => 'Отслеживание закрыто: заказ выполнен',
+    default => __('account_orders_ui.tracking_unavailable'),
   };
   $proofTruth = $completionProof
-    ? str($completionProof->status)->replace('_',' ')->title()
-    : ($sv === 'completed' ? 'Proof не найден в аккаунте' : 'Proof ожидается после выполнения');
+    ? ($proofLabel ?? 'Статус подтверждения обновляется')
+    : ($sv === 'completed' ? 'Подтверждение выполнения пока не получено' : 'Подтверждение ожидается после выполнения');
   $confirmationTruth = $completionProof
     ? match($completionProof->status) {
-        'submitted' => 'Требуется подтверждение или dispute',
-        'accepted' => 'Клиентское подтверждение принято',
-        'disputed' => 'Открыт спор / support flow',
-        default => str($completionProof->status)->replace('_',' ')->title(),
+        'submitted' => 'Требуется подтверждение или сообщение о проблеме',
+        'accepted' => 'Подтверждение клиента принято',
+        'disputed' => 'Проблема передана в поддержку',
+        default => 'Статус подтверждения обновляется',
       }
     : 'Действие клиента пока не требуется';
 @endphp
@@ -154,14 +153,14 @@
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.5rem">
     <div>
       <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--amber);margin-bottom:.2rem">Подтверждение доставки</div>
-      <div style="font-weight:700;font-size:.95rem">Proof-запись получена</div>
+      <div style="font-weight:700;font-size:.95rem">{{ __('account_orders_ui.proof_title') }}</div>
     </div>
     @if($completionProof->status==='submitted') <span class="chip chip-amber">Ожидает проверки</span>
     @elseif($completionProof->status==='accepted') <span class="chip chip-blue">Подтверждено ✓</span>
     @else <span class="chip chip-danger">Оспорено</span>
     @endif
   </div>
-  <p style="margin:0 0 .85rem;background:rgba(0,0,0,.25);border-radius:8px;padding:.65rem .85rem;font-size:.85rem;border-left:3px solid var(--amber)">Подтверждение сохранено в заказе. Внутренние worker/audit данные не показываются в клиентском ЛК.</p>
+  <p style="margin:0 0 .85rem;background:rgba(0,0,0,.25);border-radius:8px;padding:.65rem .85rem;font-size:.85rem;border-left:3px solid var(--amber)">{{ __('account_orders_ui.proof_received') }}</p>
   @if($completionProof->status==='submitted')
     @if($sv === 'completed')
       <div style="padding:.75rem;border:1px solid var(--green-border);background:var(--green-dim);border-radius:10px;margin-bottom:.75rem;font-size:.82rem">
@@ -175,7 +174,7 @@
       </form>
     @else
       <div style="padding:.75rem;border:1px solid var(--line);background:var(--bg3);border-radius:10px;margin-bottom:.75rem;font-size:.82rem;color:var(--muted)">
-        Proof получен. Подтверждение станет доступно после того, как исполнитель или оператор завершит operational stage заказа.
+        Подтверждение получено. Проверка станет доступна после завершения заказа.
       </div>
     @endif
     <details style="border-top:1px solid var(--line);padding-top:.75rem">
@@ -230,6 +229,7 @@
   <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.cancelled_at') }}</span><span class="bkb-kv-val">{{ $order->cancelled_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') ?? '—' }}</span></div>
   <div class="bkb-kv"><span class="bkb-kv-key">{{ __('account_order.cancellation.payment_consequence') }}</span><span class="bkb-kv-val">{{ str($paymentValue ?? 'pending')->replace('_',' ')->title() }}</span></div>
   <p style="margin:.65rem 0 0;color:var(--muted);font-size:.76rem">{{ __('account_order.cancellation.provider_note') }}</p>
+  <p style="margin:.35rem 0 0;color:var(--muted);font-size:.76rem">{{ __('account_orders_ui.payment_cancelled') }}</p>
 </section>
 @endif
 
@@ -258,17 +258,17 @@
 <script>
 (function() {
   const API_URL = '{{ route('account.orders.location', $order) }}';
-  const fallbackCenter = [68.4385, 17.4273];
+
   const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
   const TILE_ATTR = '&copy; <a href="https://carto.com/">CARTO</a>';
   let map = null, courierMarker = null, accuracyCircle = null;
   function setText(id, text, color) { const el = document.getElementById(id); if (!el) return; el.textContent = text; if (color) el.style.color = color; }
-  function initBaseMap(center = fallbackCenter, zoom = 13) {
+  function initBaseMap(center, zoom = 15) {
     const el = document.getElementById('bkb-command-map');
     if (!el || map || typeof L === 'undefined') return;
     map = L.map(el, { center, zoom, zoomControl: true, attributionControl: false, scrollWheelZoom: false });
     L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19 }).addTo(map);
-    L.circleMarker(fallbackCenter, { radius: 8, color: '#c8ff00', fillColor: '#c8ff00', fillOpacity: 0.18, weight: 2 }).addTo(map).bindPopup('{{ __('account_order.map.city_anchor') }}');
+
     setTimeout(() => map.invalidateSize(true), 100); setTimeout(() => map.invalidateSize(true), 500);
   }
   function ensureCourierMarker(lat, lng, accuracy) {
@@ -288,7 +288,6 @@
     else setText('gps-age', '{{ __('account_order.map.stale') }}', 'var(--amber)');
   }
   async function poll() {
-    initBaseMap();
     try { const res = await fetch(API_URL, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }); if (!res.ok) return; const data = await res.json();
       if (data.available && data.latitude && data.longitude) { updateMap(data.latitude, data.longitude, data.accuracy, data.age_seconds ?? 999); return; }
       const loader = document.getElementById('command-map-loading'); if (loader) { const label = loader.querySelector('span:last-child'); if (label) label.textContent = data.reason || '{{ __('account_order.map.no_fake_marker') }}'; }

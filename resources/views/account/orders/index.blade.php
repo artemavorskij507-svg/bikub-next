@@ -1,5 +1,5 @@
 @extends('layouts.account-shell')
-@section('title', 'Мои заказы')
+@section('title', __('account_orders_ui.title'))
 @section('content')
 
 <nav class="bkb-breadcrumbs">
@@ -9,8 +9,8 @@
 
 <div class="bkb-page-header">
   <div>
-    <h1 class="bkb-page-title">Мои заказы</h1>
-    <p class="bkb-page-sub">Все заказы вашего аккаунта</p>
+    <h1 class="bkb-page-title">{{ __('account_orders_ui.title') }}</h1>
+    <p class="bkb-page-sub">{{ __('account_orders_ui.subtitle') }}</p>
   </div>
   <a href="/" class="btn-primary">➕ Новый заказ</a>
 </div>
@@ -45,8 +45,8 @@
     $manualQuote = $order->latestPriceQuote();
     $evTypes = $order->dispatchEvents->pluck('event_type')->all();
     $opsCopy = in_array('worker.started',$evTypes) ? 'Выполняется' : ($assignment ? ($assignment->status==='accepted' ? 'Исполнитель принял назначение' : 'Исполнитель назначен') : 'Назначение ожидается');
-    $statusCopy = match($sv) { 'submitted'=>'Ожидает проверки','accepted'=>'Принят в работу','in_progress'=>'Выполняется','completed'=>'Операционно завершён','cancelled'=>'Отменён',default=>str($sv)->replace('_',' ')->title() };
-    $nextAction = match(true) { $isDisputed=>'Следующее действие: следите за обращением в Support', $sv==='submitted'=>'Следующее действие: ожидайте проверки запроса', $sv==='accepted'=>'Следующее действие: проверяйте назначение и подтверждённые обновления', $sv==='in_progress'=>'Следующее действие: следите за подтверждённым ходом выполнения', $sv==='completed'=>'Следующее действие: проверьте proof и результат', $sv==='cancelled'=>'Следующее действие: проверьте причину и последствия для оплаты', default=>'Следующее действие: откройте заказ' };
+    $statusCopy = match($sv) { 'submitted'=>'Ожидает проверки','accepted'=>'Принят в работу','in_progress'=>'Выполняется','completed'=>'Выполнен','cancelled'=>'Отменён',default=>'Статус обновляется' };
+    $nextAction = match(true) { $isDisputed=>'Следите за обращением в поддержку', $sv==='submitted'=>'Ожидайте проверки запроса', $sv==='accepted'=>'Проверяйте назначение и подтверждённые обновления', $sv==='in_progress'=>'Следите за подтверждённым ходом выполнения', $sv==='completed'=>'Проверьте подтверждение и результат', $sv==='cancelled'=>'Проверьте причину и последствия для оплаты', default=>'Откройте заказ' };
     $ico = match(true) { str_contains($order->service_scenario_key??'','food')=>'🍔', str_contains($order->service_scenario_key??'','move')=>'📦', str_contains($order->service_scenario_key??'','errand')=>'🤝', default=>'🚚' };
   @endphp
   <article class="bkb-card order-card" data-filter-group="{{ $fg }}"
@@ -64,7 +64,10 @@
           </div>
           <div style="color:var(--muted);font-size:.8rem">{{ $order->scenario?->title ?? $order->service_scenario_key }} · {{ $order->created_at?->locale(app()->getLocale())->translatedFormat('d M Y') }}</div>
           @if($isActive)<div style="color:var(--green);font-size:.75rem;font-weight:600;margin-top:.15rem">{{ $opsCopy }}</div>@endif
-          <div style="color:var(--muted);font-size:.72rem;margin-top:.18rem">{{ $nextAction }}</div>
+          <div style="color:var(--muted);font-size:.72rem;margin-top:.18rem"><strong>{{ __('account_orders_ui.next_action') }}:</strong> {{ $nextAction }}</div>
+          @if($order->supportTickets->isNotEmpty())
+          <div style="color:var(--blue);font-size:.72rem;margin-top:.18rem">{{ __('account_orders_ui.support') }}: {{ $order->supportTickets->count() }}</div>
+          @endif
           @if($manualQuote?->status === 'quote_prepared')
           <div style="color:var(--amber);font-size:.74rem;font-weight:700;margin-top:.18rem">{{ __('account_ui.orders.quote_ready', ['amount' => number_format((float) $manualQuote->total, 2), 'currency' => $manualQuote->currency]) }}</div>
           @elseif($manualQuote?->status === 'quote_accepted')

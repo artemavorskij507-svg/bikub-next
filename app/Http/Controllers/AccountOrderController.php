@@ -13,8 +13,14 @@ class AccountOrderController extends Controller
         return view('account.orders.index', [
             'orders' => $request->user()
                 ->customerOrders()
-                ->with(['scenario', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents', 'completionProofs'])
-                ->latest()
+                ->with([
+                    'scenario', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'dispatchEvents', 'completionProofs',
+                    'supportTickets' => fn ($query) => $query
+                        ->where('customer_id', $request->user()->id)
+                        ->where('visibility', 'customer_visible'),
+                ])
+                ->orderByRaw("CASE WHEN status IN ('completed', 'cancelled') THEN 1 ELSE 0 END")
+                ->latest('created_at')
                 ->get(),
         ]);
     }
