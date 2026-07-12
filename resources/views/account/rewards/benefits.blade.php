@@ -1,71 +1,12 @@
 @extends('layouts.account-shell')
-
-@section('title', 'Rewards benefits')
-
+@section('title', __('account_rewards_ui.benefit_title'))
 @section('content')
-<section class="shell-card">
-    <span class="shell-eyebrow">BiKuBe Rewards</span>
-    <h1>Benefits</h1>
-    <p>Points are internal benefit units. They cannot be withdrawn as cash, transferred, paid to workers, or used through /wallet.</p>
-    @unless($activated)
-        <p><strong>Implemented, not activated.</strong> Catalog benefits are visible for review, but production redemption remains blocked until final owner activation.</p>
-    @endunless
-    <p>Available points: <strong>{{ number_format((int) optional($balance)->points_balance) }}</strong> · Reserved: <strong>{{ number_format((int) optional($balance)->points_pending) }}</strong></p>
-</section>
-
-<section class="shell-card">
-    <h2>Benefit catalog</h2>
-    <dl class="request-summary">
-        @foreach($catalog as $policy)
-            <div>
-                <dt>{{ $policy['name'] }}</dt>
-                <dd>{{ $policy['points_cost'] }} points · maximum {{ number_format($policy['cap_ore'] / 100, 2) }} NOK</dd>
-            </div>
-        @endforeach
-    </dl>
-
-    @if($activated && $orders->isNotEmpty())
-        <form method="post" action="{{ route('account.rewards.benefits.reserve') }}">
-            @csrf
-            <label for="benefit-order">Order</label>
-            <select id="benefit-order" name="order_id" required>
-                @foreach($orders as $order)
-                    <option value="{{ $order->id }}">{{ $order->order_number }}</option>
-                @endforeach
-            </select>
-
-            <label for="benefit-key">Benefit</label>
-            <select id="benefit-key" name="benefit_key" required>
-                @foreach($catalog as $key => $policy)
-                    <option value="{{ $key }}">{{ $policy['name'] }} — {{ $policy['points_cost'] }} points</option>
-                @endforeach
-            </select>
-            <button type="submit">Apply benefit</button>
-        </form>
-    @endif
-</section>
-
-<section class="shell-card">
-    <h2>Referral first-order benefits</h2>
-    @forelse($entitlements as $item)
-        <p>
-            <strong>{{ str($item->status)->title() }}</strong>
-            · expires {{ optional($item->expires_at)->format('Y-m-d H:i') }}
-            @if($item->discount_ore)
-                · snapshot {{ number_format($item->discount_ore / 100, 2) }} NOK
-            @endif
-        </p>
-    @empty
-        <p>No referral first-order benefit is currently attached to this account.</p>
-    @endforelse
-</section>
-
-<section class="shell-card">
-    <h2>Point benefit history</h2>
-    @forelse($redemptions as $item)
-        <p>{{ data_get($item->policy_snapshot, 'name', $item->benefit_key) }} · {{ $item->points_cost }} points · <strong>{{ str($item->status)->title() }}</strong></p>
-    @empty
-        <p>No point benefits have been reserved or used.</p>
-    @endforelse
-</section>
+<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.benefit_title') }}</span></nav>
+<header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.benefit_title') }}</h1><p>{{ __('account_rewards_ui.benefit_intro') }}</p></div></header>
+@unless($activated)<section class="bkb-card bkb-reward-paused"><h2>{{ __('account_rewards_ui.paused_title') }}</h2><p>{{ __('account_rewards_ui.paused_body') }}</p></section>@endunless
+<section class="bkb-card"><h2>{{ __('account_rewards_ui.catalog') }}</h2><div class="bkb-benefit-grid">@foreach($catalog as $policy)<article><strong>{{ $policy['name'] }}</strong><p>{{ __('account_rewards_ui.cost') }}: {{ number_format($policy['points_cost']) }}</p><p>{{ __('account_rewards_ui.cap') }}: {{ number_format($policy['cap_ore']/100,2) }} NOK</p></article>@endforeach</div></section>
+<section class="bkb-card"><h2>{{ __('account_rewards_ui.existing_entitlements') }}</h2>@forelse($entitlements as $item)<div class="bkb-reward-row"><div><strong>{{ __('account_rewards_ui.status_recorded') }}</strong>@if($item->expires_at)<p>{{ __('account_rewards_ui.expires') }}: {{ $item->expires_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</p>@endif</div></div>@empty<p class="bkb-muted">{{ __('account_rewards_ui.no_entitlements') }}</p>@endforelse</section>
+<section class="bkb-card"><h2>{{ __('account_rewards_ui.existing_redemptions') }}</h2>@forelse($redemptions as $item)<div class="bkb-reward-row"><div><strong>{{ data_get($item->policy_snapshot,'name',$item->benefit_key) }}</strong><p>{{ __('account_rewards_ui.cost') }}: {{ $item->points_cost }}</p></div><span class="chip chip-muted">{{ __('account_rewards_ui.status_recorded') }}</span></div>@empty<p class="bkb-muted">{{ __('account_rewards_ui.no_redemptions') }}</p>@endforelse</section>
+</div>
+@push('styles')<style>.bkb-rewards-page{max-width:1100px;margin:auto;display:grid;gap:1rem;min-width:0}.bkb-page-header h1,.bkb-rewards-page h2{margin:.25rem 0}.bkb-page-header p,.bkb-rewards-page p{color:var(--muted);line-height:1.5}.bkb-reward-paused{border-color:rgba(245,189,84,.35)}.bkb-benefit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}.bkb-benefit-grid article{border:1px solid var(--line);padding:1rem;border-radius:14px;min-width:0}.bkb-benefit-grid p{margin:.35rem 0 0}.bkb-reward-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}.bkb-reward-row p{margin:.2rem 0 0;font-size:.82rem}.bkb-muted{color:var(--muted)}@media(max-width:700px){.bkb-benefit-grid{grid-template-columns:1fr}}</style>@endpush
 @endsection

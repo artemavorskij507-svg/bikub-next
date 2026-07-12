@@ -1,138 +1,18 @@
 @extends('layouts.account-shell')
-@section('title', $document->document_number)
-@push('styles')
-<style>
-@media print {
-  .bkb-header,.bkb-footer,.bkb-mobile-nav,.bkb-breadcrumbs,.no-print{display:none!important}
-  .bkb-main{padding-top:0!important}
-  body{background:white!important;color:black!important}
-  .invoice-doc{border:none!important;background:white!important;box-shadow:none!important;max-width:none!important}
-  .invoice-doc *{color:black!important}
-  .invoice-header-logo{background:#25dc91!important;-webkit-print-color-adjust:exact;color-adjust:exact}
-}
-</style>
-@endpush
+@section('title', __('account_rewards_ui.billing_title'))
 @section('content')
-
-{{-- Actions bar --}}
-<div class="no-print" style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem">
-  <nav class="bkb-breadcrumbs" style="margin:0;flex:1">
-    <a href="{{ route('account.dashboard') }}">Account</a><span>/</span>
-    <a href="{{ route('account.billing.index') }}">Billing</a><span>/</span>
-    <span>{{ $document->document_number }}</span>
-  </nav>
-  @if($document->order)
-    <a href="{{ route('account.orders.show', $document->order) }}" class="btn-secondary btn-sm">View order</a>
-    <a href="{{ route('account.support.create', ['order_id'=>$document->order_id]) }}" class="btn-secondary btn-sm">Contact support</a>
-  @endif
-  <button onclick="window.print()" class="btn-primary btn-sm">🖨 Print / Save PDF</button>
-</div>
-
-{{-- Invoice Document --}}
-<article class="bkb-card invoice-doc" style="max-width:56rem;margin:0 auto">
-
-  {{-- Invoice Header --}}
-  <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem;margin-bottom:2rem;flex-wrap:wrap">
-    <div style="display:flex;align-items:center;gap:.75rem">
-      <div class="invoice-header-logo" style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#25dc91,#1db87a);display:grid;place-items:center;font-size:1.3rem;font-weight:900;color:#03130d">B</div>
-      <div>
-        <div style="font-size:1.2rem;font-weight:900">BiKuBe</div>
-        <div style="font-size:.78rem;color:var(--muted)">Narvik, Norway</div>
-      </div>
-    </div>
-    <div style="text-align:right">
-      <div style="font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)">Invoice</div>
-      <div style="font-size:1.6rem;font-weight:900;margin:.2rem 0">{{ $document->document_number }}</div>
-      @php
-        $invChip = match($document->status) { 'paid'=>'chip-blue','issued'=>'chip-amber',default=>'chip-muted' };
-      @endphp
-      <span class="chip {{ $invChip }}">{{ str($document->status)->title() }}</span>
-    </div>
-  </header>
-
-  <hr class="bkb-divider">
-
-  {{-- Invoice Meta --}}
-  <div class="bkb-grid bkb-grid-2" style="margin-bottom:1.5rem;gap:2rem">
-    <div>
-      <div style="font-size:.7rem;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.5rem">Billed to</div>
-      <div style="font-weight:700">{{ $document->customer_name ?? auth()->user()?->name ?? '—' }}</div>
-      @if($document->customer_email ?? auth()->user()?->email)
-        <div style="color:var(--muted);font-size:.88rem">{{ $document->customer_email ?? auth()->user()?->email }}</div>
-      @endif
-    </div>
-    <div style="text-align:right">
-      <div class="bkb-kv" style="justify-content:flex-end;gap:1.5rem">
-        <span class="bkb-kv-key">Issue date</span>
-        <span>{{ $document->issued_at?->format('d M Y') ?? '—' }}</span>
-      </div>
-      <div class="bkb-kv" style="justify-content:flex-end;gap:1.5rem">
-        <span class="bkb-kv-key">Due date</span>
-        <span>{{ $document->due_at?->format('d M Y') ?? $document->issued_at?->format('d M Y') ?? '—' }}</span>
-      </div>
-      @if($document->order)
-        <div class="bkb-kv" style="justify-content:flex-end;gap:1.5rem">
-          <span class="bkb-kv-key">Order</span>
-          <span>{{ $document->order->order_number }}</span>
-        </div>
-      @endif
-    </div>
-  </div>
-
-  {{-- Line Items --}}
-  <div style="margin-bottom:1.5rem;overflow-x:auto">
-    <table class="bkb-table">
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th style="text-align:right;width:100px">Qty</th>
-          <th style="text-align:right;width:140px">Unit price</th>
-          <th style="text-align:right;width:140px">Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        @forelse($document->lineItems ?? [] as $item)
-          <tr>
-            <td>{{ $item->description ?? $item->name ?? '—' }}</td>
-            <td style="text-align:right">{{ $item->quantity ?? 1 }}</td>
-            <td style="text-align:right">{{ number_format((float)($item->unit_price ?? $item->amount ?? 0), 2) }} {{ $document->currency }}</td>
-            <td style="text-align:right;font-weight:700">{{ number_format((float)($item->total ?? $item->amount ?? 0), 2) }} {{ $document->currency }}</td>
-          </tr>
-        @empty
-          <tr>
-            <td colspan="4">
-              {{ $document->description ?? ($document->order?->scenario?->title ?? 'BiKuBe service') }}
-            </td>
-          </tr>
-        @endforelse
-      </tbody>
-    </table>
-  </div>
-
-  {{-- Total --}}
-  <div style="display:flex;justify-content:flex-end">
-    <div style="min-width:240px">
-      @if($document->subtotal_amount ?? null)
-        <div class="bkb-kv"><span class="bkb-kv-key">Subtotal</span><span>{{ number_format((float)$document->subtotal_amount, 2) }} {{ $document->currency }}</span></div>
-      @endif
-      @if($document->tax_amount ?? null)
-        <div class="bkb-kv"><span class="bkb-kv-key">MVA</span><span>{{ number_format((float)$document->tax_amount, 2) }} {{ $document->currency }}</span></div>
-      @endif
-      <div style="display:flex;justify-content:space-between;padding:1rem 0 0;border-top:2px solid var(--line)">
-        <strong style="font-size:1rem">Total</strong>
-        <strong style="font-size:1.3rem">{{ number_format((float)$document->total_amount, 2) }} {{ $document->currency }}</strong>
-      </div>
-    </div>
-  </div>
-
-  <hr class="bkb-divider">
-
-  {{-- Footer note --}}
-  <p style="margin:0;font-size:.78rem;color:var(--muted);text-align:center">
-    BiKuBe · Narvik, Norway · This document was generated automatically.
-    For questions contact <a href="{{ route('account.support.create') }}" style="color:var(--green)">support</a>.
-  </p>
-
-</article>
-
+@php
+$statusKey=in_array($document->status,['issued','paid','refunded'],true)?$document->status:'status_unknown';
+$payment=$document->paymentRecords->sortByDesc('created_at')->first();
+$paymentValue=$payment?->status instanceof BackedEnum?$payment->status->value:$payment?->status;
+$paymentKey=match($paymentValue){'reserved'=>'reserved','captured'=>'captured','refunded'=>'refunded_payment','refund_pending'=>'refund_pending',default=>'payment_unavailable'};
+@endphp
+<div class="bkb-billing-doc-page">
+<div class="bkb-billing-actions"><nav class="bkb-breadcrumbs"><a href="{{ route('account.dashboard') }}">{{ __('account_rewards_ui.account') }}</a><span>/</span><a href="{{ route('account.billing.index') }}">{{ __('account_rewards_ui.billing') }}</a><span>/</span><span>{{ $document->document_number }}</span></nav><div class="bkb-billing-buttons">@if($document->order)<a href="{{ route('account.orders.show',$document->order) }}" class="btn-secondary">{{ __('account_rewards_ui.view_order') }}</a><a href="{{ route('account.support.create',['order_id'=>$document->order_id]) }}" class="btn-secondary">{{ __('account_rewards_ui.contact_support') }}</a>@endif<button type="button" onclick="window.print()" class="btn-primary">{{ __('account_rewards_ui.print') }}</button></div></div>
+<article class="bkb-card invoice-doc"><header class="invoice-head"><div><span class="shell-eyebrow">BiKuBe</span><h1>{{ __('account_rewards_ui.billing_title') }}</h1></div><div class="invoice-id"><span class="chip chip-muted">{{ __('account_rewards_ui.'.$statusKey) }}</span><strong>{{ $document->document_number }}</strong></div></header>
+<div class="invoice-meta"><div><span>{{ __('account_rewards_ui.billed_to') }}</span><strong>{{ $document->customer_name ?? auth()->user()?->name ?? '—' }}</strong></div><div><span>{{ __('account_rewards_ui.issue_date') }}</span><strong>{{ $document->issued_at?->locale(app()->getLocale())->translatedFormat('d M Y') ?? '—' }}</strong></div>@if($document->order)<div><span>{{ __('account_rewards_ui.order') }}</span><strong>{{ $document->order->order_number }}</strong></div>@endif</div>
+<div class="invoice-lines"><table class="bkb-table"><thead><tr><th>{{ __('account_rewards_ui.description') }}</th><th>{{ __('account_rewards_ui.quantity') }}</th><th>{{ __('account_rewards_ui.unit_price') }}</th><th>{{ __('account_rewards_ui.total') }}</th></tr></thead><tbody>@forelse($document->lineItems ?? [] as $item)<tr><td>{{ $item->description ?? $item->name ?? '—' }}</td><td>{{ $item->quantity ?? 1 }}</td><td>{{ number_format((float)($item->unit_price ?? $item->amount ?? 0),2) }} {{ $document->currency }}</td><td>{{ number_format((float)($item->total ?? $item->amount ?? 0),2) }} {{ $document->currency }}</td></tr>@empty<tr><td colspan="4">{{ $document->description ?? ($document->order?->scenario?->title ?? __('account_rewards_ui.service')) }}</td></tr>@endforelse</tbody></table></div>
+<div class="invoice-total">@if($document->subtotal_amount!==null)<div><span>{{ __('account_rewards_ui.subtotal') }}</span><strong>{{ number_format((float)$document->subtotal_amount,2) }} {{ $document->currency }}</strong></div>@endif @if($document->tax_amount!==null)<div><span>{{ __('account_rewards_ui.tax') }}</span><strong>{{ number_format((float)$document->tax_amount,2) }} {{ $document->currency }}</strong></div>@endif<div class="grand"><span>{{ __('account_rewards_ui.total') }}</span><strong>{{ number_format((float)$document->total_amount,2) }} {{ $document->currency }}</strong></div></div>
+<section class="payment-truth"><h2>{{ __('account_rewards_ui.payment_truth') }}</h2><p>{{ __('account_rewards_ui.'.$paymentKey) }}</p></section><p class="invoice-note">{{ __('account_rewards_ui.document_note') }}</p></article></div>
+@push('styles')<style>.bkb-billing-doc-page{max-width:1100px;margin:auto;display:grid;gap:1rem;min-width:0}.bkb-billing-actions{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.bkb-billing-buttons{display:flex;gap:.6rem;flex-wrap:wrap}.invoice-doc{min-width:0}.invoice-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;padding-bottom:1.25rem;border-bottom:1px solid var(--line)}.invoice-head h1{margin:.25rem 0}.invoice-id{display:grid;justify-items:end;gap:.5rem;min-width:0}.invoice-id strong{font-size:1.15rem;overflow-wrap:anywhere;text-align:right}.invoice-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;padding:1.25rem 0}.invoice-meta div{display:grid;gap:.3rem;min-width:0}.invoice-meta span{color:var(--muted);font-size:.76rem}.invoice-meta strong{overflow-wrap:anywhere}.invoice-lines{overflow-x:auto}.invoice-lines table{min-width:560px}.invoice-total{margin:1.25rem 0 1.25rem auto;max-width:340px;display:grid;gap:.65rem}.invoice-total div{display:flex;justify-content:space-between;gap:1rem}.invoice-total .grand{padding-top:.75rem;border-top:2px solid var(--line);font-size:1.1rem}.payment-truth{padding:1rem;border:1px solid var(--line);border-radius:14px}.payment-truth h2{font-size:1rem;margin:0 0 .35rem}.payment-truth p,.invoice-note{color:var(--muted);line-height:1.5}.invoice-note{text-align:center;font-size:.8rem;margin:1rem 0 0}@media(max-width:600px){.bkb-billing-buttons{display:grid;width:100%}.bkb-billing-buttons>*{width:100%;justify-content:center}.invoice-head{display:grid}.invoice-id{justify-items:start}.invoice-id strong{text-align:left}.invoice-meta{grid-template-columns:1fr}.invoice-lines{margin-inline:-.75rem;padding-inline:.75rem}.invoice-total{max-width:none;margin-left:0}}@media print{.bkb-header,.bkb-footer,.bkb-mobile-nav,.bkb-breadcrumbs,.bkb-billing-actions{display:none!important}.invoice-doc{border:0!important;background:#fff!important;color:#000!important}.invoice-doc *{color:#000!important}}</style>@endpush
 @endsection

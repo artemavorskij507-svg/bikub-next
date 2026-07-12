@@ -1,65 +1,12 @@
 @extends('layouts.account-shell')
-
-@section('title', 'My coupons')
-
+@section('title', __('account_rewards_ui.coupon_title'))
 @section('content')
-@php
-    $card = 'background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:1.2rem;box-shadow:0 18px 50px rgba(0,0,0,.18)';
-    $muted = 'rgba(229,231,235,.68)';
-@endphp
-
-<div style="display:grid;gap:1rem">
-    <section style="{{ $card }}">
-        <div style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap">
-            <div>
-                <p style="font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#9cff3f;margin:0 0 .45rem">BiKuBe Rewards</p>
-                <h1 style="font-size:1.65rem;margin:0 0 .45rem;color:#fff">My coupons</h1>
-                <p style="margin:0;color:{{ $muted }};font-size:.95rem;line-height:1.5">Use your available BiKuBe coupons at the store shown on each coupon. Present the code or QR at checkout.</p>
-            </div>
-            <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-                <a href="{{ route('account.rewards.referrals') }}" style="color:#9cff3f;text-decoration:none;font-weight:600">Referrals</a>
-                <a href="{{ route('account.rewards.loyalty') }}" style="color:#9cff3f;text-decoration:none;font-weight:600">Loyalty</a>
-            </div>
-        </div>
-    </section>
-
-    @forelse($coupons as $coupon)
-        <article style="{{ $card }}">
-            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:start">
-                <div>
-                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.55rem">
-                        <span style="font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#9cff3f;background:rgba(156,255,63,.12);border:1px solid rgba(156,255,63,.28);border-radius:999px;padding:.25rem .55rem">{{ $coupon->status }}</span>
-                        @if($coupon->storePartner)
-                            <span style="font-size:.8rem;color:{{ $muted }}">{{ $coupon->storePartner->name }}</span>
-                        @endif
-                    </div>
-                    <h2 style="font-size:1.15rem;color:#fff;margin:0 0 .4rem">{{ $coupon->title }}</h2>
-                    @if($coupon->description)
-                        <p style="color:{{ $muted }};font-size:.9rem;line-height:1.5;margin:0 0 .75rem">{{ $coupon->description }}</p>
-                    @endif
-                    <code style="display:inline-block;font-size:1rem;letter-spacing:.06em;padding:.6rem .8rem;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);color:#fff">{{ $coupon->code }}</code>
-                    <div style="display:grid;gap:.25rem;margin-top:.75rem;color:{{ $muted }};font-size:.85rem">
-                        <span>Uses: {{ $coupon->uses_count }} / {{ $coupon->max_uses }}</span>
-                        @if($coupon->expires_at)
-                            <span>Expires: {{ $coupon->expires_at->format('d.m.Y H:i') }}</span>
-                        @endif
-                    </div>
-                    @if($coupon->terms)
-                        <p style="font-size:.8rem;color:{{ $muted }};line-height:1.5;margin:.8rem 0 0">Terms apply in BiKuBe Rewards.</p>
-                    @endif
-                </div>
-                @if(!empty($qrSvgByCoupon[$coupon->uuid]))
-                    <div style="background:#fff;border-radius:16px;padding:.75rem;line-height:0;max-width:150px">
-                        {!! $qrSvgByCoupon[$coupon->uuid] !!}
-                    </div>
-                @endif
-            </div>
-        </article>
-    @empty
-        <section style="{{ $card }};text-align:center">
-            <h2 style="font-size:1.15rem;color:#fff;margin:0 0 .4rem">No assigned coupons yet</h2>
-            <p style="margin:0;color:{{ $muted }};font-size:.92rem">Your available BiKuBe coupons will appear here with their store, expiry date and terms.</p>
-        </section>
-    @endforelse
+<div class="bkb-rewards-page"><nav class="bkb-breadcrumbs"><a href="{{ route('account.rewards') }}">{{ __('account_rewards_ui.back') }}</a><span>/</span><span>{{ __('account_rewards_ui.coupon_title') }}</span></nav>
+<header class="bkb-page-header"><div><h1>{{ __('account_rewards_ui.coupon_title') }}</h1><p>{{ __('account_rewards_ui.coupon_intro') }}</p></div></header>
+@forelse($coupons as $coupon)
+@php($statusKey=in_array($coupon->status,['issued','paid','refunded'],true)?$coupon->status:'status_recorded')
+<article class="bkb-card bkb-coupon"><div><span class="chip chip-muted">{{ __('account_rewards_ui.'.$statusKey) }}</span><h2>{{ $coupon->title }}</h2>@if($coupon->description)<p>{{ $coupon->description }}</p>@endif<code>{{ $coupon->code }}</code><div class="bkb-coupon-meta"><span>{{ __('account_rewards_ui.uses') }}: {{ $coupon->uses_count }} / {{ $coupon->max_uses }}</span>@if($coupon->expires_at)<span>{{ __('account_rewards_ui.expires_at') }}: {{ $coupon->expires_at->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</span>@endif</div>@if($coupon->terms)<p>{{ __('account_rewards_ui.terms') }}</p>@endif</div>@if(!empty($qrSvgByCoupon[$coupon->uuid]))<div class="bkb-coupon-qr">{!! $qrSvgByCoupon[$coupon->uuid] !!}</div>@endif</article>
+@empty<section class="bkb-card"><p class="bkb-muted">{{ __('account_rewards_ui.no_coupons') }}</p></section>@endforelse
 </div>
+@push('styles')<style>.bkb-rewards-page{max-width:1100px;margin:auto;display:grid;gap:1rem;min-width:0}.bkb-page-header h1,.bkb-coupon h2{margin:.3rem 0}.bkb-page-header p,.bkb-coupon p{color:var(--muted);line-height:1.5}.bkb-coupon{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem}.bkb-coupon code{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:.6rem .8rem;border-radius:10px;background:rgba(0,0,0,.25)}.bkb-coupon-meta{display:flex;gap:1rem;flex-wrap:wrap;color:var(--muted);font-size:.84rem;margin-top:.75rem}.bkb-coupon-qr{background:#fff;border-radius:14px;padding:.6rem;align-self:start;max-width:150px;overflow:hidden}.bkb-coupon-qr svg{display:block;max-width:100%;height:auto}.bkb-muted{color:var(--muted)}@media(max-width:540px){.bkb-coupon{grid-template-columns:minmax(0,1fr)}.bkb-coupon-qr{max-width:120px}}</style>@endpush
 @endsection

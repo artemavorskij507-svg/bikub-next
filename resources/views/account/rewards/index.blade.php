@@ -1,37 +1,28 @@
 @extends('layouts.account-shell')
-@section('title', 'Награды')
+@section('title', __('account_rewards_ui.title'))
 @section('content')
-<div style="max-width:1100px;margin:0 auto;display:grid;gap:1rem">
-  <header class="bkb-card">
-    <span style="color:var(--green);font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em">BiKuBe Rewards</span>
-    <h1 style="margin:.35rem 0">Награды и преимущества</h1>
-    <p style="color:var(--muted);margin:0">Баллы BiKuBe — это преимущества программы лояльности, а не деньги или платёжный баланс.</p>
+<div class="bkb-rewards-page">
+  <header class="bkb-page-header">
+    <div><span class="shell-eyebrow">{{ __('account_rewards_ui.eyebrow') }}</span><h1>{{ __('account_rewards_ui.title') }}</h1><p>{{ __('account_rewards_ui.intro') }}</p></div>
   </header>
-
-  <section class="bkb-grid bkb-grid-3" aria-label="Баллы">
-    <div class="bkb-stat"><div><div class="bkb-stat-label">Всего баллов</div><div class="bkb-stat-value">{{ number_format($total) }}</div><div class="bkb-stat-sub">Доступные + зарезервированные</div></div></div>
-    <div class="bkb-stat"><div><div class="bkb-stat-label">Доступно</div><div class="bkb-stat-value">{{ number_format($available) }}</div><div class="bkb-stat-sub">Можно использовать после запуска функции</div></div></div>
-    <div class="bkb-stat"><div><div class="bkb-stat-label">Зарезервировано</div><div class="bkb-stat-value">{{ number_format($reserved) }}</div><div class="bkb-stat-sub">Связано с текущими заказами</div></div></div>
+  <section class="bkb-card bkb-reward-paused" aria-labelledby="reward-state-title">
+    <h2 id="reward-state-title">{{ __('account_rewards_ui.paused_title') }}</h2><p>{{ __('account_rewards_ui.paused_body') }}</p>
   </section>
-
-  @unless($redemptionAvailable)
-    <div class="bkb-card" style="border-color:rgba(245,189,84,.35)">
-      <strong>Использование наград пока недоступно.</strong>
-      <p style="color:var(--muted);margin:.35rem 0 0">Мы готовим эту возможность. Ваши реальные данные и история остаются доступны для просмотра.</p>
-    </div>
-  @endunless
-
-  <section class="bkb-grid bkb-grid-2">
-    <a class="bkb-card" href="{{ route('account.rewards.referrals') }}" style="text-decoration:none;color:inherit"><h2 style="margin-top:0">Пригласить друзей</h2><p style="color:var(--muted)">{{ $code ? 'Ваш код: '.$code->code : 'Приглашения пока недоступны.' }}</p><span class="btn-secondary btn-sm">Открыть приглашения →</span></a>
-    <a class="bkb-card" href="{{ route('account.rewards.coupons') }}" style="text-decoration:none;color:inherit"><h2 style="margin-top:0">Купоны</h2><p style="color:var(--muted)">{{ $coupons->isEmpty() ? 'У вас нет активных купонов.' : 'Купонов в истории: '.$coupons->count() }}</p><span class="btn-secondary btn-sm">Открыть купоны →</span></a>
+  <section class="bkb-reward-links" aria-label="{{ __('account_rewards_ui.title') }}">
+    @foreach([
+      ['route'=>'account.rewards.referrals','title'=>'referrals','desc'=>'referrals_desc'],
+      ['route'=>'account.rewards.coupons','title'=>'coupons','desc'=>'coupons_desc'],
+      ['route'=>'account.rewards.benefits','title'=>'benefits','desc'=>'benefits_desc'],
+      ['route'=>'account.rewards.loyalty','title'=>'loyalty','desc'=>'loyalty_desc'],
+    ] as $item)
+      <a class="bkb-card bkb-reward-link" href="{{ route($item['route']) }}"><div><h2>{{ __('account_rewards_ui.'.$item['title']) }}</h2><p>{{ __('account_rewards_ui.'.$item['desc']) }}</p></div><span class="btn-secondary">{{ __('account_rewards_ui.open') }}</span></a>
+    @endforeach
   </section>
-
-  <section class="bkb-card"><div class="bkb-section-header"><h2 class="bkb-section-title">Каталог преимуществ</h2><a class="bkb-section-link" href="{{ route('account.rewards.benefits') }}">Подробнее →</a></div>
-    <div class="bkb-grid bkb-grid-3">@foreach($catalog as $policy)<div style="padding:1rem;border:1px solid rgba(255,255,255,.08);border-radius:14px"><strong>{{ $policy['name'] }}</strong><p style="color:var(--muted);margin:.4rem 0 0">{{ number_format($policy['points_cost']) }} баллов · до {{ number_format($policy['cap_ore']/100,0) }} NOK</p></div>@endforeach</div>
-  </section>
-
-  <section class="bkb-card"><div class="bkb-section-header"><h2 class="bkb-section-title">История баллов</h2><a class="bkb-section-link" href="{{ route('account.rewards.loyalty') }}">Вся история →</a></div>
-    @forelse($history as $row)<div class="bkb-order-row"><div class="bkb-order-info"><div class="bkb-order-num">{{ str($row->entry_type)->replace('_',' ')->title() }}</div><div class="bkb-order-desc">{{ $row->reason ?: 'Изменение баллов BiKuBe' }}</div></div><strong style="color:{{ $row->points_delta >= 0 ? 'var(--green)' : '#ef4444' }}">{{ $row->points_delta >= 0 ? '+' : '' }}{{ $row->points_delta }}</strong></div>@empty<p style="color:var(--muted)">Истории баллов пока нет.</p>@endforelse
+  <section class="bkb-card"><h2>{{ __('account_rewards_ui.history') }}</h2>
+    @forelse($history as $row)<div class="bkb-reward-row"><div><strong>{{ __('account_rewards_ui.entry_change') }}</strong><p>{{ $row->created_at?->locale(app()->getLocale())->translatedFormat('d M Y, H:i') }}</p></div><span>{{ $row->points_delta >= 0 ? '+' : '' }}{{ $row->points_delta }}</span></div>@empty<p class="bkb-muted">{{ __('account_rewards_ui.empty_history') }}</p>@endforelse
   </section>
 </div>
+@push('styles')<style>
+.bkb-rewards-page{max-width:1100px;margin:auto;display:grid;gap:1rem}.bkb-page-header h1,.bkb-rewards-page h2{margin:.25rem 0}.bkb-page-header p,.bkb-rewards-page p{color:var(--muted);line-height:1.55}.bkb-reward-paused{border-color:rgba(245,189,84,.35)}.bkb-reward-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.bkb-reward-link{color:inherit;text-decoration:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;min-width:0}.bkb-reward-link p{margin:.35rem 0 0}.bkb-reward-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}.bkb-reward-row p{margin:.2rem 0 0;font-size:.82rem}.bkb-muted{color:var(--muted)}@media(max-width:700px){.bkb-reward-links{grid-template-columns:1fr}.bkb-reward-link{align-items:flex-start;flex-direction:column}.bkb-reward-link .btn-secondary{width:100%;justify-content:center}}
+</style>@endpush
 @endsection
