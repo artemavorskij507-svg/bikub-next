@@ -5,7 +5,7 @@
   "description": "Kundekonto for bestillinger, dokumenter og kundestøtte.",
   "lang": "nb",
   "dir": "ltr",
-  "start_url": "/account/?source=installed_app",
+  "start_url": "/account/",
   "scope": "/account/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
