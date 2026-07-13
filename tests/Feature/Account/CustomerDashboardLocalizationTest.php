@@ -15,6 +15,7 @@ class CustomerDashboardLocalizationTest extends TestCase
         $this->assertStringContainsString('bkb-order-hero', $view);
         $this->assertStringContainsString('order-hero-bg.webp', $view);
         $this->assertStringContainsString('order-hero-ring.webp', $view);
+        $this->assertStringContainsString('bkb-order-hero--empty', $view);
         $this->assertStringContainsString('order-hero-groceries.webp', $view);
         $this->assertStringContainsString("str_contains((string) \$activeOrder->service_scenario_key, 'grocer')", $view);
         $this->assertStringNotContainsString('ETA', $view);

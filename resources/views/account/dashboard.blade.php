@@ -62,6 +62,18 @@
             @endforeach
         </ol>
     </section>
+    @elseif($attention === 'new_order')
+    <section class="bkb-order-hero bkb-order-hero--empty" aria-labelledby="attention-title">
+        <img class="bkb-order-hero__bg" src="{{ asset('images/account/order-hero-bg.webp') }}" alt="" aria-hidden="true">
+        <img class="bkb-order-hero__ring" src="{{ asset('images/account/order-hero-ring.webp') }}" alt="" aria-hidden="true">
+        <img class="bkb-order-hero__art" src="{{ asset('images/account/order-hero-groceries.webp') }}" alt="" aria-hidden="true">
+        <div class="bkb-order-hero__content">
+            <div class="bkb-order-hero__eyebrow">{{ __('account_dashboard_ui.attention') }}</div>
+            <h2 id="attention-title">{{ __('account_dashboard_ui.ready_title') }}</h2>
+            <p class="bkb-order-hero__empty-text">{{ __('account_dashboard_ui.ready_text') }}</p>
+            <a class="btn-primary" href="/">{{ __('account_dashboard_ui.create_order') }}</a>
+        </div>
+    </section>
     @else
     <section class="bkb-card bkb-card-green" aria-labelledby="attention-title">
         <div class="bkb-section-title">{{ __('account_dashboard_ui.attention') }}</div>
