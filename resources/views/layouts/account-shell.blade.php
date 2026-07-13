@@ -11,6 +11,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#040e1a">
+  <link rel="manifest" href="{{ asset('account.webmanifest') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/app/account-icon-192.png') }}">
+  <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('images/app/account-icon-192.png') }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -222,6 +225,12 @@ if(mnavMore && sidebar && overlay) {
   mnavMore.addEventListener('click', () => {
     sidebar.classList.add('open');
     overlay.classList.add('show');
+  });
+}
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('{{ asset('account-sw.js') }}', { scope: '/account/' })
+      .catch(() => { /* Network-only enhancement; account remains fully usable. */ });
   });
 }
 </script>
