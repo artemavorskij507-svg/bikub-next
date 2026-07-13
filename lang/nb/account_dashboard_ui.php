@@ -51,4 +51,11 @@ return [
         'paid' => 'Betalt',
         'refunded' => 'Refundert',
     ],
+
+    'current_order' => 'Aktiv bestilling',
+    'order_progress' => 'Bestillingens fremdrift',
+    'stage_submitted' => 'Sendt inn',
+    'stage_accepted' => 'Godkjent',
+    'stage_in_progress' => 'Pågår',
+    'stage_completed' => 'Fullført',
 ];

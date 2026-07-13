@@ -12,6 +12,12 @@ class CustomerDashboardLocalizationTest extends TestCase
         $this->assertStringContainsString("account_dashboard_ui.", $view);
         $this->assertStringNotContainsString('No fake', $view);
         $this->assertStringNotContainsString('Здравствуйте', $view);
+        $this->assertStringContainsString('bkb-order-hero', $view);
+        $this->assertStringContainsString('order-hero-bg.webp', $view);
+        $this->assertStringContainsString('order-hero-ring.webp', $view);
+        $this->assertStringContainsString('order-hero-groceries.webp', $view);
+        $this->assertStringContainsString("str_contains((string) \$activeOrder->service_scenario_key, 'grocer')", $view);
+        $this->assertStringNotContainsString('ETA', $view);
         foreach (['ru', 'nb', 'en', 'uk'] as $locale) {
             $lines = require lang_path($locale.'/account_dashboard_ui.php');
             $this->assertSame(array_keys(require lang_path('en/account_dashboard_ui.php')), array_keys($lines));

@@ -51,4 +51,11 @@ return [
         'paid' => 'Оплачен',
         'refunded' => 'Возвращён',
     ],
+
+    'current_order' => 'Текущий заказ',
+    'order_progress' => 'Этапы выполнения заказа',
+    'stage_submitted' => 'Отправлен',
+    'stage_accepted' => 'Принят',
+    'stage_in_progress' => 'В работе',
+    'stage_completed' => 'Завершён',
 ];

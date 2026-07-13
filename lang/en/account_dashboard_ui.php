@@ -51,4 +51,11 @@ return [
         'paid' => 'Paid',
         'refunded' => 'Refunded',
     ],
+
+    'current_order' => 'Current order',
+    'order_progress' => 'Order progress',
+    'stage_submitted' => 'Submitted',
+    'stage_accepted' => 'Accepted',
+    'stage_in_progress' => 'In progress',
+    'stage_completed' => 'Completed',
 ];

@@ -51,4 +51,11 @@ return [
         'paid' => 'Оплачено',
         'refunded' => 'Повернено',
     ],
+
+    'current_order' => 'Поточне замовлення',
+    'order_progress' => 'Етапи виконання замовлення',
+    'stage_submitted' => 'Надіслано',
+    'stage_accepted' => 'Прийнято',
+    'stage_in_progress' => 'Виконується',
+    'stage_completed' => 'Завершено',
 ];
