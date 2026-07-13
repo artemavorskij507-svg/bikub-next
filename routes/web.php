@@ -29,6 +29,7 @@ use App\Http\Controllers\WorkerPayoutProfileController;
 use App\Http\Controllers\WorkerPayoutReviewController;
 use App\Http\Controllers\WorkerPayoutEvidenceController;
 use App\Http\Controllers\AdminSecurityAuditExportDownloadController;
+use App\Http\Controllers\CustomerOsController;
 use App\Http\Controllers\LocaleController;
 
 Route::pattern('order', '[0-9]+');
@@ -134,42 +135,51 @@ Route::middleware('auth')->prefix('partner')->name('partner.')->group(function (
     Route::post('/coupons', [App\Http\Controllers\PartnerCouponController::class, 'lookup'])->name('coupons.lookup');
 });
 
-Route::get('/account', AccountDashboardController::class)->middleware('auth')->name('account.dashboard');
-Route::redirect('/account/dashboard', '/account')->middleware('auth')->name('account.dashboard.redirect');
+// One authenticated Customer OS application. All GET /account UI paths resolve to this root;
+// Laravel remains authoritative for API data and the mutation routes below.
 Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
-    Route::get('/orders', [AccountOrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [AccountOrderController::class, 'show'])->whereNumber('order')->name('orders.show');
-    Route::get('/orders/{order}/location', [AccountOrderController::class, 'location'])->whereNumber('order')->name('orders.location');
+    Route::prefix('api')->name('api.')->group(function () {
+        Route::get('/bootstrap', [CustomerOsController::class, 'bootstrap'])->name('bootstrap');
+        Route::get('/dashboard', [CustomerOsController::class, 'dashboard'])->name('dashboard');
+        Route::get('/orders', [CustomerOsController::class, 'orders'])->name('orders.index');
+        Route::get('/orders/{order}', [CustomerOsController::class, 'order'])->whereNumber('order')->name('orders.show');
+        Route::get('/orders/{order}/tracking', [CustomerOsController::class, 'tracking'])->whereNumber('order')->name('orders.tracking');
+        Route::get('/support', [CustomerOsController::class, 'support'])->name('support.index');
+        Route::get('/support/{ticket}', [CustomerOsController::class, 'supportTicket'])->whereNumber('ticket')->name('support.show');
+        Route::get('/billing', [CustomerOsController::class, 'billing'])->name('billing.index');
+        Route::get('/notifications', [CustomerOsController::class, 'notifications'])->name('notifications.index');
+        Route::get('/profile', [CustomerOsController::class, 'profile'])->name('profile.show');
+        Route::get('/settings', [CustomerOsController::class, 'settings'])->name('settings.show');
+        Route::get('/security', [CustomerOsController::class, 'security'])->name('security.show');
+        Route::get('/rewards', [CustomerOsController::class, 'rewards'])->name('rewards.show');
+        Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
+        Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->whereNumber('ticket')->name('support.reply');
+        Route::patch('/profile', [AccountProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
+        Route::put('/security/password', [AccountSecurityController::class, 'updatePassword'])->middleware('throttle:5,1')->name('security.password.update');
+        Route::post('/notifications/{notification}/read', [AccountNotificationController::class, 'markRead'])->name('notifications.read');
+        Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
+        Route::post('/orders/{order}/manual-quote/decline', [AccountManualQuoteController::class, 'decline'])->whereNumber('order')->name('orders.manual-quote.decline');
+        Route::post('/orders/{order}/manual-quote/payment/reserve', [AccountManualQuotePaymentController::class, 'reserve'])->whereNumber('order')->name('orders.manual-quote.payment.reserve');
+        Route::post('/orders/{order}/manual-quote/payment/verify', [AccountManualQuotePaymentController::class, 'verify'])->whereNumber('order')->name('orders.manual-quote.payment.verify');
+        Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
+        Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
+    });
+
     Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
     Route::post('/orders/{order}/manual-quote/decline', [AccountManualQuoteController::class, 'decline'])->whereNumber('order')->name('orders.manual-quote.decline');
-    // Manual quote payment reservation — account-gated, not public orderNumber
-    Route::get('/orders/{order}/manual-quote/payment', [AccountManualQuotePaymentController::class, 'show'])->whereNumber('order')->name('orders.manual-quote.payment.show');
     Route::post('/orders/{order}/manual-quote/payment/reserve', [AccountManualQuotePaymentController::class, 'reserve'])->whereNumber('order')->name('orders.manual-quote.payment.reserve');
-    Route::post('/orders/{order}/manual-quote/payment/verify', [AccountManualQuotePaymentController::class, 'verifyStatus'])->whereNumber('order')->name('orders.manual-quote.payment.verify');
-    Route::get('/billing', [AccountBillingController::class, 'index'])->name('billing.index');
-    Route::get('/billing/documents/{billingDocument}', [AccountBillingController::class, 'show'])->whereNumber('billingDocument')->name('billing.documents.show');
-    Route::get('/support', [AccountSupportController::class, 'index'])->name('support.index');
-    Route::get('/support/create', [AccountSupportController::class, 'create'])->name('support.create');
+    Route::post('/orders/{order}/manual-quote/payment/verify', [AccountManualQuotePaymentController::class, 'verify'])->whereNumber('order')->name('orders.manual-quote.payment.verify');
     Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
-    Route::get('/support/{ticket}', [AccountSupportController::class, 'show'])->name('support.show');
     Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->name('support.reply');
-    Route::get("/profile", [AccountProfileController::class, "index"])->name("profile.index");
-    Route::patch("/profile", [AccountProfileController::class, "update"])->middleware('throttle:10,1')->name("profile.update");
-    Route::get("/settings", [AccountSettingsController::class, "index"])->name("settings.index");
-    Route::get("/security", [AccountSecurityController::class, "index"])->name("security.index");
-    Route::put("/security/password", [AccountSecurityController::class, "updatePassword"])->middleware('throttle:5,1')->name("security.password.update");
-    Route::get("/notifications", [AccountNotificationController::class, "index"])->name("notifications.index");
-    Route::get('/rewards', \App\Http\Controllers\AccountRewardsController::class)->name('rewards.index');
-    Route::get('/rewards/referrals', [\App\Http\Controllers\AccountRewardsReferralsController::class, 'index'])->name('rewards.referrals');
-    Route::get('/rewards/loyalty', [\App\Http\Controllers\AccountRewardsLoyaltyController::class, 'index'])->name('rewards.loyalty');
-    Route::get('/rewards/coupons', [\App\Http\Controllers\AccountRewardsCouponsController::class, 'index'])->name('rewards.coupons');
-    Route::get('/rewards/benefits', [\App\Http\Controllers\AccountRewardsBenefitsController::class, 'index'])->name('rewards.benefits');
-    Route::post('/rewards/benefits/reserve', [\App\Http\Controllers\AccountRewardsBenefitsController::class, 'reserve'])->name('rewards.benefits.reserve');
-
-
-    Route::post("/notifications/{notification}/read", [AccountNotificationController::class, "markRead"])->name("notifications.read");
+    Route::patch('/profile', [AccountProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
+    Route::put('/security/password', [AccountSecurityController::class, 'updatePassword'])->middleware('throttle:5,1')->name('security.password.update');
+    Route::post('/notifications/{notification}/read', [AccountNotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
     Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
+    Route::post('/rewards/benefits/reserve', [\App\Http\Controllers\AccountRewardsBenefitsController::class, 'reserve'])->name('rewards.benefits.reserve');
+
+    Route::get('/', [CustomerOsController::class, 'app'])->name('dashboard');
+    Route::get('/{customerOsPath?}', [CustomerOsController::class, 'app'])->where('customerOsPath', '.*')->name('app');
 });
 
 Route::middleware(['auth', 'throttle:30,1'])->prefix('theme-palette')->name('theme-palette.')->group(function () {
