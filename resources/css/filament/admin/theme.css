@@ -40,10 +40,18 @@ body {
     box-shadow: 20px 0 60px rgba(0, 0, 0, 0.25);
 }
 
-.fi-sidebar,
-.fi-sidebar-close-overlay,
-.fi-sidebar-open-overlay {
-    display: none !important;
+/* Top-module nav replaces the sidebar on desktop; below lg Filament hides the
+   top nav, so the sidebar must stay available there as the only navigation. */
+@media (min-width: 1025px) {
+    .fi-sidebar,
+    .fi-sidebar-close-overlay,
+    .fi-sidebar-open-overlay {
+        display: none !important;
+    }
+}
+
+.fi-topbar nav {
+    flex-wrap: nowrap !important;
 }
 
 .fi-main,
