@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Order;
+use App\Support\Orders\OrderTruth;
 use Illuminate\Contracts\Support\Htmlable;
 
 class OrderBoard extends AdminOsModulePage
@@ -17,14 +18,14 @@ class OrderBoard extends AdminOsModulePage
     public function getHeading(): string|Htmlable { return ''; }
     public function getViewData(): array
     {
-        $orders=Order::with(['scenario','customer','dispatchAssignments.assignedUser','supportTickets','workerLocationPings','priceQuotes'])->latest('updated_at')->get();
-        return ['columns'=>[
-            'Submitted'=>$orders->whereIn('status',['draft','submitted']),
-            'Waiting Dispatch'=>$orders->filter(fn($o)=>in_array($o->status->value,['submitted','accepted'],true)&&!$o->activeDispatchAssignment()),
-            'Assigned'=>$orders->filter(fn($o)=>$o->activeDispatchAssignment()&&$o->status->value!=='in_progress'),
-            'In Progress'=>$orders->where('status','in_progress'),
-            'Completed'=>$orders->where('status','completed'),
-            'Cancelled'=>$orders->where('status','cancelled'),
-        ],'total'=>$orders->count()];
+        $orders = Order::with(['scenario', 'customer', 'dispatchAssignments.assignedUser', 'supportTickets', 'workerLocationPings', 'priceQuotes'])->latest('updated_at')->get();
+
+        $columns = collect(OrderTruth::boardColumns())
+            ->mapWithKeys(fn (string $column) => [
+                $column => $orders->filter(fn (Order $order) => OrderTruth::for($order)->matchesBoardColumn($column)),
+            ])
+            ->all();
+
+        return ['columns' => $columns, 'total' => $orders->count()];
     }
 }

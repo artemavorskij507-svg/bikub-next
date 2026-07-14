@@ -7,6 +7,7 @@ use App\Services\Workers\{WorkerAvailabilityService, WorkerLocationService, Work
 use App\Services\Orders\OrderCompletionService;
 use App\Services\Finance\{WorkerSettlementService, WorkerPayoutProfileService};
 use App\Settings\MapSettings;
+use App\Support\Orders\OrderTruth;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -74,51 +75,8 @@ class WorkerCockpitController extends Controller
             'nextAction'       => $workflow->nextAction($order),
             'executionState'   => $workflow->executionState($request->user(), $order, $proofEligibility),
             'proofEligibility' => $proofEligibility,
-            'groceryStepper'   => $this->groceryStepper($order),
+            'groceryStepper'   => OrderTruth::for($order)->groceryStepper(),
         ]);
-    }
-
-    /**
-     * UX1: the generic pickup/dropoff execution steps do not describe a
-     * grocery order honestly (there is no "pickup" leg). For grocery
-     * scenarios only, build the lifecycle stepper from spec section 6.2:
-     * Payment reserved -> Assigned -> Accepted -> Shopping -> Receipt/proof
-     * -> Customer confirmation -> Capture later. Every flag below reads a
-     * real, already-persisted field; "Customer confirmation" and "Capture
-     * later" have no real evidence path in this build yet, so they are
-     * left honestly incomplete rather than faked.
-     *
-     * @return array<int, array{label: string, complete: bool, current: bool}>|null
-     */
-    private function groceryStepper(Order $order): ?array
-    {
-        if (! \Illuminate\Support\Str::startsWith($order->service_scenario_key, 'delivery.groceries')) {
-            return null;
-        }
-
-        $paymentStatus = $order->payment_status?->value ?? (string) $order->payment_status;
-        $orderStatus = $order->status?->value ?? (string) $order->status;
-        $activeAssignment = $order->activeDispatchAssignment();
-
-        $steps = [
-            ['label' => 'Payment reserved', 'complete' => in_array($paymentStatus, ['reserved', 'paid'], true)],
-            ['label' => 'Assigned', 'complete' => $order->dispatchAssignments->isNotEmpty()],
-            ['label' => 'Accepted', 'complete' => $activeAssignment?->status === 'accepted' || $orderStatus === 'in_progress'],
-            ['label' => 'Shopping', 'complete' => $orderStatus === 'in_progress'],
-            ['label' => 'Receipt/proof', 'complete' => $order->completionProofs->isNotEmpty()],
-            ['label' => 'Customer confirmation', 'complete' => false],
-            ['label' => 'Capture later', 'complete' => false],
-        ];
-
-        $currentAssigned = false;
-        foreach ($steps as &$step) {
-            $step['current'] = ! $step['complete'] && ! $currentAssigned;
-            if ($step['current']) {
-                $currentAssigned = true;
-            }
-        }
-
-        return $steps;
     }
 
     public function online(Request $request, WorkerAvailabilityService $service)

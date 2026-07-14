@@ -6,6 +6,13 @@ use App\Models\Order;
 
 class ManualQuoteReviewPresenter
 {
+    // NOTE ON UNIFICATION: this presenter's `recommended_next_action` is NOT a
+    // duplicate of the order state-machine next-action. It is static, per
+    // quote-type operator guidance ("Verify item/store → calculate manual
+    // quote → contact customer.") and is deliberately kept here. Only the
+    // shared *facts* (payment/quote status) are read through OrderTruth so
+    // status rendering cannot drift from the rest of the system.
+
     public function present(Order $order): array
     {
         $intake = $order->metadata['intake'] ?? [];
@@ -194,7 +201,7 @@ class ManualQuoteReviewPresenter
     private function paymentTruth(Order $order, mixed $quote): array
     {
         return $this->lines([
-            'Payment status' => str($order->payment_status->value ?? (string) $order->payment_status)->replace('_', ' ')->title()->toString(),
+            'Payment status' => str(OrderTruth::for($order)->paymentStatusValue())->replace('_', ' ')->title()->toString(),
             'Payment not reserved' => 'Manual quote required before payment.',
             'Latest quote' => $quote ? str($quote->status)->replace('_', ' ')->title()->toString().' / '.number_format((float) $quote->total, 2).' '.$quote->currency : 'Missing',
             'Capture/payout readiness' => 'No capture/payout readiness from this manual quote card.',
