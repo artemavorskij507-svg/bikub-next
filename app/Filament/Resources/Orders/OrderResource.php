@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Filament\Pages\OrderOperationsWorkspace;
 use App\Filament\Resources\Orders\Pages\EditOrder;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
@@ -18,8 +19,10 @@ use App\Filament\Resources\SupportTickets\SupportTicketResource;
 use Filament\Forms\Components\Select;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -59,31 +62,11 @@ class OrderResource extends Resource
                 ->schema([
                     TextEntry::make('pilot_checklist')
                         ->label('Required before dispatch')
-                        ->state(function (Order $record): string {
-                            $intake = $record->metadata['intake'] ?? [];
-                            $checks = [
-                                'pickup_address'        => ['label' => 'Pickup address',     'value' => $intake['pickup_address'] ?? null],
-                                'dropoff_address'       => ['label' => 'Drop-off address',   'value' => $intake['dropoff_address'] ?? null],
-                                'item_description'      => ['label' => 'Item description',   'value' => $intake['item_description'] ?? null],
-                                'item_dimensions'       => ['label' => 'Dimensions',         'value' => $intake['item_dimensions'] ?? null],
-                                'item_weight_estimate'  => ['label' => 'Weight estimate',    'value' => isset($intake['item_weight_estimate']) ? $intake['item_weight_estimate'].' kg' : null],
-                                'number_of_items'       => ['label' => 'Number of items',    'value' => $intake['number_of_items'] ?? null],
-                                'helpers_needed'        => ['label' => 'Helpers needed',     'value' => $intake['helpers_needed'] ?? null],
-                                'stairs_elevator_notes' => ['label' => 'Stairs / elevator',  'value' => $intake['stairs_elevator_notes'] ?? null],
-                                'fragile_notes'         => ['label' => 'Fragile / disassembly', 'value' => $intake['fragile_disassembly_notes'] ?? null],
-                                'customer_contact'      => ['label' => 'Customer contact',   'value' => $record->customer_phone ?? $record->customer_email ?? null],
-                                'blocked_goods'         => ['label' => 'Blocked goods confirmed', 'value' => ($intake['blocked_goods_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
-                                'manual_quote_confirm'  => ['label' => 'Manual quote confirmed',  'value' => ($intake['manual_quote_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
-                                'payment_status'        => ['label' => 'Payment status',     'value' => ($record->payment_status instanceof \BackedEnum ? $record->payment_status->value : (string) $record->payment_status).' — dispatch only if: reserved'],
-                            ];
-                            return collect($checks)
-                                ->map(fn ($c) => ($c['value'] ? '✓ ' : '⚠ MISSING  ').$c['label'].': '.($c['value'] ?: 'NOT PROVIDED'))
-                                ->join("\n");
-                        })
+                        ->state(fn (Order $record): string => self::pilotChecklistState($record))
                         ->columnSpanFull(),
                     TextEntry::make('pilot_safety_rules')
                         ->label('Pilot safety rules — owner-approved commercial area only')
-                        ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
+                        ->state(self::PILOT_SAFETY_RULES)
                         ->columnSpanFull(),
                 ])->columns(1),
 
@@ -99,7 +82,7 @@ class OrderResource extends Resource
                 ])->columns(1),
 
             Section::make('Manual Quote Review')
-                ->description('Dispatcher-readable manual quote card. Raw JSON remains below only for audit/debug.')
+                ->description('Dispatcher-readable manual quote card. Full structured intake is in the Order Operations Workspace.')
                 ->visible(fn (?Order $record) => self::manualQuoteReviewData($record)['is_manual_quote'] ?? false)
                 ->headerActions([self::manualQuotePreparationAction()])
                 ->schema([
@@ -170,44 +153,17 @@ class OrderResource extends Resource
                         ->disabled()
                         ->dehydrated(false),
                 ])->columns(2),
-            Section::make('Submitted intake')->description('Validated scenario intake captured with the order.')->schema([
-                Textarea::make('metadata.intake')
-                    ->label('Intake payload')
-                    ->formatStateUsing(fn ($state) => json_encode($state ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))
-                    ->rows(12)
-                    ->disabled()
-                    ->dehydrated(false),
-            ]),
-            Section::make('Latest price quote')->description('Read-only estimate. No payment provider is connected.')->schema([
-                TextInput::make('estimated_total')->prefix('NOK')->disabled()->dehydrated(false),
-                Textarea::make('latest_quote')
-                    ->formatStateUsing(function ($state, $record) {
-                        $quote = $record?->latestPriceQuote();
-                        return $quote ? json_encode(['status' => $quote->status, 'currency' => $quote->currency, 'total' => $quote->total, 'breakdown' => $quote->breakdown], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : 'No quote generated.';
-                    })->rows(10)->disabled()->dehydrated(false),
-            ])->columns(2),
-            Section::make('Lifecycle events')->schema([
-                Textarea::make('lifecycle_events')
-                    ->formatStateUsing(fn ($state, $record) => $record ? json_encode($record->events()->get(['event_type', 'from_status', 'to_status', 'created_at'])->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : 'No lifecycle events.')
-                    ->rows(12)->disabled()->dehydrated(false),
-            ]),
-            Section::make('Dispatch')->description('Audit-backed dispatch state. Real browser location pings are counted; no customer tracking or map is exposed.')->schema([
-                TextInput::make('dispatch_assignment')
-                    ->formatStateUsing(fn ($state, $record) => $record?->activeDispatchAssignment()?->assignedUser?->name ?? 'Not assigned')
-                    ->disabled()->dehydrated(false),
-                Textarea::make('dispatch_events')
-                    ->formatStateUsing(fn ($state, $record) => $record ? json_encode($record->dispatchEvents()->get(['event_type', 'payload', 'note', 'created_at'])->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : 'No dispatch events.')
-                    ->rows(10)->disabled()->dehydrated(false),
-                TextInput::make('location_ping_count')
-                    ->label('Real location pings')
-                    ->formatStateUsing(fn ($state, $record) => $record?->workerLocationPings()->count() ?? 0)
-                    ->disabled()->dehydrated(false),
-                TextInput::make('last_worker_progress')
-                    ->label('Latest worker progress')
-                    ->formatStateUsing(fn ($state, $record) => $record?->dispatchEvents()->where('event_type', 'like', 'worker.%')->first()?->event_type ?? 'No worker progress recorded')
-                    ->disabled()->dehydrated(false),
-            ])->columns(2),
-            Section::make('Read-only foundation')->description('Lifecycle events are recorded by the Order Engine. Status transitions, payments and dispatch are intentionally not editable here.'),
+            Section::make('Operations Workspace')
+                ->description('Structured intake, timeline, documents, financials and dispatch now live in the Order Operations Workspace instead of raw-JSON fields on this form.')
+                ->schema([
+                    Placeholder::make('workspace_link')
+                        ->label('Full operational view')
+                        ->content(fn (?Order $record) => $record
+                            ? new HtmlString('<a href="'.e(OrderOperationsWorkspace::getUrl(['order' => $record])).'" style="display:inline-flex;align-items:center;gap:.4rem;font-weight:600;color:#0b7cff;text-decoration:underline">Open Order Operations Workspace →</a>')
+                            : new HtmlString('<span style="color:#94a3b8">Save the order to open its workspace.</span>'))
+                        ->columnSpanFull(),
+                ]),
+            Section::make('Read-only foundation')->description('Lifecycle events are recorded by the Order Engine. Status transitions, payments and dispatch are intentionally not editable here. Structured intake, quote breakdown, lifecycle timeline and dispatch events are rendered in the Order Operations Workspace.'),
         ]);
     }
 
@@ -319,7 +275,7 @@ class OrderResource extends Resource
                     'quote_declined'         => 'Quote declined',
                     'estimated'              => 'Estimated',
                 ]),
-        ])->recordActions([ViewAction::make(), Action::make('create_support')->label('Create support ticket')->schema([TextInput::make('subject')->default(fn(Order $record)=>'Order issue: '.$record->order_number)->required(),Select::make('category')->options(SupportTicketResource::categories())->default('order_issue')->required(),Select::make('priority')->options(SupportTicketResource::priorities())->default('normal')->required(),Textarea::make('summary'),Textarea::make('internal_note')])->action(function(Order $record,array $data){$assignment=$record->activeDispatchAssignment();$ticket=app(SupportTicketService::class)->createTicket(['subject'=>$data['subject'],'category'=>$data['category'],'priority'=>$data['priority'],'summary'=>$data['summary']??null,'source'=>'admin','visibility'=>'internal','order_id'=>$record->id,'dispatch_assignment_id'=>$assignment?->id,'worker_profile_id'=>$assignment?->assignedUser?->workerProfile?->id],auth()->user());if(filled($data['internal_note']??null))app(SupportTicketService::class)->addMessage($ticket,['body'=>$data['internal_note'],'message_type'=>'internal_note','visibility'=>'internal'],auth()->user());redirect(SupportTicketResource::getUrl('view',['record'=>$ticket]));}), EditAction::make()]);
+        ])->recordActions([Action::make('operations_workspace')->label('Workspace')->icon('heroicon-o-command-line')->url(fn (Order $record) => OrderOperationsWorkspace::getUrl(['order' => $record])), ViewAction::make(), Action::make('create_support')->label('Create support ticket')->schema([TextInput::make('subject')->default(fn(Order $record)=>'Order issue: '.$record->order_number)->required(),Select::make('category')->options(SupportTicketResource::categories())->default('order_issue')->required(),Select::make('priority')->options(SupportTicketResource::priorities())->default('normal')->required(),Textarea::make('summary'),Textarea::make('internal_note')])->action(function(Order $record,array $data){$assignment=$record->activeDispatchAssignment();$ticket=app(SupportTicketService::class)->createTicket(['subject'=>$data['subject'],'category'=>$data['category'],'priority'=>$data['priority'],'summary'=>$data['summary']??null,'source'=>'admin','visibility'=>'internal','order_id'=>$record->id,'dispatch_assignment_id'=>$assignment?->id,'worker_profile_id'=>$assignment?->assignedUser?->workerProfile?->id],auth()->user());if(filled($data['internal_note']??null))app(SupportTicketService::class)->addMessage($ticket,['body'=>$data['internal_note'],'message_type'=>'internal_note','visibility'=>'internal'],auth()->user());redirect(SupportTicketResource::getUrl('view',['record'=>$ticket]));}), EditAction::make()]);
     }
 
     public static function infolist(Schema $schema): Schema
@@ -394,31 +350,11 @@ class OrderResource extends Resource
                 ->schema([
                     TextEntry::make('pilot_checklist')
                         ->label('Required before dispatch')
-                        ->state(function (Order $record): string {
-                            $intake = $record->metadata['intake'] ?? [];
-                            $checks = [
-                                'pickup_address'        => ['label' => 'Pickup address',     'value' => $intake['pickup_address'] ?? null],
-                                'dropoff_address'       => ['label' => 'Drop-off address',   'value' => $intake['dropoff_address'] ?? null],
-                                'item_description'      => ['label' => 'Item description',   'value' => $intake['item_description'] ?? null],
-                                'item_dimensions'       => ['label' => 'Dimensions',         'value' => $intake['item_dimensions'] ?? null],
-                                'item_weight_estimate'  => ['label' => 'Weight estimate',    'value' => isset($intake['item_weight_estimate']) ? $intake['item_weight_estimate'].' kg' : null],
-                                'number_of_items'       => ['label' => 'Number of items',    'value' => $intake['number_of_items'] ?? null],
-                                'helpers_needed'        => ['label' => 'Helpers needed',     'value' => $intake['helpers_needed'] ?? null],
-                                'stairs_elevator_notes' => ['label' => 'Stairs / elevator',  'value' => $intake['stairs_elevator_notes'] ?? null],
-                                'fragile_notes'         => ['label' => 'Fragile / disassembly', 'value' => $intake['fragile_disassembly_notes'] ?? null],
-                                'customer_contact'      => ['label' => 'Customer contact',   'value' => $record->customer_phone ?? $record->customer_email ?? null],
-                                'blocked_goods'         => ['label' => 'Blocked goods confirmed', 'value' => ($intake['blocked_goods_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
-                                'manual_quote_confirm'  => ['label' => 'Manual quote confirmed',  'value' => ($intake['manual_quote_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
-                                'payment_status'        => ['label' => 'Payment status',     'value' => ($record->payment_status instanceof \BackedEnum ? $record->payment_status->value : (string) $record->payment_status).' — dispatch only if: reserved'],
-                            ];
-                            return collect($checks)
-                                ->map(fn ($c) => ($c['value'] ? '✓ ' : '⚠ MISSING  ').$c['label'].': '.($c['value'] ?: 'NOT PROVIDED'))
-                                ->join("\n");
-                        })
+                        ->state(fn (Order $record): string => self::pilotChecklistState($record))
                         ->columnSpanFull(),
                     TextEntry::make('pilot_safety_rules')
                         ->label('Pilot safety rules — owner-approved commercial area only')
-                        ->state("NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.")
+                        ->state(self::PILOT_SAFETY_RULES)
                         ->columnSpanFull(),
                 ])->columns(1),
 
@@ -502,6 +438,36 @@ class OrderResource extends Resource
     public static function getPages(): array
     {
         return ['index' => ListOrders::route('/'), 'view' => ViewOrder::route('/{record}'), 'edit' => EditOrder::route('/{record}/edit')];
+    }
+
+    private const PILOT_SAFETY_RULES = "NO alcohol / tobacco / medicine / weapons / hazardous chemicals / fireworks / live animals / cash / passengers / tow.\nNO fake same-day guarantee. NO GPS tracking in V1. NO fake ETA.\nDispatch only when: payment_status = reserved + customer contact confirmed + item verified.\nCapture only with explicit owner approval after completed proof + customer confirmation.";
+
+    /**
+     * Single source for the delivery-bulky pre-dispatch checklist string. Was
+     * previously duplicated byte-for-byte in the form and infolist schemas.
+     */
+    private static function pilotChecklistState(Order $record): string
+    {
+        $intake = $record->metadata['intake'] ?? [];
+        $checks = [
+            'pickup_address'        => ['label' => 'Pickup address',     'value' => $intake['pickup_address'] ?? null],
+            'dropoff_address'       => ['label' => 'Drop-off address',   'value' => $intake['dropoff_address'] ?? null],
+            'item_description'      => ['label' => 'Item description',   'value' => $intake['item_description'] ?? null],
+            'item_dimensions'       => ['label' => 'Dimensions',         'value' => $intake['item_dimensions'] ?? null],
+            'item_weight_estimate'  => ['label' => 'Weight estimate',    'value' => isset($intake['item_weight_estimate']) ? $intake['item_weight_estimate'].' kg' : null],
+            'number_of_items'       => ['label' => 'Number of items',    'value' => $intake['number_of_items'] ?? null],
+            'helpers_needed'        => ['label' => 'Helpers needed',     'value' => $intake['helpers_needed'] ?? null],
+            'stairs_elevator_notes' => ['label' => 'Stairs / elevator',  'value' => $intake['stairs_elevator_notes'] ?? null],
+            'fragile_notes'         => ['label' => 'Fragile / disassembly', 'value' => $intake['fragile_disassembly_notes'] ?? null],
+            'customer_contact'      => ['label' => 'Customer contact',   'value' => $record->customer_phone ?? $record->customer_email ?? null],
+            'blocked_goods'         => ['label' => 'Blocked goods confirmed', 'value' => ($intake['blocked_goods_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+            'manual_quote_confirm'  => ['label' => 'Manual quote confirmed',  'value' => ($intake['manual_quote_confirm'] ?? '') === '1' ? 'YES ✓' : 'NOT CONFIRMED'],
+            'payment_status'        => ['label' => 'Payment status',     'value' => ($record->payment_status instanceof \BackedEnum ? $record->payment_status->value : (string) $record->payment_status).' — dispatch only if: reserved'],
+        ];
+
+        return collect($checks)
+            ->map(fn ($c) => ($c['value'] ? '✓ ' : '⚠ MISSING  ').$c['label'].': '.($c['value'] ?: 'NOT PROVIDED'))
+            ->join("\n");
     }
 
     private static function manualQuoteReviewData(?Order $record): array

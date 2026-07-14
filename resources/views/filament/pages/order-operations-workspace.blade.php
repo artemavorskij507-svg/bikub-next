@@ -1,0 +1,455 @@
+<x-filament-panels::page>
+@php
+    $hex = fn (string $k) => match ($k) {
+        'submitted', 'pending', 'manual_review_required', 'assigned' => '#fbbf24',
+        'accepted', 'reserved', 'quote_prepared', 'quote_sent', 'in_progress' => '#38bdf8',
+        'completed', 'paid', 'quote_accepted', 'approved' => '#34d399',
+        'cancelled', 'failed', 'refunded', 'quote_declined', 'disputed', 'rejected' => '#f87171',
+        default => '#94a3b8',
+    };
+    $chip = fn (?string $label, string $key) => $label
+        ? '<span class="ows-chip" style="color:'.$hex($key).';background:'.$hex($key).'1f;border:1px solid '.$hex($key).'40">'.e($label).'</span>'
+        : '<span class="ows-chip" style="color:#94a3b8;background:#94a3b81f;border:1px solid #94a3b840">—</span>';
+    $fmt = fn ($v) => $v ? $v->translatedFormat('j M Y, H:i') : '—';
+    $money = fn ($v, $c = 'NOK') => is_null($v) ? '—' : number_format((float) $v, 2).' '.$c;
+    $tabs = [
+        'overview' => ['Overview', 'heroicon-m-squares-2x2'],
+        'intake' => ['Intake / Manual Quote', 'heroicon-m-clipboard-document-check'],
+        'timeline' => ['Timeline', 'heroicon-m-clock'],
+        'documents' => ['Documents', 'heroicon-m-document-text'],
+        'financials' => ['Financials', 'heroicon-m-banknotes'],
+        'dispatch' => ['Worker / Dispatch', 'heroicon-m-truck'],
+    ];
+@endphp
+
+<style>
+.fi-page-header,.fi-header,.fi-breadcrumbs{display:none!important}
+.ows{--panel:rgba(255,255,255,.66);--line:rgba(2,6,23,.09);--t:#0f172a;--t2:#334155;--m:#64748b;display:flex;flex-direction:column;gap:1rem;position:relative;z-index:1}
+.dark .ows{--panel:rgba(17,28,48,.82);--line:rgba(255,255,255,.08);--t:#f1f5f9;--t2:#cbd5e1;--m:#94a3b8}
+.ows-glass{position:relative;overflow:hidden;border:1px solid var(--line);border-top-color:rgba(255,255,255,.22);border-radius:14px;background:var(--panel);box-shadow:0 10px 30px rgba(2,6,23,.18),inset 0 1px 0 rgba(255,255,255,.07)}
+.ows-bar{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;padding:1.1rem 1.25rem}
+.ows-bar::before{content:'';position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(132,255,42,.55),transparent);pointer-events:none}
+.ows-ono{font-size:1.3rem;font-weight:800;color:var(--t);letter-spacing:-.01em;line-height:1.15}
+.ows-osub{font-size:.76rem;color:var(--m);margin-top:.15rem}
+.ows-facts{display:flex;flex-wrap:wrap;gap:.9rem 1.6rem;margin-left:auto;align-items:center}
+.ows-fact{display:flex;flex-direction:column;gap:.25rem}
+.ows-fact-l{font-size:.6rem;text-transform:uppercase;letter-spacing:.06em;color:var(--m);font-weight:700}
+.ows-chip{display:inline-block;padding:.16rem .6rem;border-radius:999px;font-size:.68rem;font-weight:700;white-space:nowrap}
+.ows-na{display:inline-flex;align-items:center;gap:.4rem;padding:.28rem .7rem;border-radius:999px;font-size:.72rem;font-weight:700;color:#052e22;background:#84ff2a;border:1px solid #84ff2a}
+.ows-na.info{color:#082f49;background:#7dd3fc;border-color:#7dd3fc}
+.ows-na svg{width:.9rem;height:.9rem}
+.ows-tabs{display:flex;flex-wrap:wrap;gap:.35rem;padding:.6rem .7rem}
+.ows-tab{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--line);border-radius:999px;padding:.38rem .85rem;font-size:.76rem;font-weight:600;color:var(--t2);cursor:pointer;background:transparent;transition:all .15s}
+.ows-tab svg{width:.95rem;height:.95rem}
+.ows-tab:hover{border-color:rgba(132,255,42,.4)}
+.ows-tab.on{color:#052e22;background:#84ff2a;border-color:#84ff2a}
+.ows-tab b{font-size:.64rem;padding:.05rem .4rem;border-radius:999px;background:rgba(15,23,42,.18)}
+.ows-panel{padding:1.15rem 1.25rem;display:flex;flex-direction:column;gap:1rem;animation:owsFade .3s ease}
+@keyframes owsFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ows-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+@media(max-width:900px){.ows-grid{grid-template-columns:1fr}}
+.ows-sec{border:1px solid var(--line);border-radius:.85rem;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.6rem;background:rgba(2,6,23,.06)}
+.dark .ows-sec{background:rgba(2,6,23,.22)}
+.ows-sec-t{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--m);display:flex;align-items:center;gap:.4rem}
+.ows-sec-t svg{width:.9rem;height:.9rem}
+.ows-kv{display:flex;gap:.7rem;font-size:.78rem;line-height:1.4}
+.ows-kv b{color:var(--m);font-weight:600;min-width:9rem;flex-shrink:0}
+.ows-kv span{color:var(--t2);overflow-wrap:anywhere}
+.ows-note{border-left:3px solid var(--h,#fbbf24);border-radius:.5rem;background:color-mix(in srgb,var(--h,#fbbf24) 10%,transparent);padding:.6rem .8rem;font-size:.76rem;color:var(--t2)}
+.ows-ev{display:flex;gap:.75rem;font-size:.77rem;color:var(--t2);padding:.5rem 0;border-bottom:1px dashed var(--line)}
+.ows-ev:last-child{border-bottom:none}
+.ows-ev time{color:var(--m);white-space:nowrap;font-size:.68rem;min-width:6.5rem}
+.ows-ev-dot{width:9px;height:9px;border-radius:999px;margin-top:.3rem;flex-shrink:0;background:#38bdf8;box-shadow:0 0 8px rgba(56,189,248,.5)}
+.ows-empty{padding:2.25rem 1rem;text-align:center;color:var(--m);font-size:.82rem}
+.ows-empty svg{width:2.1rem;height:2.1rem;opacity:.4;margin:0 auto .5rem;display:block}
+.ows-break{display:flex;justify-content:space-between;gap:1rem;font-size:.8rem;padding:.4rem 0;border-bottom:1px dashed var(--line)}
+.ows-break:last-child{border-bottom:none}
+.ows-break b{color:var(--t2);font-weight:500}
+.ows-break span{color:var(--t);font-weight:700;white-space:nowrap}
+.ows-total{display:flex;justify-content:space-between;gap:1rem;font-size:.95rem;padding-top:.6rem;margin-top:.2rem;border-top:1px solid var(--line)}
+.ows-total b{color:var(--t);font-weight:700}
+.ows-total span{color:#84ff2a;font-weight:800}
+.ows-btn{display:inline-flex;align-items:center;gap:.5rem;border:1px solid color-mix(in srgb,var(--h,#84ff2a) 45%,transparent);background:color-mix(in srgb,var(--h,#84ff2a) 12%,transparent);color:var(--h,#84ff2a);border-radius:.65rem;padding:.5rem .85rem;font-size:.76rem;font-weight:700;cursor:pointer;transition:all .15s}
+.ows-btn:hover{background:color-mix(in srgb,var(--h,#84ff2a) 22%,transparent)}
+.ows-btn.solid{background:var(--h,#84ff2a);color:#052e22;border-color:var(--h,#84ff2a)}
+.ows-btn svg{width:.95rem;height:.95rem}
+.ows-steps{display:flex;gap:0;overflow-x:auto;padding:.4rem 0}
+.ows-step{flex:1;min-width:5rem;display:flex;flex-direction:column;align-items:center;gap:.35rem;position:relative}
+.ows-step::before{content:'';position:absolute;top:.75rem;left:-50%;width:100%;height:2px;background:rgba(148,163,184,.25)}
+.ows-step:first-child::before{display:none}
+.ows-step.done::before{background:#34d399}
+.ows-step-b{width:1.6rem;height:1.6rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(148,163,184,.2);color:var(--m);z-index:1;font-size:.7rem}
+.ows-step-b svg{width:.85rem;height:.85rem}
+.ows-step.done .ows-step-b{background:#34d399;color:#052e22}
+.ows-step.current .ows-step-b{background:#38bdf8;color:#082f49}
+.ows-step-l{font-size:.6rem;text-align:center;color:var(--m);max-width:6.5rem}
+.ows-step.current .ows-step-l{color:var(--t);font-weight:700}
+.ows-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.62);backdrop-filter:blur(4px)}
+.ows-modal-c{width:min(34rem,94vw);max-height:92vh;overflow-y:auto;padding:1.3rem;display:flex;flex-direction:column;gap:.75rem}
+.ows-modal-t{font-size:1rem;font-weight:800;color:var(--t)}
+.ows-modal-d{font-size:.74rem;color:var(--m)}
+.ows-field{display:flex;flex-direction:column;gap:.25rem}
+.ows-field label{font-size:.68rem;font-weight:700;color:var(--t2)}
+.ows-field input,.ows-field textarea{width:100%;border:1px solid var(--line);border-radius:.6rem;background:rgba(2,6,23,.06);color:var(--t);font-size:.8rem;padding:.5rem .65rem}
+.dark .ows-field input,.dark .ows-field textarea{background:rgba(2,6,23,.3);color-scheme:dark}
+.ows-field textarea{min-height:3.2rem;resize:vertical}
+.ows-row2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.ows-modal-f{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.3rem}
+</style>
+
+<div class="ows">
+
+    {{-- ===== TOP OPERATIONAL BAR ===== --}}
+    <div class="ows-glass ows-bar">
+        <div>
+            <div class="ows-ono">{{ $order->order_number }}</div>
+            <div class="ows-osub">{{ $topbar['service'] }} · {{ $topbar['customer'] }}@if($topbar['customer_email']) · {{ $topbar['customer_email'] }}@endif</div>
+        </div>
+        <div class="ows-facts">
+            <div class="ows-fact">
+                <span class="ows-fact-l">Operational</span>
+                {!! $chip($topbar['operational'], $topbar['operational_key']) !!}
+            </div>
+            <div class="ows-fact">
+                <span class="ows-fact-l">Payment</span>
+                {!! $chip($topbar['payment'], $topbar['payment_key']) !!}
+            </div>
+            <div class="ows-fact">
+                <span class="ows-fact-l">Quote</span>
+                {!! $chip($topbar['quote'], $truth->quoteStatus() ?? 'none') !!}
+            </div>
+            <div class="ows-fact">
+                <span class="ows-fact-l">Worker</span>
+                @if($topbar['worker_name'])
+                    <span class="ows-chip" style="color:#a78bfa;background:#a78bfa1f;border:1px solid #a78bfa40">{{ $topbar['worker_name'] }}</span>
+                @else
+                    {!! $chip('Unassigned', 'none') !!}
+                @endif
+            </div>
+            <div class="ows-fact">
+                <span class="ows-fact-l">Next allowed action</span>
+                @if($topbar['payment_hold'])
+                    <span class="ows-chip" style="color:#f87171;background:#f871711f;border:1px solid #f8717140">Payment hold — review</span>
+                @elseif($can_prepare_quote)
+                    <button type="button" class="ows-na" wire:click="openPrepare">@svg('heroicon-m-calculator')Prepare manual quote</button>
+                @elseif($topbar['worker_next_action'] && ($topbar['worker_next_action']['key'] ?? null))
+                    <span class="ows-na info" title="Worker-side action (read-only here)">@svg('heroicon-m-arrow-right-circle'){{ $topbar['worker_next_action']['label'] }}</span>
+                @else
+                    <span class="ows-chip" style="color:#94a3b8;background:#94a3b81f;border:1px solid #94a3b840">No action available</span>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- ===== TABS ===== --}}
+    <div class="ows-glass ows-tabs">
+        @foreach($tabs as $key => [$label, $icon])
+            <button type="button" class="ows-tab {{ $tab === $key ? 'on' : '' }}" wire:click="setTab('{{ $key }}')">
+                @svg($icon){{ $label }}
+                @if($key === 'timeline' && count($timeline))<b>{{ count($timeline) }}</b>@endif
+                @if($key === 'documents' && (count($proofs) + count($billing)))<b>{{ count($proofs) + count($billing) }}</b>@endif
+            </button>
+        @endforeach
+    </div>
+
+    <div class="ows-glass" wire:key="panel-{{ $tab }}">
+
+        {{-- ===== OVERVIEW ===== --}}
+        @if($tab === 'overview')
+            <div class="ows-panel">
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-identification')Order summary</div>
+                        <div class="ows-kv"><b>Order number</b><span>{{ $order->order_number }}</span></div>
+                        <div class="ows-kv"><b>Service</b><span>{{ $topbar['service'] }}</span></div>
+                        <div class="ows-kv"><b>Scenario key</b><span>{{ $order->service_scenario_key }}</span></div>
+                        <div class="ows-kv"><b>Source</b><span>{{ $order->source ?? '—' }}</span></div>
+                        <div class="ows-kv"><b>Customer</b><span>{{ $topbar['customer'] }}</span></div>
+                        @if($topbar['customer_phone'])<div class="ows-kv"><b>Phone</b><span>{{ $topbar['customer_phone'] }}</span></div>@endif
+                        <div class="ows-kv"><b>Submitted</b><span>{{ $fmt($order->submitted_at) }}</span></div>
+                        <div class="ows-kv"><b>Scheduled</b><span>{{ $fmt($order->scheduled_at) }}</span></div>
+                    </div>
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-signal')Lifecycle truth</div>
+                        <div class="ows-kv"><b>Operational status</b><span>{!! $chip($topbar['operational'], $topbar['operational_key']) !!}</span></div>
+                        <div class="ows-kv"><b>Payment status</b><span>{!! $chip($topbar['payment'], $topbar['payment_key']) !!}</span></div>
+                        <div class="ows-kv"><b>Quote status</b><span>{!! $chip($topbar['quote'], $truth->quoteStatus() ?? 'none') !!}</span></div>
+                        <div class="ows-kv"><b>Assignment</b><span>{!! $chip($topbar['assignment'], $truth->assignmentStatus() ?? 'none') !!}</span></div>
+                        <div class="ows-kv"><b>Proof status</b><span>{!! $chip($topbar['proof'], $topbar['proof_key']) !!}</span></div>
+                        <div class="ows-kv"><b>Worker next action</b><span>{{ $topbar['worker_next_action']['label'] ?? '—' }}</span></div>
+                    </div>
+                </div>
+
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-exclamation-triangle')Attention &amp; risk (OrderHealthService)</div>
+                    @forelse($attention as $a)
+                        @php $sev = $a['severity'] ?? 'info'; $sc = in_array($sev,['danger','high','critical'])?'#f87171':(in_array($sev,['warning','medium'])?'#fbbf24':'#38bdf8'); @endphp
+                        <div class="ows-note" style="--h:{{ $sc }}">
+                            <b>{{ $a['label'] ?? ucfirst($sev) }}</b> — {{ $a['reason'] ?? '' }}
+                            @if(!empty($a['action']))<div style="color:var(--m);font-size:.7rem;margin-top:.2rem">{{ $a['action'] }}</div>@endif
+                        </div>
+                    @empty
+                        <div style="font-size:.78rem;color:var(--m)">No attention flags. Order is healthy.</div>
+                    @endforelse
+                </div>
+            </div>
+        @endif
+
+        {{-- ===== INTAKE / MANUAL QUOTE ===== --}}
+        @if($tab === 'intake')
+            <div class="ows-panel">
+                @if($presenter['is_manual_quote'] ?? false)
+                    <div class="ows-grid">
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-clipboard-document-check'){{ $presenter['title'] ?? 'Manual quote' }}</div>
+                            <div class="ows-kv"><b>Quote type</b><span>{{ \Illuminate\Support\Str::of($presenter['quote_type'] ?? '')->replace('_',' ')->title() }}</span></div>
+                            <div class="ows-kv"><b>Customer need</b><span>{{ $presenter['customer_need_summary'] ?? '—' }}</span></div>
+                            <div class="ows-kv"><b>Pickup / from</b><span>{{ $presenter['pickup_address'] ?? '—' }}</span></div>
+                            <div class="ows-kv"><b>Drop-off / to</b><span>{{ $presenter['dropoff_address'] ?? '—' }}</span></div>
+                            <div class="ows-kv"><b>Recommended</b><span>{{ $presenter['recommended_next_action'] ?? '—' }}</span></div>
+                        </div>
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-list-bullet')Service details</div>
+                            @forelse($presenter['service_details'] ?? [] as $l)
+                                <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                            @empty
+                                <div style="font-size:.78rem;color:var(--m)">Not provided.</div>
+                            @endforelse
+                        </div>
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-calculator')Pricing inputs</div>
+                            @forelse($presenter['pricing_inputs'] ?? [] as $l)
+                                <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                            @empty
+                                <div style="font-size:.78rem;color:var(--m)">Not provided.</div>
+                            @endforelse
+                        </div>
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-shield-exclamation')Required checks / risk flags</div>
+                            @foreach($presenter['risk_flags'] ?? [] as $l)
+                                <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                            @endforeach
+                            @foreach($presenter['blocked_confirmations'] ?? [] as $l)
+                                <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    @if(!empty($presenter['prepared_quote_summary']))
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-document-check')Prepared quote summary</div>
+                            @foreach($presenter['prepared_quote_summary'] as $l)
+                                <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                            @endforeach
+                            <div style="font-size:.68rem;color:var(--m)">Prepared quote is not customer-accepted yet. Payment is still not reserved.</div>
+                        </div>
+                    @endif
+
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-banknotes')Payment truth</div>
+                        @foreach($presenter['payment_truth'] ?? [] as $l)
+                            <div class="ows-kv"><b>{{ $l['label'] }}</b><span>{{ $l['value'] }}</span></div>
+                        @endforeach
+                        <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem">
+                            @if($can_prepare_quote)
+                                <button type="button" class="ows-btn solid" wire:click="openPrepare">@svg('heroicon-m-calculator')Prepare manual quote</button>
+                            @else
+                                <span style="font-size:.72rem;color:var(--m);align-self:center">Quote preparation is not available in the current state.</span>
+                            @endif
+                        </div>
+                    </div>
+                @else
+                    <div class="ows-empty">@svg('heroicon-o-clipboard-document')This order is not a manual-quote intake. Standard scenario intake was captured at checkout.</div>
+                    @php $intake = $order->metadata['intake'] ?? []; @endphp
+                    @if(!empty($intake))
+                        <div class="ows-sec">
+                            <div class="ows-sec-t">@svg('heroicon-m-list-bullet')Captured intake</div>
+                            @foreach($intake as $k => $v)
+                                @continue(is_array($v))
+                                <div class="ows-kv"><b>{{ \Illuminate\Support\Str::of((string) $k)->replace('_',' ')->title() }}</b><span>{{ is_bool($v) ? ($v ? 'Yes' : 'No') : $v }}</span></div>
+                            @endforeach
+                        </div>
+                    @endif
+                @endif
+            </div>
+        @endif
+
+        {{-- ===== TIMELINE ===== --}}
+        @if($tab === 'timeline')
+            <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-clock')Order lifecycle timeline ({{ count($timeline) }})</div>
+                    @forelse($timeline as $ev)
+                        <div class="ows-ev">
+                            <span class="ows-ev-dot"></span>
+                            <time>{{ $fmt($ev['at']) }}</time>
+                            <span style="min-width:0">
+                                <b style="color:var(--t)">{{ $ev['type'] }}</b>
+                                @if($ev['from'] || $ev['to'])<span style="color:var(--m)"> · {{ $ev['from'] ?: '∅' }} → {{ $ev['to'] ?: '∅' }}</span>@endif
+                                @if($ev['actor'])<span style="color:var(--m)"> · by {{ $ev['actor'] }}</span>@endif
+                                @if($ev['note'])<div style="color:var(--m);font-size:.7rem">{{ $ev['note'] }}</div>@endif
+                            </span>
+                        </div>
+                    @empty
+                        <div class="ows-empty">@svg('heroicon-o-clock')No lifecycle events recorded yet.</div>
+                    @endforelse
+                </div>
+            </div>
+        @endif
+
+        {{-- ===== DOCUMENTS ===== --}}
+        @if($tab === 'documents')
+            <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-camera')Completion proofs</div>
+                    @forelse($proofs as $p)
+                        <div style="border:1px solid var(--line);border-radius:.6rem;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.35rem">
+                            <div style="display:flex;gap:.6rem;align-items:center">
+                                {!! $chip($p['status'], $p['status_key']) !!}
+                                @if($p['type'])<span style="font-size:.72rem;color:var(--m)">{{ $p['type'] }}</span>@endif
+                                <span style="margin-left:auto;font-size:.68rem;color:var(--m)">{{ $fmt($p['submitted_at']) }}</span>
+                            </div>
+                            @if($p['worker'])<div class="ows-kv"><b>Submitter</b><span>{{ $p['worker'] }}</span></div>@endif
+                            @if($p['worker_note'])<div class="ows-kv"><b>Worker note</b><span>{{ $p['worker_note'] }}</span></div>@endif
+                            @if($p['customer_note'])<div class="ows-kv"><b>Customer note</b><span>{{ $p['customer_note'] }}</span></div>@endif
+                            @if($p['admin_note'])<div class="ows-kv"><b>Admin note</b><span>{{ $p['admin_note'] }}</span></div>@endif
+                        </div>
+                    @empty
+                        <div style="font-size:.78rem;color:var(--m)">No completion proof submitted yet.</div>
+                    @endforelse
+                </div>
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-document-text')Billing documents</div>
+                    @forelse($billing as $b)
+                        <div class="ows-kv"><b>{{ $b['number'] ?? '—' }}</b><span>{{ $b['type'] }} · {!! $chip($b['status'], $b['status_key']) !!} · {{ $money($b['total'], $b['currency'] ?? 'NOK') }}</span></div>
+                    @empty
+                        <div style="font-size:.78rem;color:var(--m)">No billing documents exist for this order yet.</div>
+                    @endforelse
+                </div>
+                <div style="font-size:.68rem;color:var(--m)">A unified document/evidence center with photo attachments is planned for a later stage. This view shows the real proof and billing records that exist today.</div>
+            </div>
+        @endif
+
+        {{-- ===== FINANCIALS ===== --}}
+        @if($tab === 'financials')
+            <div class="ows-panel">
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-banknotes')Latest quote breakdown</div>
+                        @if($financials['latest_quote'])
+                            @php $q = $financials['latest_quote']; @endphp
+                            <div class="ows-kv"><b>Quote number</b><span>{{ $q['number'] ?? '—' }}</span></div>
+                            <div class="ows-kv"><b>Status</b><span>{!! $chip($q['status'], $q['status_key']) !!}</span></div>
+                            @forelse($q['breakdown'] as $line)
+                                <div class="ows-break"><b>{{ $line['label'] ?? ($line['code'] ?? 'Line') }}</b><span>{{ $money($line['amount'] ?? 0, $q['currency'] ?? 'NOK') }}</span></div>
+                            @empty
+                                @if(!is_null($q['subtotal']))<div class="ows-break"><b>Subtotal</b><span>{{ $money($q['subtotal'], $q['currency']) }}</span></div>@endif
+                                @if((float)$q['fees_total'] > 0)<div class="ows-break"><b>Fees</b><span>{{ $money($q['fees_total'], $q['currency']) }}</span></div>@endif
+                                @if((float)$q['tax_total'] > 0)<div class="ows-break"><b>Tax</b><span>{{ $money($q['tax_total'], $q['currency']) }}</span></div>@endif
+                            @endforelse
+                            @if((float)($q['discounts_total'] ?? 0) > 0)<div class="ows-break"><b>Discounts</b><span>−{{ $money($q['discounts_total'], $q['currency']) }}</span></div>@endif
+                            <div class="ows-total"><b>Total</b><span>{{ $money($q['total'], $q['currency'] ?? 'NOK') }}</span></div>
+                            @if($q['expires_at'])<div style="font-size:.68rem;color:var(--m)">Expires {{ $fmt($q['expires_at']) }}</div>@endif
+                        @else
+                            <div style="font-size:.78rem;color:var(--m)">No price quote generated for this order.</div>
+                        @endif
+                    </div>
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-chart-bar')Order totals</div>
+                        <div class="ows-kv"><b>Estimated total</b><span>{{ $money($financials['estimated_total'], $financials['currency']) }}</span></div>
+                        <div class="ows-kv"><b>Final total</b><span>{{ $money($financials['final_total'], $financials['currency']) }}</span></div>
+                        <div class="ows-sec-t" style="margin-top:.5rem">Quote history</div>
+                        @forelse($financials['history'] as $h)
+                            <div class="ows-kv"><b>{{ $h['number'] ?? '—' }}</b><span>{{ $h['status'] }} · {{ $money($h['total'], $h['currency'] ?? 'NOK') }} · {{ $fmt($h['at']) }}</span></div>
+                        @empty
+                            <div style="font-size:.78rem;color:var(--m)">No quote history.</div>
+                        @endforelse
+                    </div>
+                </div>
+                <div style="font-size:.68rem;color:var(--m)">Unified financial breakdown across quotes, payments and settlements is a later stage. This view renders the real OrderPriceQuote breakdown as structured lines instead of raw JSON.</div>
+            </div>
+        @endif
+
+        {{-- ===== WORKER / DISPATCH ===== --}}
+        @if($tab === 'dispatch')
+            <div class="ows-panel">
+                @if($dispatch['stepper'])
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-map')Grocery lifecycle</div>
+                        <div class="ows-steps">
+                            @foreach($dispatch['stepper'] as $i => $st)
+                                <div class="ows-step {{ $st['complete'] ? 'done' : ($st['current'] ? 'current' : '') }}">
+                                    <span class="ows-step-b">@if($st['complete'])@svg('heroicon-m-check')@else{{ $i + 1 }}@endif</span>
+                                    <span class="ows-step-l">{{ $st['label'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-user')Assigned worker</div>
+                        @if($dispatch['assignment'])
+                            @php $as = $dispatch['assignment']; @endphp
+                            <div class="ows-kv"><b>Worker</b><span>{{ $as['worker'] ?? '—' }}</span></div>
+                            @if($as['worker_phone'])<div class="ows-kv"><b>Phone</b><span>{{ $as['worker_phone'] }}</span></div>@endif
+                            <div class="ows-kv"><b>Assignment status</b><span>{!! $chip($as['status'], $as['status_key']) !!}</span></div>
+                            @if($as['type'])<div class="ows-kv"><b>Type</b><span>{{ $as['type'] }}</span></div>@endif
+                            <div class="ows-kv"><b>Assigned at</b><span>{{ $fmt($as['assigned_at']) }}</span></div>
+                            <div class="ows-kv"><b>Accepted at</b><span>{{ $fmt($as['accepted_at']) }}</span></div>
+                            @if($as['notes'])<div class="ows-kv"><b>Notes</b><span>{{ $as['notes'] }}</span></div>@endif
+                        @else
+                            <div style="font-size:.78rem;color:var(--m)">Not assigned to any worker.</div>
+                        @endif
+                        <div class="ows-kv"><b>Real location pings</b><span>{{ $dispatch['ping_count'] }}</span></div>
+                    </div>
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-bolt')Dispatch events</div>
+                        @forelse($dispatch['events'] as $ev)
+                            <div class="ows-ev">
+                                <span class="ows-ev-dot"></span>
+                                <time>{{ $fmt($ev['at']) }}</time>
+                                <span style="min-width:0"><b style="color:var(--t)">{{ $ev['type'] }}</b>@if($ev['note'])<div style="color:var(--m);font-size:.7rem">{{ $ev['note'] }}</div>@endif</span>
+                            </div>
+                        @empty
+                            <div style="font-size:.78rem;color:var(--m)">No dispatch events recorded.</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+
+    {{-- ===== PREPARE MANUAL QUOTE MODAL ===== --}}
+    @if($showPrepare)
+        <div class="ows-modal" wire:click.self="closePrepare">
+            <div class="ows-glass ows-modal-c">
+                <div class="ows-modal-t">Prepare customer-facing manual quote</div>
+                <div class="ows-modal-d">Admin-only. This prepares a quote; it does not accept it for the customer and does not reserve payment.</div>
+                <div class="ows-row2">
+                    <div class="ows-field"><label>Currency</label><input type="text" maxlength="3" wire:model="prepareForm.currency"></div>
+                    <div class="ows-field"><label>Total quote amount</label><input type="number" step="0.01" min="0.01" wire:model="prepareForm.total"></div>
+                </div>
+                <div class="ows-row2">
+                    <div class="ows-field"><label>Service subtotal</label><input type="number" step="0.01" min="0" wire:model="prepareForm.subtotal"></div>
+                    <div class="ows-field"><label>Fees</label><input type="number" step="0.01" min="0" wire:model="prepareForm.fees_total"></div>
+                </div>
+                <div class="ows-row2">
+                    <div class="ows-field"><label>Tax</label><input type="number" step="0.01" min="0" wire:model="prepareForm.tax_total"></div>
+                    <div class="ows-field"><label>Quote expires at</label><input type="datetime-local" wire:model="prepareForm.expires_at"></div>
+                </div>
+                <div class="ows-field"><label>Customer-facing quote note</label><textarea wire:model="prepareForm.customer_note" placeholder="Visible in later customer quote review. Payment is not reserved yet."></textarea></div>
+                <div class="ows-row2">
+                    <div class="ows-field"><label>Included</label><textarea wire:model="prepareForm.included"></textarea></div>
+                    <div class="ows-field"><label>Excluded / conditions</label><textarea wire:model="prepareForm.excluded"></textarea></div>
+                </div>
+                <div class="ows-field"><label>Internal admin note</label><textarea wire:model="prepareForm.internal_note"></textarea></div>
+                <div class="ows-modal-f">
+                    <button type="button" class="ows-btn" style="--h:#94a3b8" wire:click="closePrepare">Cancel</button>
+                    <button type="button" class="ows-btn solid" wire:click="submitPrepare" wire:loading.attr="disabled">Prepare quote</button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>
+</x-filament-panels::page>
