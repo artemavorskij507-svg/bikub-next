@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,7 +23,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'phone', 'communication_preferences'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
-class User extends Authenticatable implements FilamentUser, PasskeyUser
+class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable;
@@ -41,6 +41,11 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser
             'communication_preferences' => 'array',
             'password' => 'hashed',
         ];
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify((new \App\Notifications\CustomerVerifyEmail())->locale(in_array($this->preferred_locale, ['ru', 'nb', 'en', 'uk'], true) ? $this->preferred_locale : 'nb'));
     }
 
     public function workerProfile(): HasOne { return $this->hasOne(WorkerProfile::class); }

@@ -117,7 +117,19 @@ class ManualQuoteService
                 'created_at' => now(),
             ]);
 
-            DB::afterCommit(fn () => $order->customer?->notify(new \App\Notifications\Orders\QuoteReady($order)));
+            DB::afterCommit(function () use ($order, $quote): void {
+                $customer = $order->customer;
+                if (! $customer) return;
+                $customer->notify(new \App\Notifications\Orders\QuoteReady($order));
+                app(\App\Services\Messaging\CustomerTransactionalMessaging::class)->dispatch(
+                    $customer,
+                    'quote_ready',
+                    ['order_number' => $order->order_number, 'url' => '/account/orders/'.$order->id],
+                    false,
+                    false,
+                    'quote-ready:'.$quote->id,
+                );
+            });
 
             return $quote->refresh();
         });

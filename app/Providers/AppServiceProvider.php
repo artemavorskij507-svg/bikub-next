@@ -7,6 +7,8 @@ use App\Listeners\AttachReferralOnRegistration;
 use App\Services\Finance\DisabledPaymentProvider;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
+use App\Listeners\DispatchCustomerTransactionalMessage;
+use App\Models\SupportMessage;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,5 +27,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(Registered::class, AttachReferralOnRegistration::class);
+        Event::listen(\Illuminate\Auth\Events\Verified::class, [DispatchCustomerTransactionalMessage::class, 'verified']);
+        Event::listen(\Laravel\Fortify\Events\TwoFactorAuthenticationEnabled::class, [DispatchCustomerTransactionalMessage::class, 'twoFactorEnabled']);
+        Event::listen(\Laravel\Fortify\Events\TwoFactorAuthenticationDisabled::class, [DispatchCustomerTransactionalMessage::class, 'twoFactorDisabled']);
+        Event::listen(\Laravel\Passkeys\Events\PasskeyRegistered::class, [DispatchCustomerTransactionalMessage::class, 'passkeyAdded']);
+        Event::listen(\Laravel\Passkeys\Events\PasskeyDeleted::class, [DispatchCustomerTransactionalMessage::class, 'passkeyRemoved']);
+        Event::listen(\App\Events\Orders\OrderStatusChanged::class, [DispatchCustomerTransactionalMessage::class, 'orderStatus']);
+        SupportMessage::created(
+            fn (SupportMessage $message) => app(DispatchCustomerTransactionalMessage::class)->supportReply($message),
+        );
     }
 }
