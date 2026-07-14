@@ -73,6 +73,17 @@ class AccountSupportController extends Controller
             'author_type' => 'customer',
         ], $request->user());
 
+        if ($request->wantsJson()) {
+            return response()->json(['data' => [
+                'id' => $ticket->id,
+                'number' => $ticket->ticket_number,
+                'subject' => $ticket->subject,
+                'status' => $ticket->status,
+                'canReply' => true,
+                'href' => route('account.app', ['customerOsPath' => 'support/'.$ticket->id]),
+            ]], 201);
+        }
+
         return redirect()->route('account.support.show', $ticket);
     }
 
@@ -97,19 +108,35 @@ class AccountSupportController extends Controller
     ) {
         $this->authorizeCustomerTicket($request, $ticket, $ownership);
         abort_unless(
-            in_array($ticket->status, self::CUSTOMER_REPLYABLE_STATUSES, true),
+            self::customerCanReply($ticket),
             422,
             'This ticket is not accepting replies.',
         );
         $data = $request->validate(['body' => 'required|string|max:10000']);
-        $service->addMessage($ticket, [
+        $message = $service->addMessage($ticket, [
             ...$data,
             'message_type' => 'public_reply',
             'visibility' => 'customer_visible',
             'author_type' => 'customer',
         ], $request->user());
 
+        if ($request->wantsJson()) {
+            return response()->json(['data' => [
+                'id' => $message->id,
+                'body' => $message->body,
+                'author' => 'customer',
+                'createdAt' => $message->created_at?->toIso8601String(),
+                'canReply' => true,
+                'href' => route('account.app', ['customerOsPath' => 'support/'.$ticket->id]),
+            ]]);
+        }
+
         return back();
+    }
+
+    public static function customerCanReply(SupportTicket $ticket): bool
+    {
+        return in_array($ticket->status, self::CUSTOMER_REPLYABLE_STATUSES, true);
     }
 
     private function authorizeCustomerTicket(

@@ -122,7 +122,7 @@ final class CustomerOsController extends Controller
             'summary' => $ticket->summary,
             'category' => $ticket->category,
             'orderId' => $ticket->order_id,
-            'canReply' => in_array($ticket->status, ['open', 'in_progress', 'pending_customer', 'pending_worker', 'pending_internal', 'escalated'], true),
+            'canReply' => AccountSupportController::customerCanReply($ticket),
             'messages' => $ticket->messages->map(fn ($message) => [
                 'id' => $message->id,
                 'body' => $message->body,

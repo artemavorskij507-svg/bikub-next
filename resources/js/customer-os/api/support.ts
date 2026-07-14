@@ -1,0 +1,10 @@
+import{api,jsonBody}from'./client';
+export type SupportTicketSummary={id:number;number:string;subject:string;status:string;updatedAt?:string|null};
+export type SupportMessage={id:number;body:string;author:string;createdAt?:string|null};
+export type SupportTicketDetail=SupportTicketSummary&{summary?:string;category?:string;orderId?:number|null;canReply:boolean;messages:SupportMessage[]};
+export type CreateSupportInput={subject:string;summary:string;category:'order_issue'|'delivery_issue'|'payment_issue'|'customer_question'|'account_access'|'other';order_id?:number};
+export type CreatedSupportTicket={id:number;number:string;subject:string;status:string;canReply:boolean;href:string};
+export const getSupportTickets=()=>api<SupportTicketSummary[]>('/account/api/support');
+export const getSupportTicket=(id:string)=>api<SupportTicketDetail>('/account/api/support/'+encodeURIComponent(id));
+export const createSupportTicket=(input:CreateSupportInput)=>api<CreatedSupportTicket>('/account/api/support',{method:'POST',body:jsonBody(input)});
+export const replyToSupportTicket=(id:string,body:string)=>api<SupportMessage>('/account/api/support/'+encodeURIComponent(id)+'/reply',{method:'POST',body:jsonBody({body})});

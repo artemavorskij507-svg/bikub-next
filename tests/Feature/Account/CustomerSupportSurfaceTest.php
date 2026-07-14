@@ -28,5 +28,9 @@ final class CustomerSupportSurfaceTest extends TestCase
         self::assertStringContainsString("'orders' => \$orders", $controller);
         self::assertStringContainsString("422", $controller);
         self::assertStringContainsString("404", $controller);
+        self::assertStringContainsString("wantsJson()", $controller);
+        self::assertStringContainsString("response()->json", $controller);
+        self::assertStringContainsString("'canReply'", $controller);
+        self::assertStringContainsString("'href' => route('account.app'", $controller);
     }
 }
