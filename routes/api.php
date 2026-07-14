@@ -13,3 +13,16 @@ Route::get('/catalog/products', \App\Http\Controllers\Api\CatalogProductsControl
 
 // E2: Grocery cart checkout
 Route::post('/delivery/grocery/checkout', [App\Http\Controllers\Api\GroceryCheckoutController::class, 'store'])->middleware('throttle:20,1')->name('api.delivery.grocery.checkout');
+
+// Stage 5 (TREK pattern adoption) — read-only MCP gateway. Deny-by-default:
+// EnsureMcpGatewayEnabled aborts 404 unless MCP_GATEWAY_ENABLED=true, and
+// every action additionally requires the mcp:read Sanctum token ability plus
+// the same OrderPolicy the admin UI already enforces. No Tools/write routes
+// exist here — Resources (read-only) only, matching TREK's own confirmed
+// Resources/Tools separation.
+Route::prefix('mcp')
+    ->middleware(\App\Http\Middleware\EnsureMcpGatewayEnabled::class)
+    ->group(function () {
+        Route::get('/manifest', [\App\Http\Controllers\Mcp\McpGatewayController::class, 'manifest'])->name('api.mcp.manifest');
+        Route::get('/resources/orders/{order}', [\App\Http\Controllers\Mcp\McpGatewayController::class, 'showOrder'])->name('api.mcp.resources.orders.show');
+    });

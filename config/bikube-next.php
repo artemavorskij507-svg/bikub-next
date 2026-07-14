@@ -103,4 +103,12 @@ return [
         'personal-task.concierge',
         'classifieds.delivery',
     ],
+
+    // MCP read-only gateway (Stage 5, TREK pattern adoption). Deny-by-default:
+    // disabled unless MCP_GATEWAY_ENABLED=true is explicitly set in .env,
+    // mirroring the confirmed TREK behaviour of a a 404 on /mcp until an
+    // operator enables it. No write tools exist behind this flag - resources
+    // (read-only) only.
+    'mcp_gateway_enabled' => (bool) env('MCP_GATEWAY_ENABLED', false),
+    'mcp_read_token_ability' => 'mcp:read',
 ];
