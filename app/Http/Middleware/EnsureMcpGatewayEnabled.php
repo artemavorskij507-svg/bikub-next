@@ -25,7 +25,7 @@ class EnsureMcpGatewayEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless((bool) config("bikube-next.mcp_gateway_enabled"), 404);
+        abort_unless((bool) config('bikube-next.mcp_gateway_enabled'), 404);
 
         $plainTextToken = $request->bearerToken();
         abort_if(blank($plainTextToken), 401);
@@ -35,6 +35,12 @@ class EnsureMcpGatewayEnabled
             $accessToken && (! $accessToken->expires_at || ! $accessToken->expires_at->isPast()) && $accessToken->tokenable,
             401
         );
+
+        // Sanctum's own guard stamps last_used_at on every authenticated
+        // request; our manual lookup bypasses that guard entirely, so we
+        // replicate the stamp here - otherwise a CLI-issued token would have
+        // no audit trail of whether/when it's actually being used.
+        $accessToken->forceFill(['last_used_at' => now()])->save();
 
         $request->setUserResolver(fn () => $accessToken->tokenable->withAccessToken($accessToken));
 

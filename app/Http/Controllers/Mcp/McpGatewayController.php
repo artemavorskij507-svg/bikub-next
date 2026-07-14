@@ -22,28 +22,35 @@ class McpGatewayController extends Controller
 {
     public function manifest(Request $request): array
     {
+        $this->authorizeMcpRead($request);
+
         return [
-            "protocol" => "bikube-mcp-read-only-v1",
-            "resources" => [
+            'protocol' => 'bikube-mcp-read-only-v1',
+            'resources' => [
                 [
-                    "name" => "order",
-                    "uri_template" => "/mcp/resources/orders/{order}",
-                    "description" => "Server-authoritative order lifecycle truth (OrderTruth). No PII.",
+                    'name' => 'order',
+                    'uri_template' => '/mcp/resources/orders/{order}',
+                    'description' => 'Server-authoritative order lifecycle truth (OrderTruth). No PII.',
                 ],
             ],
-            "tools" => [],
+            'tools' => [],
         ];
     }
 
     public function showOrder(Request $request, Order $order): array
     {
-        abort_unless($request->user()?->tokenCan(config("bikube-next.mcp_read_token_ability")) ?? false, 403);
-        abort_unless($request->user()->can("view", $order), 403);
+        $this->authorizeMcpRead($request);
+        abort_unless($request->user()->can('view', $order), 403);
 
         return [
-            "resource" => "order",
-            "order_number" => $order->order_number,
-            "data" => OrderTruth::for($order)->toArray(),
+            'resource' => 'order',
+            'order_number' => $order->order_number,
+            'data' => OrderTruth::for($order)->toArray(),
         ];
+    }
+
+    private function authorizeMcpRead(Request $request): void
+    {
+        abort_unless($request->user()?->tokenCan(config('bikube-next.mcp_read_token_ability')) ?? false, 403);
     }
 }

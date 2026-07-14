@@ -101,7 +101,7 @@ class OrderTruth
 
     public function proofStatus(): string
     {
-        return $this->order->completionProofs()->latest()->first()?->status ?? 'not_submitted';
+        return $this->order->completionProofs->sortByDesc('created_at')->first()?->status ?? 'not_submitted';
     }
 
     public function isGrocery(): bool

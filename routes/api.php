@@ -21,7 +21,7 @@ Route::post('/delivery/grocery/checkout', [App\Http\Controllers\Api\GroceryCheck
 // exist here — Resources (read-only) only, matching TREK's own confirmed
 // Resources/Tools separation.
 Route::prefix('mcp')
-    ->middleware(\App\Http\Middleware\EnsureMcpGatewayEnabled::class)
+    ->middleware([\App\Http\Middleware\EnsureMcpGatewayEnabled::class, 'throttle:60,1'])
     ->group(function () {
         Route::get('/manifest', [\App\Http\Controllers\Mcp\McpGatewayController::class, 'manifest'])->name('api.mcp.manifest');
         Route::get('/resources/orders/{order}', [\App\Http\Controllers\Mcp\McpGatewayController::class, 'showOrder'])->name('api.mcp.resources.orders.show');
