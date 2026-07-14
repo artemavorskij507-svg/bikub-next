@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\BillingDocument;
+use App\Models\CustomerSecurityEvent;
+use App\Models\CustomerSession;
 use App\Models\Order;
 use App\Models\SupportTicket;
 use App\Services\Account\CustomerOwnershipService;
@@ -45,9 +47,10 @@ final class CustomerOsController extends Controller
                 'phoneChange' => false,
                 'emailChange' => false,
                 'twoFactor' => false,
-                'sessionManagement' => false,
+                'sessionManagement' => true,
             ],
             'locales' => array_keys(config('bikube_locales.supported', [])),
+            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'subscribed' => $user->pushSubscriptions()->exists()],
         ]);
     }
 
@@ -164,13 +167,13 @@ final class CustomerOsController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'emailVerified' => ! is_null($user->email_verified_at),
-            'phone' => null,
-            'phoneVerified' => false,
+            'phone' => $user->phone,
+            'phoneVerified' => ! is_null($user->phone_verified_at),
             'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
             'memberSince' => optional($user->created_at)->toIso8601String(),
             'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),
-            'editable' => ['name' => true, 'email' => false, 'phone' => false],
-            'unavailable' => ['avatar_upload', 'phone_verification', 'data_export', 'account_deletion'],
+            'editable' => ['name' => true, 'email' => false, 'phone' => true],
+            'unavailable' => ['avatar_upload', 'data_export', 'account_deletion'],
         ]);
     }
 
@@ -181,23 +184,50 @@ final class CustomerOsController extends Controller
                 ?? $request->session()->get('bikube_locale')
                 ?? app()->getLocale(),
             'locales' => config('bikube_locales.supported', []),
+            'preferences' => $request->user()->communication_preferences ?? ['email' => true, 'sms' => false, 'push' => false, 'marketing' => false],
+            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'subscribed' => $request->user()->pushSubscriptions()->exists()],
             'editable' => ['locale' => true],
-            'unavailable' => ['push', 'sms', 'marketing', 'location', 'appearance', 'sound'],
+            'unavailable' => ['location', 'appearance', 'sound'],
         ]);
     }
 
     public function security(Request $request): JsonResponse
     {
+        $user = $request->user();
+
         return $this->data([
-            'emailVerified' => ! is_null($request->user()?->email_verified_at),
+            'emailVerified' => ! is_null($user?->email_verified_at),
             'passwordChange' => true,
-            'twoFactor' => false,
-            'passkeys' => false,
-            'sessionManagement' => false,
-            'loginHistory' => false,
+            'twoFactor' => [
+                'enabled' => ! is_null($user?->two_factor_secret),
+                'confirmed' => ! is_null($user?->two_factor_confirmed_at),
+            ],
+            'passkeys' => $user->passkeys()->latest()->get()->map(fn ($passkey) => [
+                'id' => $passkey->id,
+                'name' => $passkey->name,
+                'authenticator' => $passkey->authenticator,
+                'lastUsedAt' => optional($passkey->last_used_at)->toIso8601String(),
+                'createdAt' => optional($passkey->created_at)->toIso8601String(),
+            ])->values(),
+            'sessionManagement' => true,
+            'sessions' => $this->safeSessions($request),
+            'loginHistory' => true,
+            'history' => CustomerSecurityEvent::query()->where('user_id', $user->id)->latest()->limit(30)->get()->map(fn ($event) => ['type' => $event->type, 'device' => $event->device, 'location' => null, 'createdAt' => optional($event->created_at)->toIso8601String()])->values(),
             'dataExport' => false,
             'accountDeletion' => false,
         ]);
+    }
+
+    private function safeSessions(Request $request)
+    {
+        $current = hash('sha256', $request->session()->getId());
+        return CustomerSession::query()->where('user_id', $request->user()->id)->whereNull('revoked_at')->latest('last_activity_at')->get()->map(fn ($session) => [
+            'id' => $session->public_id,
+            'device' => CustomerSecurityEvent::deviceLabel((string) $session->user_agent),
+            'location' => null,
+            'lastActiveAt' => optional($session->last_activity_at)->toIso8601String(),
+            'current' => hash_equals($current, $session->session_id_hash),
+        ])->values();
     }
 
     public function rewards(Request $request): JsonResponse

@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/css/customer-os.css',
                 'resources/js/customer-os/main.tsx',
+                'resources/js/passkey-login.ts',
             ],
             refresh: true,
             fonts: [bunny('Instrument Sans', { weights: [400, 500, 600] })],

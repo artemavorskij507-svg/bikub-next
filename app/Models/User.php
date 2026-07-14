@@ -11,17 +11,21 @@ use App\Models\Traits\HasRewardStorePartners;
 use App\Models\Traits\HasLoyaltyBalance;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Laravel\Fortify\TwoFactorAuthenticatable;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+#[Fillable(['name', 'email', 'password', 'phone', 'communication_preferences'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+class User extends Authenticatable implements FilamentUser, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, HasRewardStorePartners, HasLoyaltyBalance;
+    use HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable;
 
     /**
      * Get the attributes that should be cast.
@@ -32,6 +36,8 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
+            'communication_preferences' => 'array',
             'password' => 'hashed',
         ];
     }

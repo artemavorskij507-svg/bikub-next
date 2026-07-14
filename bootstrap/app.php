@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\SetBikubeLocale::class,
             \App\Http\Middleware\TranslateAdminUi::class,
+            \App\Http\Middleware\RegisterCustomerSession::class,
         ]);
         $middleware->alias([
             'approved.worker' => \App\Http\Middleware\EnsureApprovedWorker::class,

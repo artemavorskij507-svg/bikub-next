@@ -1,0 +1,4 @@
+<?php
+namespace App\Http\Middleware;
+use App\Models\CustomerSecurityEvent; use App\Models\CustomerSession; use Closure; use Illuminate\Http\Request; use Illuminate\Support\Str; use Symfony\Component\HttpFoundation\Response;
+class RegisterCustomerSession { public function handle(Request $request,Closure $next):Response { $response=$next($request); if (!$request->user() || !$request->hasSession() || !$request->is('account*')) return $response; $hash=hash('sha256',$request->session()->getId()); $row=CustomerSession::query()->firstOrNew(['session_id_hash'=>$hash]); $new=!$row->exists; $row->fill(['user_id'=>$request->user()->id,'public_id'=>$row->public_id ?: (string) Str::uuid(),'ip_address'=>$request->ip(),'user_agent'=>mb_substr((string)$request->userAgent(),0,1000),'last_activity_at'=>now(),'revoked_at'=>null])->save(); if($new) CustomerSecurityEvent::record($request->user(),'session_started',$request); return $response; } }

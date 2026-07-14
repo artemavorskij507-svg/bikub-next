@@ -7,7 +7,7 @@
     <p>Continue to your account or worker cockpit. Admin users can use the Admin OS login.</p>
     <form method="POST" action="{{ route('login.store') }}" class="shell-form">
         @csrf
-        <label>Email<input name="email" type="email" value="{{ old('email') }}" required autocomplete="email" autofocus></label>
+        <label>Email<input name="email" type="email" value="{{ old('email') }}" required autocomplete="email webauthn" autofocus></label>
         <label>Password
             <span class="shell-pw">
                 <input name="password" type="password" required autocomplete="current-password" id="login-password">
@@ -19,8 +19,13 @@
         <label class="shell-check"><input name="remember" type="checkbox"> Keep me signed in</label>
         @if($errors->any())<p class="shell-error" role="alert">{{ $errors->first() }}</p>@endif
         <button type="submit">Sign in</button>
+        <button type="button" class="shell-secondary" data-passkey-login hidden>Sign in with a passkey</button>
+        <p class="shell-error" role="alert" data-passkey-error></p>
     </form>
     <a class="shell-secondary" href="{{ route('filament.admin.auth.login') }}">Admin OS sign in</a>
 </section>
 @include('auth.partials.password-toggle-script')
+@push('scripts')
+    @vite('resources/js/passkey-login.ts')
+@endpush
 @endsection

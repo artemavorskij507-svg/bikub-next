@@ -18,7 +18,10 @@ use App\Http\Controllers\AccountBillingController;
 use App\Http\Controllers\AccountProfileController;
 use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AccountSecurityController;
+use App\Http\Controllers\AccountPushSubscriptionController;
+use App\Http\Controllers\AccountSessionController;
 use App\Http\Controllers\AccountNotificationController;
+use App\Http\Controllers\CustomerPhoneVerificationController;
 use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\AccountManualQuoteController;
 use App\Http\Controllers\AccountManualQuotePaymentController;
@@ -137,7 +140,7 @@ Route::middleware('auth')->prefix('partner')->name('partner.')->group(function (
 
 // One authenticated Customer OS application. All GET /account UI paths resolve to this root;
 // Laravel remains authoritative for API data and the mutation routes below.
-Route::middleware('auth')->prefix('account')->name('account.')->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::class])->prefix('account')->name('account.')->group(function () {
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/bootstrap', [CustomerOsController::class, 'bootstrap'])->name('bootstrap');
         Route::get('/dashboard', [CustomerOsController::class, 'dashboard'])->name('dashboard');
@@ -152,10 +155,17 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
         Route::get('/settings', [CustomerOsController::class, 'settings'])->name('settings.show');
         Route::patch('/settings', [AccountSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.update');
         Route::get('/security', [CustomerOsController::class, 'security'])->name('security.show');
+        Route::post('/push-subscriptions', [AccountPushSubscriptionController::class, 'store'])->middleware('throttle:10,1')->name('push-subscriptions.store');
+        Route::delete('/push-subscriptions', [AccountPushSubscriptionController::class, 'destroy'])->middleware('throttle:10,1')->name('push-subscriptions.destroy');
+        Route::post('/push-subscriptions/test', [AccountPushSubscriptionController::class, 'test'])->middleware('throttle:3,10')->name('push-subscriptions.test');
+        Route::delete('/security/sessions/{session}', [AccountSessionController::class, 'destroy'])->middleware('throttle:5,1')->name('security.sessions.destroy');
+        Route::delete('/security/sessions', [AccountSessionController::class, 'destroyOthers'])->middleware('throttle:5,1')->name('security.sessions.destroy-others');
         Route::get('/rewards', [CustomerOsController::class, 'rewards'])->name('rewards.show');
         Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
         Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->whereNumber('ticket')->name('support.reply');
         Route::patch('/profile', [AccountProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
+        Route::post('/profile/phone/request', [CustomerPhoneVerificationController::class, 'request'])->middleware('throttle:3,10')->name('profile.phone.request');
+        Route::post('/profile/phone/confirm', [CustomerPhoneVerificationController::class, 'confirm'])->middleware('throttle:5,10')->name('profile.phone.confirm');
         Route::put('/security/password', [AccountSecurityController::class, 'updatePassword'])->middleware('throttle:5,1')->name('security.password.update');
         Route::post('/notifications/{notification}/read', [AccountNotificationController::class, 'markRead'])->name('notifications.read');
         Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
