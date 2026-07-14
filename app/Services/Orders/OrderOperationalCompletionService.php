@@ -3,9 +3,11 @@
 namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
+use App\Events\Orders\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\OrderCompletionProof;
 use App\Models\User;
+use App\Notifications\Orders\OrderCompleted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -79,6 +81,14 @@ final class OrderOperationalCompletionService
                 'actor_id' => $actor->id,
                 'payload' => ['completion_proof_id' => $proof->id, 'actor_context' => $workerContext ? 'worker' : 'admin'],
             ]);
+
+            // This service writes the Completed transition directly (not via
+            // OrderEngine::recordEvent), so it fans out the same versioned
+            // realtime event + customer notification here — after commit only.
+            DB::afterCommit(function () use ($lockedOrder, $from): void {
+                event(OrderStatusChanged::fromOrder($lockedOrder, $from, OrderStatus::Completed->value));
+                $lockedOrder->customer?->notify(new OrderCompleted($lockedOrder));
+            });
 
             return $lockedOrder->refresh();
         });

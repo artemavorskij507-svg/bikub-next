@@ -4,9 +4,11 @@ namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Events\Orders\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\ServiceScenario;
+use App\Notifications\Orders\OrderSubmitted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -35,7 +37,13 @@ class OrderEngine
         });
     }
 
-    public function submit(Order $order): Order { return $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]); }
+    public function submit(Order $order): Order
+    {
+        $submitted = $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]);
+        $submitted->customer?->notify(new OrderSubmitted($submitted));
+
+        return $submitted;
+    }
     public function cancel(Order $order, ?string $reason): Order
     {
         return DB::transaction(function () use ($order, $reason): Order {
@@ -68,7 +76,17 @@ class OrderEngine
 
     public function recordEvent(Order $order, string $eventType, array $payload = [], ?string $from = null, ?string $to = null, ?string $note = null): OrderEvent
     {
-        return $order->events()->create(['event_type' => $eventType, 'from_status' => $from, 'to_status' => $to, 'payload' => $payload ?: null, 'note' => $note, 'actor_type' => auth()->check() ? get_class(auth()->user()) : null, 'actor_id' => auth()->id()]);
+        $event = $order->events()->create(['event_type' => $eventType, 'from_status' => $from, 'to_status' => $to, 'payload' => $payload ?: null, 'note' => $note, 'actor_type' => auth()->check() ? get_class(auth()->user()) : null, 'actor_id' => auth()->id()]);
+
+        // Single realtime choke point: any recorded operational-status change
+        // (submit/accept/start/cancel all route here via transition()/cancel())
+        // fans out a small, versioned broadcast. Non-status audit rows (from/to
+        // null, or unchanged) do not broadcast.
+        if ($from !== null && $to !== null && $from !== $to) {
+            event(OrderStatusChanged::fromOrder($order, $from, $to));
+        }
+
+        return $event;
     }
 
     private function transition(Order $order, OrderStatus $next, string $event, array $attributes = [], ?string $note = null): Order
