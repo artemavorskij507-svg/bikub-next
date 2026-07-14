@@ -144,13 +144,16 @@ final class CustomerOsController extends Controller
         return $this->data([
             'items' => $items->getCollection()->map(fn ($notification) => [
                 'id' => $notification->id,
-                'title' => data_get($notification->data, 'customer_title', 'Account update'),
-                'body' => data_get($notification->data, 'customer_body', 'There is an update in your customer account.'),
+                'title' => data_get($notification->data, 'customer_title'),
+                'body' => data_get($notification->data, 'customer_body'),
+                'legacyFallback' => ! data_get($notification->data, 'customer_title') || ! data_get($notification->data, 'customer_body'),
+                'category' => in_array(data_get($notification->data, 'category'), ['order', 'support', 'account'], true) ? data_get($notification->data, 'category') : 'account',
                 'href' => $this->safeNotificationHref(data_get($notification->data, 'customer_href')),
                 'readAt' => optional($notification->read_at)->toIso8601String(),
                 'createdAt' => optional($notification->created_at)->toIso8601String(),
             ])->values(),
             'nextPage' => $items->hasMorePages() ? $items->currentPage() + 1 : null,
+            'unreadCount' => $request->user()->unreadNotifications()->count(),
         ]);
     }
 
@@ -174,18 +177,24 @@ final class CustomerOsController extends Controller
     public function settings(Request $request): JsonResponse
     {
         return $this->data([
-            'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
+            'locale' => $request->user()?->preferred_locale
+                ?? $request->session()->get('bikube_locale')
+                ?? app()->getLocale(),
             'locales' => config('bikube_locales.supported', []),
-            'notifications' => ['email' => false, 'push' => false, 'sms' => false],
+            'editable' => ['locale' => true],
+            'unavailable' => ['push', 'sms', 'marketing', 'location', 'appearance', 'sound'],
         ]);
     }
 
     public function security(Request $request): JsonResponse
     {
         return $this->data([
+            'emailVerified' => ! is_null($request->user()?->email_verified_at),
             'passwordChange' => true,
             'twoFactor' => false,
+            'passkeys' => false,
             'sessionManagement' => false,
+            'loginHistory' => false,
             'dataExport' => false,
             'accountDeletion' => false,
         ]);
@@ -228,6 +237,7 @@ final class CustomerOsController extends Controller
             'id' => $order->id,
             'number' => $order->order_number,
             'scenario' => $order->scenario?->title ?? $order->service_scenario_key ?? 'Order',
+            'scenarioKey' => $order->service_scenario_key ?? $order->scenario?->slug,
             'status' => $order->status->value,
             'paymentStatus' => $order->payment_status?->value,
             'total' => (string) ($order->final_total ?? $order->estimated_total ?? ''),
@@ -244,7 +254,7 @@ final class CustomerOsController extends Controller
 
     private function documentSummary(BillingDocument $document): array
     {
-        return ['id' => $document->id, 'number' => $document->document_number, 'status' => $document->status, 'total' => (string) $document->total_amount, 'currency' => $document->currency, 'issuedAt' => optional($document->issued_at)->toIso8601String(), 'orderNumber' => $document->order?->order_number];
+        return ['id' => $document->id, 'number' => $document->document_number, 'type' => 'billing', 'status' => $document->status, 'total' => (string) $document->total_amount, 'currency' => $document->currency, 'issuedAt' => optional($document->issued_at)->toIso8601String(), 'orderNumber' => $document->order?->order_number];
     }
 
     private function rewardCapabilities(): array

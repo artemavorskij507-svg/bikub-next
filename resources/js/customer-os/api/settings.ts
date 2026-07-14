@@ -1,0 +1,1 @@
+import{api,jsonBody}from'./client';export type Settings={locale:string;locales:Record<string,string>;editable:{locale:boolean};unavailable:string[]};export const getSettings=()=>api<Settings>('/account/api/settings');export const updateSettings=(locale:string)=>api<Settings>('/account/api/settings',{method:'PATCH',body:jsonBody({locale})});

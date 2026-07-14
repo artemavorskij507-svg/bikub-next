@@ -150,6 +150,7 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
         Route::get('/notifications', [CustomerOsController::class, 'notifications'])->name('notifications.index');
         Route::get('/profile', [CustomerOsController::class, 'profile'])->name('profile.show');
         Route::get('/settings', [CustomerOsController::class, 'settings'])->name('settings.show');
+        Route::patch('/settings', [AccountSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.update');
         Route::get('/security', [CustomerOsController::class, 'security'])->name('security.show');
         Route::get('/rewards', [CustomerOsController::class, 'rewards'])->name('rewards.show');
         Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
