@@ -167,6 +167,7 @@ class SupportCenter extends Page
             'visibility' => $visibility,
         ], auth()->user());
         $this->messageBody = '';
+        $this->dispatch('support-message-sent');
         Notification::make()->title($this->composerMode === 'internal' ? 'Internal note added' : 'Reply recorded')->success()->send();
     }
 

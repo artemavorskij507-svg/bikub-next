@@ -19,6 +19,23 @@ final class CustomerSupportSurfaceTest extends TestCase
         self::assertStringContainsString('$orders', $create);
     }
 
+    public function test_support_surfaces_refresh_conversations_and_offer_explicit_sound_controls(): void
+    {
+        $thread = file_get_contents(resource_path('js/customer-os/pages/SupportThreadPage.tsx'));
+        self::assertStringContainsString('SUPPORT_POLL_MS', $thread);
+        self::assertStringContainsString('document.visibilityState', $thread);
+        self::assertStringContainsString('playReceive', $thread);
+        self::assertStringContainsString('playSend', $thread);
+
+        $admin = file_get_contents(resource_path('views/filament/pages/support-center.blade.php'));
+        self::assertStringContainsString('wire:poll.5s', $admin);
+        self::assertStringContainsString('support-sound-toggle', $admin);
+        self::assertStringNotContainsString('location.reload()', $admin);
+
+        $page = file_get_contents(app_path('Filament/Pages/SupportCenter.php'));
+        self::assertStringContainsString("dispatch('support-message-sent')", $page);
+    }
+
     public function test_support_controller_only_offers_owned_orders_and_keeps_privacy_guards(): void
     {
         $controller = file_get_contents(app_path('Http/Controllers/AccountSupportController.php'));
