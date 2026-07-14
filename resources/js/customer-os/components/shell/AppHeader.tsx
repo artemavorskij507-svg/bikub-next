@@ -1,0 +1,1 @@
+import{navigate,paths}from'../../app/routes';import{t}from'../../i18n';export function AppHeader(){return <header className='cos-mobile-head'><button className='cos-brand' onClick={()=>navigate(paths.dashboard)}><span>B</span>BiKuBe</button><button onClick={()=>navigate(paths.notifications)} aria-label={t('nav.notifications')}>◌</button></header>}

@@ -1,0 +1,1 @@
+import{useEffect,useState}from'react';import{matchRoute,type Route}from'./routes';export function useCustomerRouter():Route{const[route,setRoute]=useState(matchRoute);useEffect(()=>{const update=()=>setRoute(matchRoute());addEventListener('popstate',update);return()=>removeEventListener('popstate',update)},[]);return route}

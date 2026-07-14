@@ -1,0 +1,1 @@
+import{ReadSurfacePage}from'./ReadSurfacePage';import{t}from'../i18n';export function SupportThreadPage({ticketId}:{ticketId:string}){return <ReadSurfacePage title={t('support.title')} endpoint={'/account/api/support/'+ticketId}/>}

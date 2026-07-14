@@ -1,0 +1,1 @@
+import type{ReactNode}from'react';import{t}from'../../i18n';export function EmptyState({title=t('empty'),body,action}:{title?:string;body?:string;action?:ReactNode}){return <div className='cos-empty'><div className='cos-empty-orb'/><h3>{title}</h3>{body&&<p>{body}</p>}{action}</div>}

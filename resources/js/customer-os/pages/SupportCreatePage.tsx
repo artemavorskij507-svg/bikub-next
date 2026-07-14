@@ -1,0 +1,1 @@
+import{PageHeader}from'../components/shared/PageHeader';import{Surface}from'../components/shared/Surface';import{t}from'../i18n';export function SupportCreatePage(){return <div className='cos-stack'><PageHeader title={t('support.title')}/><Surface><p>{t('readonly.title')}</p></Surface></div>}

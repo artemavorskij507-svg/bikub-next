@@ -1,0 +1,1 @@
+import{useCallback,useEffect,useState}from'react';export function useAsync<T>(loader:()=>Promise<T>,deps:unknown[]=[]){const[data,setData]=useState<T>();const[error,setError]=useState(false);const load=useCallback(()=>{setError(false);setData(undefined);loader().then(setData).catch(()=>setError(true))},deps);useEffect(load,[load]);return{data,error,retry:load}}

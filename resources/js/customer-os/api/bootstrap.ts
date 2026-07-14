@@ -1,0 +1,1 @@
+import{api}from'./client';import type{Bootstrap}from'../types/api';export const getBootstrap=()=>api<Bootstrap>('/account/api/bootstrap');

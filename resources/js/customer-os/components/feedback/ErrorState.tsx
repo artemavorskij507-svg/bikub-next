@@ -1,0 +1,1 @@
+import{t}from'../../i18n';export function ErrorState({retry}:{retry:()=>void}){return <section className='cos-state' role='alert'><h1>{t('error.title')}</h1><p>{t('error.body')}</p><button className='cos-primary' onClick={retry}>{t('retry')}</button></section>}

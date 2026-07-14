@@ -1,0 +1,1 @@
+import{ReadSurfacePage}from'./ReadSurfacePage';import{t}from'../i18n';export function NotificationsPage(){return <ReadSurfacePage title={t('notifications.title')} endpoint='/account/api/notifications'/>}

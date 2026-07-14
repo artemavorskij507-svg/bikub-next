@@ -1,0 +1,1 @@
+import{api}from'./client';import type{Dashboard}from'../types/api';export const getDashboard=()=>api<Dashboard>('/account/api/dashboard');

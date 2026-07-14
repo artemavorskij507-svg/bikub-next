@@ -1,0 +1,1 @@
+import{api}from'./client';import type{OrderSummary,OrderDetail,Tracking}from'../types/order';export const getOrders=()=>api<OrderSummary[]>('/account/api/orders');export const getOrder=(id:string)=>api<OrderDetail>('/account/api/orders/'+encodeURIComponent(id));export const getTracking=(id:string)=>api<Tracking>('/account/api/orders/'+encodeURIComponent(id)+'/tracking');

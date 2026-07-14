@@ -5,6 +5,7 @@
         "module": "ESNext",
         "moduleResolution": "bundler",
         "moduleDetection": "force",
+        "jsx": "react-jsx",
         "allowJs": true,
         "checkJs": false,
         "strict": true,
@@ -20,6 +21,6 @@
         "useDefineForClassFields": true,
         "types": ["node"]
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.d.ts"],
+    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "resources/js/**/*.d.ts"],
     "exclude": ["node_modules", "public", "vendor"]
 }
