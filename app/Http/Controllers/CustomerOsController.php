@@ -160,9 +160,14 @@ final class CustomerOsController extends Controller
         return $this->data([
             'name' => $user->name,
             'email' => $user->email,
+            'emailVerified' => ! is_null($user->email_verified_at),
             'phone' => null,
+            'phoneVerified' => false,
+            'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
             'memberSince' => optional($user->created_at)->toIso8601String(),
+            'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),
             'editable' => ['name' => true, 'email' => false, 'phone' => false],
+            'unavailable' => ['avatar_upload', 'phone_verification', 'data_export', 'account_deletion'],
         ]);
     }
 

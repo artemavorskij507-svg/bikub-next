@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true,"lib":["ES2022","DOM","DOM.Iterable"],"types":["node","react","react-dom"]},"include":["resources/js/customer-os/**/*.ts","resources/js/customer-os/**/*.tsx"],"exclude":["node_modules","public","vendor","resources/js/astryx-pilot.tsx","resources/js/**/3d/**"]}
