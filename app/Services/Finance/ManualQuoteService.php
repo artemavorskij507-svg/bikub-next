@@ -117,6 +117,8 @@ class ManualQuoteService
                 'created_at' => now(),
             ]);
 
+            DB::afterCommit(fn () => $order->customer?->notify(new \App\Notifications\Orders\QuoteReady($order)));
+
             return $quote->refresh();
         });
     }

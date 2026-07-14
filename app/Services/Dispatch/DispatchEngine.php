@@ -50,6 +50,7 @@ class DispatchEngine
         return DB::transaction(function () use ($order, $worker, $assignedBy, $note) {
             $assignment = $order->dispatchAssignments()->create(['assigned_user_id' => $worker->id, 'assigned_by_user_id' => $assignedBy->id, 'status' => 'assigned', 'assignment_type' => 'manual', 'assigned_at' => now(), 'notes' => $note]);
             $this->recordDispatchEvent($order, 'dispatch.assigned', ['assigned_user_id' => $worker->id], $note, $assignment);
+            DB::afterCommit(fn () => $order->customer?->notify(new \App\Notifications\Orders\WorkerAssigned($order)));
             return $assignment;
         });
     }
