@@ -33,6 +33,7 @@ use App\Http\Controllers\WorkerPayoutProfileController;
 use App\Http\Controllers\WorkerPayoutReviewController;
 use App\Http\Controllers\WorkerPayoutEvidenceController;
 use App\Http\Controllers\AdminSecurityAuditExportDownloadController;
+use App\Http\Controllers\PublicSitePreviewController;
 use App\Http\Controllers\CustomerOsController;
 use App\Http\Controllers\LocaleController;
 
@@ -220,3 +221,6 @@ Route::get('/admin/support-attachments/{media}/download', AdminSupportAttachment
     ->middleware('auth')->whereNumber('media')->name('admin.support.attachments.download');
 Route::get('/admin/security-audit-exports/{export}/download', AdminSecurityAuditExportDownloadController::class)
     ->middleware('auth')->whereNumber('export')->name('admin.security-audit-exports.download');
+
+Route::get('/admin/public-site-preview/{page}', PublicSitePreviewController::class)
+    ->middleware('auth')->name('admin.public-site-preview');
