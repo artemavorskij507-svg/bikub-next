@@ -31,6 +31,24 @@ class CustomerTransactionalMessagingTest extends TestCase
         parent::setUp();
         Cache::flush();
         Notification::fake();
+        $this->seedOperationsSettings();
+    }
+
+    private function seedOperationsSettings(): void
+    {
+        $repository = app(\Spatie\LaravelSettings\SettingsRepositories\SettingsRepository::class);
+        $defaults = [
+            'dispatch_enabled' => false,
+            'gps_tracking_enabled' => false,
+            'payment_provider_enabled' => false,
+            'customer_tracking_enabled' => false,
+            'manual_review_required_default' => false,
+        ];
+        foreach ($defaults as $name => $value) {
+            if (! $repository->checkIfPropertyExists('operations', $name)) {
+                $repository->createProperty('operations', $name, $value);
+            }
+        }
     }
 
     public function test_essential_security_delivery_ignores_opt_out_but_marketing_never_enters_transactional_channels(): void
@@ -39,6 +57,38 @@ class CustomerTransactionalMessagingTest extends TestCase
         $notification = new CustomerTransactionalNotification('password_changed', essential: true, smsEligible: true);
         $this->assertSame(['mail', TwilioSmsChannel::class], $notification->via($user));
         $this->assertSame('Password changed', $notification->toMail($user->forceFill(['preferred_locale' => 'en']))->subject);
+    }
+
+    public function test_admin_email_kill_switch_blocks_even_essential_mail(): void
+    {
+        app(\App\Settings\OperationsSettings::class)->email_notifications_enabled = false;
+        app(\App\Settings\OperationsSettings::class)->save();
+
+        $user = User::factory()->make(['communication_preferences' => ['email' => true, 'sms' => false]]);
+        $notification = new CustomerTransactionalNotification('password_changed', essential: true, smsEligible: true);
+
+        $this->assertSame([], $notification->via($user));
+    }
+
+    public function test_admin_sms_kill_switch_blocks_sms_even_when_essential_and_opted_in(): void
+    {
+        app(\App\Settings\OperationsSettings::class)->sms_notifications_enabled = false;
+        app(\App\Settings\OperationsSettings::class)->save();
+
+        $user = User::factory()->make(['phone' => '+4799991234', 'phone_verified_at' => now(), 'communication_preferences' => ['email' => false, 'sms' => true]]);
+        $notification = new CustomerTransactionalNotification('password_changed', essential: true, smsEligible: true);
+
+        // Essential still forces mail (the email kill-switch is untouched here) -
+        // only the SMS channel must be blocked by the SMS kill-switch.
+        $this->assertSame(['mail'], $notification->via($user));
+    }
+
+    public function test_kill_switches_enabled_by_default_do_not_change_existing_behavior(): void
+    {
+        $user = User::factory()->make(['phone' => '+4799991234', 'phone_verified_at' => now(), 'communication_preferences' => ['email' => false, 'sms' => false]]);
+        $notification = new CustomerTransactionalNotification('password_changed', essential: true, smsEligible: true);
+
+        $this->assertSame(['mail', TwilioSmsChannel::class], $notification->via($user));
     }
 
     public function test_optional_transactional_preferences_and_locales_are_enforced(): void

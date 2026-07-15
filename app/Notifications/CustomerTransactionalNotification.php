@@ -29,11 +29,18 @@ final class CustomerTransactionalNotification extends Notification implements Sh
     public function via(object $notifiable): array
     {
         $preferences = $notifiable->communication_preferences ?? [];
+        // Admin-controlled global kill-switches (Stage I) apply regardless of
+        // $essential - an operational incident (e.g. a broken SMS provider)
+        // must be able to stop even "essential" sends, not just marketing.
+        // rescue() must wrap the property READ, not just app() resolution -
+        // Spatie settings validate lazily on first property access.
+        $emailEnabled = rescue(fn () => app(\App\Settings\OperationsSettings::class)->email_notifications_enabled, true, report: false) ?? true;
+        $smsEnabled = rescue(fn () => app(\App\Settings\OperationsSettings::class)->sms_notifications_enabled, true, report: false) ?? true;
         $channels = [];
-        if ($this->essential || ($preferences['email'] ?? true)) {
+        if ($emailEnabled && ($this->essential || ($preferences['email'] ?? true))) {
             $channels[] = 'mail';
         }
-        if ($this->smsEligible && filled($notifiable->phone) && ! is_null($notifiable->phone_verified_at)
+        if ($smsEnabled && $this->smsEligible && filled($notifiable->phone) && ! is_null($notifiable->phone_verified_at)
             && ($this->essential || ($preferences['sms'] ?? false))) {
             $channels[] = TwilioSmsChannel::class;
         }

@@ -20,6 +20,7 @@
                 ['label' => __('bikube.os_nav_items.live_map'), 'description' => __('bikube.os_nav_items.live_map_d'), 'route' => 'filament.admin.pages.live-operations-map'],
                 ['label' => __('bikube.os_nav_items.today_work'), 'description' => __('bikube.os_nav_items.today_work_d'), 'route' => 'filament.admin.pages.order-board'],
                 ['label' => __('bikube.os_nav_items.problems'), 'description' => __('bikube.os_nav_items.problems_d'), 'route' => 'filament.admin.pages.support-center'],
+                ['label' => __('bikube.os_nav_items.notifications_control'), 'description' => __('bikube.os_nav_items.notifications_control_d'), 'route' => 'filament.admin.pages.notifications-control'],
             ],
         ],
         [
