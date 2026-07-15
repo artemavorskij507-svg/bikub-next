@@ -8,7 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-final class CustomerTransactionalNotification extends Notification implements ShouldQueue
+final class CustomerTransactionalNotification extends Notification implements ShouldQueue, ProvidesDeliveryLogContext
 {
     use Queueable;
 
@@ -84,6 +84,37 @@ final class CustomerTransactionalNotification extends Notification implements Sh
             'idempotency_key' => $this->idempotencyKey,
             'exception' => $exception::class,
         ]);
+
+        // Whichever channel(s) never reached NotificationSent for this
+        // notification instance are the ones that ultimately failed after
+        // all retries were exhausted - mark them, don't touch already-'sent'
+        // channels from the same multi-channel dispatch.
+        if ($uuid = $this->id ?? null) {
+            \App\Models\NotificationDeliveryLog::where('notification_uuid', $uuid)
+                ->where('status', 'queued')
+                ->update([
+                    'status' => 'failed',
+                    'retry_count' => $this->tries,
+                    'provider_error' => $exception->getMessage(),
+                ]);
+        }
+    }
+
+    public function deliveryLogContext(): array
+    {
+        return [
+            'event_key' => $this->event,
+            'order_id' => isset($this->context['order_number'])
+                ? \App\Models\Order::where('order_number', $this->context['order_number'])->value('id')
+                : null,
+            'action_url' => $this->context['url'] ?? null,
+            'payload' => [
+                'event' => $this->event,
+                'context' => $this->context,
+                'essential' => $this->essential,
+                'sms_eligible' => $this->smsEligible,
+            ],
+        ];
     }
 
     private function copy(object $notifiable): array

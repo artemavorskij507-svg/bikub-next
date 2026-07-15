@@ -18,6 +18,9 @@ class OperationsSettings extends Settings
     public ?string $vipps_mobilepay_callback_url = null;
     public string $vipps_mobilepay_capture_mode = 'manual';
     public bool $vipps_mobilepay_outbound_http_allowed = false;
+    public bool $email_notifications_enabled = true;
+    public bool $sms_notifications_enabled = true;
+    public bool $push_notifications_enabled = true;
 
     public static function group(): string
     {
@@ -39,6 +42,9 @@ class OperationsSettings extends Settings
             'vipps_mobilepay_callback_url' => null,
             'vipps_mobilepay_capture_mode' => 'manual',
             'vipps_mobilepay_outbound_http_allowed' => false,
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => true,
+            'push_notifications_enabled' => true,
         ];
     }
 }

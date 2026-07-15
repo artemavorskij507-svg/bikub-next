@@ -6,7 +6,7 @@ use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
-abstract class OrderDatabaseNotification extends Notification
+abstract class OrderDatabaseNotification extends Notification implements \App\Notifications\ProvidesDeliveryLogContext
 {
     use Queueable;
 
@@ -87,5 +87,15 @@ abstract class OrderDatabaseNotification extends Notification
             'action_url' => $href,
             'created_at' => now()->toIso8601String(),
         ], $this->extra());
+    }
+
+    public function deliveryLogContext(): array
+    {
+        return [
+            'event_key' => $this->eventType(),
+            'order_id' => $this->order->id,
+            'action_url' => '/account/orders/'.$this->order->id,
+            'payload' => ['order_id' => $this->order->id, 'order_number' => $this->order->order_number, 'event_type' => $this->eventType()],
+        ];
     }
 }
