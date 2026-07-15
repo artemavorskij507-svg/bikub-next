@@ -66,7 +66,7 @@ class OrderOperationsWorkspaceTest extends TestCase
         $user = User::factory()->create();
         $role = Role::findOrCreate('admin', 'web');
         foreach ([
-            'admin.orders.view', 'admin.orders.manage', 'admin.dispatch.view',
+            'admin.orders.view', 'admin.orders.manage', 'admin.dispatch.view', 'admin.support.manage',
             'View:Order', 'ViewAny:Order', 'Update:Order', 'Create:Order',
         ] as $permission) {
             $role->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
@@ -386,6 +386,111 @@ class OrderOperationsWorkspaceTest extends TestCase
 
         $order->refresh();
         $this->assertNull($order->dispatchEvents()->where('event_type', 'dispatch.note')->first(), 'A user without admin.dispatch.view must not be able to record a dispatch note.');
+    }
+
+    public function test_communication_tab_lists_existing_support_tickets_and_messages(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+        $ticket = \App\Models\SupportTicket::create([
+            'ticket_number' => 'TCK-'.uniqid(),
+            'subject' => 'Question about delivery time',
+            'order_id' => $order->id,
+        ]);
+        $ticket->messages()->create([
+            'author_type' => 'customer',
+            'message_type' => 'public_reply',
+            'visibility' => 'customer_visible',
+            'body' => 'Will this arrive before 6pm?',
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'communication')
+            ->assertSee('Question about delivery time')
+            ->assertSee('Will this arrive before 6pm?');
+    }
+
+    public function test_admin_can_send_a_customer_message_which_creates_a_ticket_automatically(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, ['customer_id' => $customer->id]);
+
+        $this->assertSame(0, $order->supportTickets()->count());
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'communication')
+            ->set('newMessageVisibility', 'customer_visible')
+            ->set('newMessageBody', 'Your order is on its way!')
+            ->call('sendSupportMessage')
+            ->assertHasNoErrors();
+
+        $order->refresh();
+        $ticket = $order->supportTickets()->first();
+        $this->assertNotNull($ticket, 'A ticket must be created automatically when none is open.');
+        $message = $ticket->messages()->latest()->first();
+        $this->assertSame('customer_visible', $message->visibility);
+        $this->assertSame('Your order is on its way!', $message->body);
+    }
+
+    public function test_worker_message_requires_an_actively_assigned_worker(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('newMessageVisibility', 'worker_visible')
+            ->set('newMessageBody', 'Please confirm pickup.')
+            ->call('sendSupportMessage');
+
+        $this->assertSame(0, $order->supportTickets()->count(), 'No ticket/message should be created when there is no active worker to notify.');
+
+        $worker = User::factory()->create();
+        DispatchAssignment::create([
+            'order_id' => $order->id,
+            'assigned_user_id' => $worker->id,
+            'assigned_by_user_id' => $worker->id,
+            'status' => 'assigned',
+            'assignment_type' => 'manual',
+            'assigned_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('newMessageVisibility', 'worker_visible')
+            ->set('newMessageBody', 'Please confirm pickup.')
+            ->call('sendSupportMessage')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $order->supportTickets()->count());
+    }
+
+    public function test_communication_actions_require_admin_support_manage_permission(): void
+    {
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $limited = User::factory()->create();
+        $role = Role::findOrCreate('order-viewer-only-comm', 'web');
+        foreach (['admin.orders.view', 'View:Order', 'ViewAny:Order'] as $permission) {
+            $role->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+        }
+        $limited->assignRole($role);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, ['customer_id' => User::factory()->create()->id]);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'communication')
+            ->assertDontSee('wire:click="sendSupportMessage"', false);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('newMessageVisibility', 'customer_visible')
+            ->set('newMessageBody', 'Should not be allowed.')
+            ->call('sendSupportMessage')
+            ->assertStatus(403);
+
+        $this->assertSame(0, $order->supportTickets()->count());
     }
 
     public function test_prepare_button_shows_revise_label_and_prefills_existing_quote(): void

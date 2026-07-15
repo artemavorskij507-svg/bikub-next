@@ -22,6 +22,7 @@
         'tracking' => ['Route & Tracking', 'heroicon-m-map'],
         'audit' => ['Audit', 'heroicon-m-shield-check'],
         'notifications' => ['Notifications', 'heroicon-m-bell'],
+        'communication' => ['Communication', 'heroicon-m-chat-bubble-left-right'],
     ];
 @endphp
 
@@ -633,6 +634,52 @@
                         <div class="ows-empty">@svg('heroicon-o-bell')No notifications sent for this order yet.</div>
                     @endforelse
                 </div>
+            </div>
+        @endif
+
+        {{-- ===== COMMUNICATION ===== --}}
+        @if($tab === 'communication')
+            <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-chat-bubble-left-right')Support tickets for this order</div>
+                    <div style="font-size:.68rem;color:var(--m);margin-bottom:.4rem">Real support_tickets/support_messages rows — the same system as Support Center and the customer/worker portals.</div>
+                    @forelse($communication['tickets'] as $t)
+                        <div class="ows-sec" style="margin-bottom:.6rem">
+                            <div class="ows-sec-t" style="font-size:.8rem">{{ $t['ticket_number'] }} — {{ $t['subject'] }}
+                                <span style="color:var(--m);font-weight:400"> · {{ $t['status'] }} · {{ $t['priority'] }}</span>
+                            </div>
+                            @forelse($t['messages'] as $m)
+                                <div class="ows-ev">
+                                    <span class="ows-ev-dot"></span>
+                                    <time>{{ $fmt($m['at']) }}</time>
+                                    <span style="min-width:0"><b style="color:var(--t)">{{ $m['author_type'] }}</b><span style="color:var(--m)"> · {{ $m['visibility'] }}</span><div style="color:var(--t2);font-size:.75rem;white-space:pre-wrap">{{ $m['body'] }}</div></span>
+                                </div>
+                            @empty
+                                <div style="font-size:.78rem;color:var(--m)">No messages on this ticket yet.</div>
+                            @endforelse
+                        </div>
+                    @empty
+                        <div class="ows-empty">@svg('heroicon-o-chat-bubble-left-right')No support tickets exist for this order yet.</div>
+                    @endforelse
+                </div>
+                @if($communication['can_manage'])
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-paper-airplane')Send a message</div>
+                        <div class="ows-field">
+                            <label>Send to</label>
+                            <select wire:model="newMessageVisibility">
+                                <option value="customer_visible" @disabled(!$communication['has_customer'])>Customer</option>
+                                <option value="worker_visible" @disabled(!$communication['has_active_worker'])>Assigned worker</option>
+                            </select>
+                        </div>
+                        <div class="ows-field">
+                            <textarea wire:model="newMessageBody" rows="3" placeholder="Message..."></textarea>
+                            @error('newMessageBody') <span style="color:var(--danger,#dc2626);font-size:.7rem">{{ $message }}</span> @enderror
+                        </div>
+                        <button type="button" wire:click="sendSupportMessage" class="ows-btn">@svg('heroicon-m-paper-airplane')Send</button>
+                        <div style="font-size:.68rem;color:var(--m);margin-top:.4rem">Sent through the existing support-ticket system — visible in the recipient's own support portal, and creates a new ticket automatically if none is open.</div>
+                    </div>
+                @endif
             </div>
         @endif
     </div>

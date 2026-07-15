@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Services\Finance\ManualQuoteService;
+use App\Services\Support\SupportTicketService;
 use App\Support\Orders\ManualQuoteReviewPresenter;
 use App\Support\Orders\OrderTruth;
 use Filament\Notifications\Notification;
@@ -55,7 +56,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
      * which tab keys are legal, so ?tab= deep-links can't set an arbitrary
      * unvalidated string.
      */
-    private const TABS = ['overview', 'intake', 'timeline', 'documents', 'financials', 'dispatch', 'tracking', 'audit', 'notifications'];
+    private const TABS = ['overview', 'intake', 'timeline', 'documents', 'financials', 'dispatch', 'tracking', 'audit', 'notifications', 'communication'];
 
     public Order $order;
 
@@ -141,7 +142,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'dispatchEvents',
             'completionProofs.worker',
             'billingDocuments',
-            'supportTickets',
+            'supportTickets.messages',
             'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
             'paymentRecords',
             'workerSettlementEntries',
@@ -177,7 +178,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'dispatchEvents',
             'completionProofs.worker',
             'billingDocuments',
-            'supportTickets',
+            'supportTickets.messages',
             'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
             'paymentRecords',
             'workerSettlementEntries',
@@ -366,6 +367,67 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         $this->order->refresh()->load('dispatchEvents');
 
         Notification::make()->title('Dispatch note recorded')->success()->send();
+    }
+
+    // --- Communication Hub (delegates entirely to SupportTicketService; this is
+    // the same support_tickets/support_messages system already used by Support
+    // Center and the customer/worker portals, just surfaced on the order) -------
+
+    public string $newMessageBody = '';
+
+    public string $newMessageVisibility = 'customer_visible';
+
+    public function getCanManageSupportProperty(): bool
+    {
+        return (bool) auth()->user()?->can('admin.support.manage');
+    }
+
+    public function sendSupportMessage(): void
+    {
+        abort_unless($this->canManageSupport, 403);
+
+        $this->validate([
+            'newMessageBody' => ['required', 'string', 'max:5000'],
+            'newMessageVisibility' => ['required', 'in:customer_visible,worker_visible'],
+        ]);
+
+        if ($this->newMessageVisibility === 'customer_visible' && ! $this->order->customer_id) {
+            Notification::make()->title('This order has no linked customer account.')->danger()->send();
+
+            return;
+        }
+        $activeAssignment = $this->order->activeDispatchAssignment();
+
+        if ($this->newMessageVisibility === 'worker_visible' && ! $activeAssignment) {
+            Notification::make()->title('This order has no actively assigned worker.')->danger()->send();
+
+            return;
+        }
+
+        $service = app(SupportTicketService::class);
+        $ticket = $this->order->supportTickets()->whereIn('status', ['open', 'pending', 'escalated'])->latest('created_at')->first();
+
+        if (! $ticket) {
+            $ticket = $service->createTicket([
+                'subject' => 'Order '.$this->order->order_number.' — admin follow-up',
+                'category' => 'other',
+                'source' => 'admin',
+                'order_id' => $this->order->id,
+                'customer_id' => $this->order->customer_id,
+                'worker_profile_id' => $activeAssignment?->assignedUser?->workerProfile?->id,
+            ], auth()->user());
+        }
+
+        $service->addMessage($ticket, [
+            'body' => $this->newMessageBody,
+            'message_type' => 'public_reply',
+            'visibility' => $this->newMessageVisibility,
+        ], auth()->user());
+
+        $this->newMessageBody = '';
+        $this->order->refresh()->load('supportTickets.messages');
+
+        Notification::make()->title('Message sent')->success()->send();
     }
 
     // --- View model -------------------------------------------------------------
@@ -557,6 +619,29 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'ping_count' => $order->workerLocationPings->count(),
                 'stepper' => $truth->groceryStepper(),
                 'can_manage_dispatch' => $this->canManageDispatch,
+            ],
+
+            // communication — real support_tickets/support_messages rows for this
+            // order (same system as Support Center and the customer/worker
+            // portals), not a new thread/chat model.
+            'communication' => [
+                'can_manage' => $this->canManageSupport,
+                'has_customer' => (bool) $order->customer_id,
+                'has_active_worker' => (bool) $order->activeDispatchAssignment(),
+                'tickets' => $order->supportTickets->map(fn ($t) => [
+                    'id' => $t->id,
+                    'ticket_number' => $t->ticket_number,
+                    'subject' => $t->subject,
+                    'status' => $this->labelize($t->status),
+                    'priority' => $this->labelize($t->priority),
+                    'last_message_at' => $t->last_message_at,
+                    'messages' => $t->messages->sortBy('created_at')->values()->map(fn ($m) => [
+                        'author_type' => $this->labelize($m->author_type),
+                        'visibility' => $this->labelize($m->visibility),
+                        'body' => $m->body,
+                        'at' => $m->created_at,
+                    ])->all(),
+                ])->all(),
             ],
 
             // route & tracking — real GPS ping history, real delivery_geo/pickup
