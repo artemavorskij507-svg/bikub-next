@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Settings\OperationsSettings;
 use Closure;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -20,12 +21,18 @@ use Symfony\Component\HttpFoundation\Response;
  * already-logged-in admin, that fallback is a real authorization bypass, so
  * this middleware performs its own explicit bearer-token-only lookup instead
  * and never consults the web session guard at all.
+ *
+ * Stage J adds a runtime kill-switch (OperationsSettings::mcp_gateway_enabled)
+ * admins can flip without an env/deploy change - it can only further RESTRICT,
+ * never override the env config flag, which stays the hard master switch.
  */
 class EnsureMcpGatewayEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless((bool) config('bikube-next.mcp_gateway_enabled'), 404);
+        $configEnabled = (bool) config('bikube-next.mcp_gateway_enabled');
+        $settingsEnabled = rescue(fn () => app(OperationsSettings::class)->mcp_gateway_enabled, true, report: false) ?? true;
+        abort_unless($configEnabled && $settingsEnabled, 404);
 
         $plainTextToken = $request->bearerToken();
         abort_if(blank($plainTextToken), 401);
@@ -43,6 +50,7 @@ class EnsureMcpGatewayEnabled
         $accessToken->forceFill(['last_used_at' => now()])->save();
 
         $request->setUserResolver(fn () => $accessToken->tokenable->withAccessToken($accessToken));
+        $request->attributes->set('mcp_access_token', $accessToken);
 
         return $next($request);
     }

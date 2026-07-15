@@ -21,6 +21,7 @@ class OperationsSettings extends Settings
     public bool $email_notifications_enabled = true;
     public bool $sms_notifications_enabled = true;
     public bool $push_notifications_enabled = true;
+    public bool $mcp_gateway_enabled = true;
 
     public static function group(): string
     {
@@ -45,6 +46,7 @@ class OperationsSettings extends Settings
             'email_notifications_enabled' => true,
             'sms_notifications_enabled' => true,
             'push_notifications_enabled' => true,
+            'mcp_gateway_enabled' => true,
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mcp;
 
 use App\Http\Controllers\Controller;
+use App\Models\McpCallLog;
 use App\Models\Order;
 use App\Support\Orders\OrderTruth;
 use Illuminate\Http\Request;
@@ -17,13 +18,21 @@ use Illuminate\Http\Request;
  * mcp:read ability, and the token owner must independently pass the same
  * OrderPolicy the admin UI already enforces - the gateway invents no new
  * authorization path.
+ *
+ * Stage J adds a per-call audit log (mcp_call_logs) for every call that
+ * reaches a resolved token (403s and 200s - a missing/invalid bearer token
+ * never reaches here at all, handled entirely by EnsureMcpGatewayEnabled
+ * before any caller identity exists to log).
  */
 class McpGatewayController extends Controller
 {
-    public function manifest(Request $request): array
+    /**
+     * Static, auth-free description of what this gateway exposes - shared
+     * between the real manifest() endpoint and the admin Control Center page
+     * so the two can never drift out of sync with each other.
+     */
+    public static function describe(): array
     {
-        $this->authorizeMcpRead($request);
-
         return [
             'protocol' => 'bikube-mcp-read-only-v1',
             'resources' => [
@@ -37,10 +46,24 @@ class McpGatewayController extends Controller
         ];
     }
 
-    public function showOrder(Request $request, Order $order): array
+    public function manifest(Request $request): array
     {
         $this->authorizeMcpRead($request);
-        abort_unless($request->user()->can('view', $order), 403);
+        $this->logCall($request, 200, null, null);
+
+        return self::describe();
+    }
+
+    public function showOrder(Request $request, Order $order): array
+    {
+        $this->authorizeMcpRead($request, $order->id);
+
+        if (! $request->user()->can('view', $order)) {
+            $this->logCall($request, 403, 'order', (string) $order->id);
+            abort(403);
+        }
+
+        $this->logCall($request, 200, 'order', (string) $order->id);
 
         return [
             'resource' => 'order',
@@ -49,8 +72,30 @@ class McpGatewayController extends Controller
         ];
     }
 
-    private function authorizeMcpRead(Request $request): void
+    private function authorizeMcpRead(Request $request, ?string $resourceId = null): void
     {
-        abort_unless($request->user()?->tokenCan(config('bikube-next.mcp_read_token_ability')) ?? false, 403);
+        if (! ($request->user()?->tokenCan(config('bikube-next.mcp_read_token_ability')) ?? false)) {
+            $this->logCall($request, 403, $resourceId ? 'order' : null, $resourceId);
+            abort(403);
+        }
+    }
+
+    private function logCall(Request $request, int $status, ?string $resourceType, ?string $resourceId): void
+    {
+        $accessToken = $request->user()?->currentAccessToken();
+        $tokenable = $request->user();
+
+        McpCallLog::create([
+            'token_id' => $accessToken?->id,
+            'token_name' => $accessToken?->name,
+            'caller_type' => $tokenable ? get_class($tokenable) : null,
+            'caller_id' => $tokenable?->getKey(),
+            'route_name' => $request->route()?->getName() ?? $request->path(),
+            'resource_type' => $resourceType,
+            'resource_id' => $resourceId,
+            'status_code' => $status,
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
     }
 }

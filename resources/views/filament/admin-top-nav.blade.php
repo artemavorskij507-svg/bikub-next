@@ -116,6 +116,7 @@
                 ['label' => __('bikube.os_nav_items.logs'), 'description' => __('bikube.os_nav_items.logs_d'), 'route' => 'filament.admin.pages.audit-log'],
                 ['label' => __('bikube.os_nav_items.tech_security'), 'description' => __('bikube.os_nav_items.tech_security_d'), 'route' => 'filament.admin.pages.security-governance'],
                 ['label' => __('bikube.os_nav_items.scanner_evidence'), 'description' => __('bikube.os_nav_items.scanner_evidence_d'), 'route' => 'filament.admin.pages.security-file-scanner'],
+                ['label' => __('bikube.os_nav_items.mcp_control_center'), 'description' => __('bikube.os_nav_items.mcp_control_center_d'), 'route' => 'filament.admin.pages.mcp-control-center'],
             ],
         ],
     ];
