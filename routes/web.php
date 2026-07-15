@@ -187,11 +187,6 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
 
     Route::get('/money-documents', [CustomerOsController::class, 'app'])->name('money-documents');
 
-    // Owner-only visual-direction preview prototypes (auth-gated, isolated, not the main UI).
-    Route::get('/preview/{direction}/{page}', [\App\Http\Controllers\PreviewController::class, 'show'])
-        ->where('direction', 'arctic-depth|fjord-editorial|northern-compass')
-        ->where('page', 'dashboard|order-detail|new-order|money-documents|security')
-        ->name('preview.show');
     Route::get('/finance', fn (Request $request) => redirect('/account/money-documents?view=overview&'.http_build_query($request->except('view'))))->name('finance.redirect');
     Route::get('/billing', fn (Request $request) => redirect('/account/money-documents?view=overview&'.http_build_query($request->except('view'))))->name('billing.redirect');
     Route::get('/documents', fn (Request $request) => redirect('/account/money-documents?view=documents&'.http_build_query($request->except('view'))))->name('documents.redirect');
