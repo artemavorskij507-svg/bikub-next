@@ -12,7 +12,7 @@
 <tr><td style="padding:38px 38px 24px;">
 <p style="margin:0 0 18px;color:#fff;font-size:20px;font-weight:700;">{{ $greeting }}</p>
 <p style="margin:0;color:#c8d5e3;font-size:17px;line-height:1.65;">{{ $body }}</p>
-@if($url)<table role="presentation" cellspacing="0" cellpadding="0" style="margin:30px 0;"><tr><td bgcolor="#c8ff00" style="border-radius:12px;"><a href="{{ $url }}" style="display:inline-block;padding:15px 25px;color:#06111e;text-decoration:none;font-size:16px;font-weight:850;">{{ $actionLabel }} →</a></td></tr></table>@endif
+@if($url)<table role="presentation" cellspacing="0" cellpadding="0" style="margin:30px 0;"><tr><td bgcolor="#c8ff00" style="border:2px solid #c8ff00;border-radius:12px;"><a href="{{ $url }}" style="display:inline-block;padding:15px 25px;color:#06111e;text-decoration:none;font-size:16px;font-weight:850;">{{ $actionLabel }} →</a></td></tr></table>@endif
 <div style="margin-top:28px;padding:17px 18px;border-left:3px solid #c8ff00;background:#0d2439;border-radius:0 12px 12px 0;color:#aebfd0;font-size:14px;line-height:1.55;">{{ $footer }}</div>
 @if($url)<p style="margin:27px 0 0;color:#8297aa;font-size:12px;line-height:1.55;">{{ $fallback }}<br><a href="{{ $url }}" style="color:#bfe8ff;word-break:break-all;">{{ $url }}</a></p>@endif
 </td></tr>

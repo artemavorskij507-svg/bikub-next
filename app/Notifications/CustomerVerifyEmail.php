@@ -40,7 +40,7 @@ final class CustomerVerifyEmail extends VerifyEmail implements ShouldQueue
         $data = compact('locale', 'title', 'greeting', 'body', 'url', 'footer', 'fallback');
         $data['eyebrow'] = $eyebrow;
         $data['actionLabel'] = $action;
-        $data['headerImage'] = asset('images/email/bikube-arctic-header.jpg');
+        $data['headerImage'] = asset('images/email/bikube-arctic-header.jpg').'?v=20260715-2';
 
         return (new MailMessage)
             ->subject($title)

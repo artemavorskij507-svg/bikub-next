@@ -55,7 +55,7 @@ final class CustomerTransactionalNotification extends Notification implements Sh
             'actionLabel' => $this->actionLabel($notifiable),
             'footer' => $this->footer($notifiable),
             'fallback' => match ($locale) { 'ru' => 'Если кнопка не работает, скопируйте эту ссылку в браузер:', 'uk' => 'Якщо кнопка не працює, скопіюйте це посилання у браузер:', 'en' => 'If the button does not work, copy this link into your browser:', default => 'Hvis knappen ikke virker, kopier denne lenken til nettleseren:' },
-            'headerImage' => asset('images/email/bikube-arctic-header.jpg'),
+            'headerImage' => asset('images/email/bikube-arctic-header.jpg').'?v=20260715-2',
         ];
 
         return (new MailMessage)
