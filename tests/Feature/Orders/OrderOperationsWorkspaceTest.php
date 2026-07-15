@@ -339,4 +339,39 @@ class OrderOperationsWorkspaceTest extends TestCase
             ->assertSee('Live Operations Map', false)
             ->assertSee('Orders Hub', false);
     }
+
+    public function test_prepare_button_shows_revise_label_and_prefills_existing_quote(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.bulky', PaymentStatus::Pending, [
+            'source' => 'public_manual_quote',
+            'metadata' => ['intake' => ['quote_type' => 'bulky_delivery']],
+        ]);
+
+        OrderPriceQuote::create([
+            'order_id' => $order->id,
+            'quote_number' => 'Q-'.uniqid(),
+            'status' => 'quote_prepared',
+            'currency' => 'NOK',
+            'subtotal' => 300,
+            'fees_total' => 20,
+            'discounts_total' => 0,
+            'tax_total' => 0,
+            'total' => 320,
+            'calculation_inputs' => [
+                'customer_note' => 'Existing note to the customer.',
+                'included' => 'Two movers, one van.',
+            ],
+        ]);
+
+        $component = Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->assertSee('Revise manual quote')
+            ->assertDontSee('Prepare manual quote')
+            ->call('openPrepare');
+
+        $this->assertSame('300.00', $component->get('prepareForm.subtotal'));
+        $this->assertSame('320.00', $component->get('prepareForm.total'));
+        $this->assertSame('Existing note to the customer.', $component->get('prepareForm.customer_note'));
+        $this->assertSame('Two movers, one van.', $component->get('prepareForm.included'));
+    }
 }

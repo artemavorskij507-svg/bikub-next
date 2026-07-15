@@ -173,6 +173,28 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             return;
         }
 
+        // ManualQuoteService::prepare() already updates an existing
+        // quote_prepared/quote_sent/manual_review_required/estimated quote in
+        // place rather than only creating a new one - this pre-fills the form
+        // with those real current values so revising doesn't mean retyping
+        // everything from scratch. It does not add a new write path.
+        $quote = $this->order->latestPriceQuote();
+        if ($quote && in_array($quote->status, ['manual_review_required', 'quote_prepared', 'quote_sent', 'estimated'], true)) {
+            $inputs = $quote->calculation_inputs ?? [];
+            $this->prepareForm = [
+                'currency' => $quote->currency ?? 'NOK',
+                'subtotal' => (string) $quote->subtotal,
+                'fees_total' => (string) $quote->fees_total,
+                'tax_total' => (string) $quote->tax_total,
+                'total' => (string) $quote->total,
+                'customer_note' => $inputs['customer_note'] ?? '',
+                'included' => $inputs['included'] ?? '',
+                'excluded' => $inputs['excluded'] ?? '',
+                'internal_note' => $inputs['internal_note'] ?? '',
+                'expires_at' => $quote->expires_at?->format('Y-m-d\TH:i') ?? '',
+            ];
+        }
+
         $this->showPrepare = true;
     }
 
@@ -254,6 +276,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             // intake / manual quote
             'presenter' => $presenter,
             'can_prepare_quote' => $this->canPrepareQuote,
+            'is_quote_revision' => (bool) $latestQuote && in_array($latestQuote->status, ['manual_review_required', 'quote_prepared', 'quote_sent', 'estimated'], true),
 
             // timeline
             'timeline' => $order->events->map(fn ($e) => [

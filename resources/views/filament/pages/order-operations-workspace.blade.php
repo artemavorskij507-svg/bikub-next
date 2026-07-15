@@ -134,7 +134,7 @@
                 @if($topbar['payment_hold'])
                     <span class="ows-chip" style="color:#f87171;background:#f871711f;border:1px solid #f8717140">Payment hold — review</span>
                 @elseif($can_prepare_quote)
-                    <button type="button" class="ows-na" wire:click="openPrepare">@svg('heroicon-m-calculator')Prepare manual quote</button>
+                    <button type="button" class="ows-na" wire:click="openPrepare">@svg('heroicon-m-calculator'){{ $is_quote_revision ? 'Revise manual quote' : 'Prepare manual quote' }}</button>
                 @elseif($topbar['worker_next_action'] && ($topbar['worker_next_action']['key'] ?? null))
                     <span class="ows-na info" title="Worker-side action (read-only here)">@svg('heroicon-m-arrow-right-circle'){{ $topbar['worker_next_action']['label'] }}</span>
                 @else
@@ -258,7 +258,7 @@
                         @endforeach
                         <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem">
                             @if($can_prepare_quote)
-                                <button type="button" class="ows-btn solid" wire:click="openPrepare">@svg('heroicon-m-calculator')Prepare manual quote</button>
+                                <button type="button" class="ows-btn solid" wire:click="openPrepare">@svg('heroicon-m-calculator'){{ $is_quote_revision ? 'Revise manual quote' : 'Prepare manual quote' }}</button>
                             @else
                                 <span style="font-size:.72rem;color:var(--m);align-self:center">Quote preparation is not available in the current state.</span>
                             @endif
@@ -544,7 +544,7 @@
     @if($showPrepare)
         <div class="ows-modal" wire:click.self="closePrepare">
             <div class="ows-glass ows-modal-c">
-                <div class="ows-modal-t">Prepare customer-facing manual quote</div>
+                <div class="ows-modal-t">{{ $is_quote_revision ? 'Revise customer-facing manual quote' : 'Prepare customer-facing manual quote' }}</div>
                 <div class="ows-modal-d">Admin-only. This prepares a quote; it does not accept it for the customer and does not reserve payment.</div>
                 <div class="ows-row2">
                     <div class="ows-field"><label>Currency</label><input type="text" maxlength="3" wire:model="prepareForm.currency"></div>
