@@ -8,7 +8,9 @@ use App\Support\Orders\ManualQuoteReviewPresenter;
 use App\Support\Orders\OrderTruth;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Order Operations Workspace.
@@ -21,6 +23,28 @@ use Illuminate\Support\Str;
  * quote) delegates to the existing ManualQuoteService and reuses its own
  * assertCanPrepare() guard so no new business logic or status computation is
  * introduced here.
+ *
+ * Tabs added after the initial build, each backed by real existing data only
+ * (no fake/placeholder values):
+ * - tracking: worker GPS ping history (WorkerLocationPing) plus the pickup/
+ *   dropoff address text captured at intake. There are no pickup/dropoff
+ *   coordinates anywhere in this schema, so the map plots the worker's real
+ *   position history only - it does not draw a fabricated route.
+ * - audit: this order's rows from the existing Spatie Activitylog table,
+ *   distinct from the Timeline tab (Timeline = domain events from
+ *   order_events; Audit = raw model attribute changes with actor/old/new).
+ * - financials: extended with real WorkerSettlementEntry (payout/platform
+ *   fee/margin) and PaymentRecord (captured/refunded) rows - this was already
+ *   real order-scoped data, just not surfaced here yet.
+ * - notifications: the real Laravel database-channel notifications already
+ *   sent to this order's customer (via Notifications\Orders\*), not a new
+ *   notification system.
+ *
+ * Auto-refresh uses Livewire polling, not an Echo/Reverb listener: Reverb is
+ * not currently running in this environment (BROADCAST_CONNECTION=log), so a
+ * websocket listener would silently connect to nothing. Polling is real and
+ * functional today; swapping to Echo once Reverb is an operator-started
+ * service is a small follow-up, not a rebuild.
  */
 class OrderOperationsWorkspace extends AdminOsModulePage
 {
@@ -83,7 +107,9 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'completionProofs.worker',
             'billingDocuments',
             'supportTickets',
-            'workerLocationPings',
+            'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
+            'paymentRecords',
+            'workerSettlementEntries',
         ]);
     }
 
@@ -100,6 +126,28 @@ class OrderOperationsWorkspace extends AdminOsModulePage
     public function setTab(string $tab): void
     {
         $this->tab = $tab;
+    }
+
+    /**
+     * Livewire calls this automatically every polling tick; refreshing the
+     * order relations here is what makes the poll actually show new data
+     * instead of just re-rendering the same stale properties.
+     */
+    public function refreshOrder(): void
+    {
+        $this->order->refresh()->load([
+            'events',
+            'priceQuotes',
+            'dispatchAssignments.assignedUser.workerProfile',
+            'dispatchEvents',
+            'completionProofs.worker',
+            'billingDocuments',
+            'supportTickets',
+            'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
+            'paymentRecords',
+            'workerSettlementEntries',
+        ]);
+        $this->presenterCache = null;
     }
 
     // --- Prepare manual quote (delegates to ManualQuoteService) -----------------
@@ -175,6 +223,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
 
         $assignment = $truth->assignment();
         $latestQuote = $truth->latestQuote();
+        $intake = $order->metadata['intake'] ?? [];
 
         return [
             'order' => $order,
@@ -241,7 +290,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'paid_at' => $b->paid_at,
             ])->all(),
 
-            // financials
+            // financials — quote data plus real settlement/payment records
             'financials' => [
                 'estimated_total' => $order->estimated_total,
                 'final_total' => $order->final_total,
@@ -266,6 +315,31 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                     'currency' => $q->currency,
                     'at' => $q->created_at,
                 ])->all(),
+                'payments' => $order->paymentRecords->map(fn ($p) => [
+                    'status' => $this->labelize((string) $p->status),
+                    'status_key' => $p->status,
+                    'amount' => $p->amount,
+                    'currency' => $p->currency,
+                    'provider' => $p->provider ?? null,
+                    'captured_at' => $p->captured_at ?? null,
+                    'at' => $p->created_at,
+                ])->all(),
+                'settlements' => $order->workerSettlementEntries->map(fn ($s) => [
+                    'entry_number' => $s->entry_number,
+                    'status' => $this->labelize((string) $s->status),
+                    'status_key' => $s->status,
+                    'currency' => $s->currency,
+                    'gross_amount' => $s->gross_amount,
+                    'platform_fee_amount' => $s->platform_fee_amount,
+                    'worker_amount' => $s->worker_amount,
+                    'tax_amount' => $s->tax_amount,
+                    'blocker_reason' => $s->blocker_reason,
+                    'ready_at' => $s->ready_at,
+                    'paid_at' => $s->paid_at,
+                ])->all(),
+                // Real margin only when a settlement entry actually exists —
+                // never estimated/derived when the real record is absent.
+                'margin' => $order->workerSettlementEntries->first()?->platform_fee_amount,
             ],
 
             // worker / dispatch
@@ -288,6 +362,59 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'ping_count' => $order->workerLocationPings->count(),
                 'stepper' => $truth->groceryStepper(),
             ],
+
+            // route & tracking — real GPS ping history only, no fabricated route
+            'tracking' => [
+                'pickup_address' => $intake['pickup_address'] ?? null,
+                'dropoff_address' => $intake['dropoff_address'] ?? null,
+                'pings' => $order->workerLocationPings->take(200)->map(fn ($p) => [
+                    'lat' => (float) $p->latitude,
+                    'lng' => (float) $p->longitude,
+                    'accuracy' => $p->accuracy_meters ? (float) $p->accuracy_meters : null,
+                    'captured_at' => $p->captured_at,
+                ])->values()->all(),
+                'latest_ping' => $order->workerLocationPings->first(),
+                'latest_ping_stale' => $order->workerLocationPings->first()?->captured_at
+                    ? $order->workerLocationPings->first()->captured_at->lt(now()->subMinutes(2))
+                    : null,
+            ],
+
+            // audit — raw Activitylog rows for this order, distinct from Timeline
+            'audit' => Activity::query()
+                ->where('subject_type', Order::class)
+                ->where('subject_id', $order->id)
+                ->with('causer')
+                ->latest()
+                ->limit(100)
+                ->get()
+                ->map(fn (Activity $a) => [
+                    'at' => $a->created_at,
+                    'actor' => $a->causer?->name ?? $a->causer?->email ?? 'System',
+                    'event' => $this->labelize($a->event ?? $a->description),
+                    'changes' => $a->attribute_changes,
+                ])->all(),
+
+            // notifications — real Laravel database-channel sends to this order's customer
+            'notifications' => $order->customer
+                ? DatabaseNotification::query()
+                    ->where('notifiable_type', $order->customer->getMorphClass())
+                    ->where('notifiable_id', $order->customer->id)
+                    ->where('data->order_id', $order->id)
+                    ->latest()
+                    ->limit(50)
+                    ->get()
+                    ->map(fn (DatabaseNotification $n) => [
+                        'title' => $n->data['title'] ?? class_basename($n->type),
+                        'event_type' => $n->data['event_type'] ?? null,
+                        'read_at' => $n->read_at,
+                        'created_at' => $n->created_at,
+                    ])->all()
+                : [],
+
+            // internal notes — existing Order::internal_notes column, edited via
+            // the standard OrderResource edit form; shown here read-only so no
+            // second write path is invented for the same field.
+            'internal_notes' => $order->internal_notes,
         ];
     }
 

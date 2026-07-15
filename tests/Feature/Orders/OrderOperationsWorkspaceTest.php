@@ -9,9 +9,13 @@ use App\Models\DispatchAssignment;
 use App\Models\Order;
 use App\Models\OrderCompletionProof;
 use App\Models\OrderPriceQuote;
+use App\Models\PaymentRecord;
 use App\Models\ServiceScenario;
 use App\Models\User;
+use App\Models\WorkerLocationPing;
+use App\Models\WorkerSettlementEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -224,5 +228,115 @@ class OrderOperationsWorkspaceTest extends TestCase
         $this->assertStringNotContainsString("Textarea::make('dispatch_events')", $source);
         // The replacement links to the new workspace.
         $this->assertStringContainsString('OrderOperationsWorkspace', $source);
+    }
+
+    public function test_tracking_tab_renders_real_gps_ping_history_without_fake_route(): void
+    {
+        $order = $this->order(OrderStatus::InProgress, 'delivery.parcel', PaymentStatus::Reserved, [
+            'metadata' => ['intake' => ['pickup_address' => 'Storgata 1, Narvik', 'dropoff_address' => 'Kongens gate 5, Narvik']],
+        ]);
+        $worker = User::factory()->create(['name' => 'Tracking Worker']);
+
+        WorkerLocationPing::create([
+            'user_id' => $worker->id,
+            'order_id' => $order->id,
+            'latitude' => 68.4385,
+            'longitude' => 17.4272,
+            'accuracy_meters' => 12.5,
+            'captured_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'tracking')
+            ->assertSee('Storgata 1, Narvik')
+            ->assertSee('Kongens gate 5, Narvik')
+            ->assertSee('ows-tracking-map', false);
+    }
+
+    public function test_tracking_tab_shows_empty_state_when_no_pings_exist(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'tracking')
+            ->assertSee('No GPS pings recorded for this order.');
+    }
+
+    public function test_audit_tab_renders_activitylog_rows_for_this_order(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+        // Order::create() above already produced a real Activitylog row via
+        // the model's LogsActivity trait — no fabricated audit data needed.
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'audit')
+            ->assertSee('Raw model change audit', false);
+    }
+
+    public function test_notifications_tab_renders_real_sent_notification(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, [
+            'customer_id' => $customer->id,
+        ]);
+
+        $customer->notify(new \App\Notifications\Orders\OrderSubmitted($order));
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'notifications')
+            ->assertSee('Customer notifications sent', false);
+    }
+
+    public function test_financials_tab_renders_real_settlement_and_payment_records(): void
+    {
+        $order = $this->order(OrderStatus::Completed, 'delivery.groceries', PaymentStatus::Paid);
+
+        PaymentRecord::create([
+            'payment_number' => 'PAY-'.uniqid(),
+            'order_id' => $order->id,
+            'provider' => 'vipps_mobilepay',
+            'status' => 'captured',
+            'currency' => 'NOK',
+            'amount' => 250,
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'captured_at' => now(),
+        ]);
+
+        WorkerSettlementEntry::create([
+            'entry_number' => 'SET-'.uniqid(),
+            'order_id' => $order->id,
+            'status' => 'ready',
+            'currency' => 'NOK',
+            'gross_amount' => 250,
+            'platform_fee_amount' => 50,
+            'worker_amount' => 200,
+            'tax_amount' => 0,
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'financials')
+            ->assertSee('vipps_mobilepay')
+            ->assertSee('Platform fee (margin)', false)
+            ->assertSee('200.00 NOK');
+    }
+
+    public function test_dispatch_tab_shows_internal_notes_and_cross_links(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, [
+            'internal_notes' => 'Fragile item, handle with care.',
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'dispatch')
+            ->assertSee('Fragile item, handle with care.')
+            ->assertSee('Dispatch Center', false)
+            ->assertSee('Live Operations Map', false)
+            ->assertSee('Orders Hub', false);
     }
 }

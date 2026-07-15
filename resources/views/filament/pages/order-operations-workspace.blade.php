@@ -19,6 +19,9 @@
         'documents' => ['Documents', 'heroicon-m-document-text'],
         'financials' => ['Financials', 'heroicon-m-banknotes'],
         'dispatch' => ['Worker / Dispatch', 'heroicon-m-truck'],
+        'tracking' => ['Route & Tracking', 'heroicon-m-map'],
+        'audit' => ['Audit', 'heroicon-m-shield-check'],
+        'notifications' => ['Notifications', 'heroicon-m-bell'],
     ];
 @endphp
 
@@ -97,7 +100,7 @@
 .ows-modal-f{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.3rem}
 </style>
 
-<div class="ows">
+<div class="ows" wire:poll.15s="refreshOrder">
 
     {{-- ===== TOP OPERATIONAL BAR ===== --}}
     <div class="ows-glass ows-bar">
@@ -148,6 +151,9 @@
                 @svg($icon){{ $label }}
                 @if($key === 'timeline' && count($timeline))<b>{{ count($timeline) }}</b>@endif
                 @if($key === 'documents' && (count($proofs) + count($billing)))<b>{{ count($proofs) + count($billing) }}</b>@endif
+                @if($key === 'tracking' && count($tracking['pings']))<b>{{ count($tracking['pings']) }}</b>@endif
+                @if($key === 'audit' && count($audit))<b>{{ count($audit) }}</b>@endif
+                @if($key === 'notifications' && count($notifications))<b>{{ count($notifications) }}</b>@endif
             </button>
         @endforeach
     </div>
@@ -366,7 +372,31 @@
                         @endforelse
                     </div>
                 </div>
-                <div style="font-size:.68rem;color:var(--m)">Unified financial breakdown across quotes, payments and settlements is a later stage. This view renders the real OrderPriceQuote breakdown as structured lines instead of raw JSON.</div>
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-credit-card')Payment records</div>
+                        @forelse($financials['payments'] as $p)
+                            <div class="ows-kv"><b>{{ $money($p['amount'], $p['currency'] ?? 'NOK') }}</b><span>{!! $chip($p['status'], $p['status_key']) !!} @if($p['provider']) · {{ $p['provider'] }}@endif · {{ $fmt($p['captured_at'] ?? $p['at']) }}</span></div>
+                        @empty
+                            <div style="font-size:.78rem;color:var(--m)">No payment records exist for this order.</div>
+                        @endforelse
+                    </div>
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-scale')Worker settlement &amp; platform margin</div>
+                        @forelse($financials['settlements'] as $s)
+                            <div class="ows-kv"><b>{{ $s['entry_number'] ?? '—' }}</b><span>{!! $chip($s['status'], $s['status_key']) !!}</span></div>
+                            <div class="ows-break"><b>Gross</b><span>{{ $money($s['gross_amount'], $s['currency'] ?? 'NOK') }}</span></div>
+                            <div class="ows-break"><b>Worker payout</b><span>{{ $money($s['worker_amount'], $s['currency'] ?? 'NOK') }}</span></div>
+                            <div class="ows-break"><b>Platform fee (margin)</b><span>{{ $money($s['platform_fee_amount'], $s['currency'] ?? 'NOK') }}</span></div>
+                            @if((float)($s['tax_amount'] ?? 0) > 0)<div class="ows-break"><b>Tax</b><span>{{ $money($s['tax_amount'], $s['currency'] ?? 'NOK') }}</span></div>@endif
+                            @if($s['blocker_reason'])<div class="ows-note" style="--h:#fbbf24">{{ $s['blocker_reason'] }}</div>@endif
+                            @if($s['paid_at'])<div style="font-size:.68rem;color:var(--m)">Paid out {{ $fmt($s['paid_at']) }}</div>@endif
+                        @empty
+                            <div style="font-size:.78rem;color:var(--m)">No settlement entry exists for this order yet — margin is not computed until one is created.</div>
+                        @endforelse
+                    </div>
+                </div>
+                <div style="font-size:.68rem;color:var(--m)">Payment and settlement rows above are the real PaymentRecord/WorkerSettlementEntry data for this order — not derived or estimated.</div>
             </div>
         @endif
 
@@ -416,6 +446,96 @@
                         @endforelse
                     </div>
                 </div>
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-pencil-square')Internal notes</div>
+                    <div style="font-size:.78rem;color:var(--t2);white-space:pre-wrap">{{ $internal_notes ?: '—' }}</div>
+                    <div style="font-size:.68rem;color:var(--m)">Edited on the standard order edit form — shown here read-only so there is only one place that writes this field.</div>
+                </div>
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-arrow-top-right-on-square')Related operational views</div>
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                        <a href="{{ \App\Filament\Pages\DispatchCenter::getUrl() }}" class="ows-btn">@svg('heroicon-m-truck')Dispatch Center</a>
+                        <a href="{{ \App\Filament\Pages\LiveOperationsMap::getUrl() }}" class="ows-btn">@svg('heroicon-m-map')Live Operations Map</a>
+                        <a href="{{ \App\Filament\Pages\OrdersHub::getUrl() }}" class="ows-btn">@svg('heroicon-m-squares-2x2')Orders Hub</a>
+                    </div>
+                    <div style="font-size:.68rem;color:var(--m)">Assignment/reassignment actions live in Dispatch Center — this Workspace is read-only for dispatch to avoid a second place that can mutate assignments.</div>
+                </div>
+            </div>
+        @endif
+
+        {{-- ===== ROUTE & TRACKING ===== --}}
+        @if($tab === 'tracking')
+            <div class="ows-panel">
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-map-pin')Intake addresses</div>
+                        <div class="ows-kv"><b>Pickup / from</b><span>{{ $tracking['pickup_address'] ?? '—' }}</span></div>
+                        <div class="ows-kv"><b>Drop-off / to</b><span>{{ $tracking['dropoff_address'] ?? '—' }}</span></div>
+                        <div style="font-size:.68rem;color:var(--m)">No pickup/dropoff coordinates exist in this schema — only the address text captured at intake. The map below plots the worker's real GPS ping history only.</div>
+                    </div>
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-signal')Latest position</div>
+                        @if($tracking['latest_ping'])
+                            <div class="ows-kv"><b>Captured</b><span>{{ $fmt($tracking['latest_ping']->captured_at) }} @if($tracking['latest_ping_stale'])<span style="color:#f87171">(stale)</span>@endif</span></div>
+                            <div class="ows-kv"><b>Accuracy</b><span>{{ $tracking['latest_ping']->accuracy_meters ? number_format((float)$tracking['latest_ping']->accuracy_meters).' m' : '—' }}</span></div>
+                        @else
+                            <div style="font-size:.78rem;color:var(--m)">No GPS ping recorded for this order yet.</div>
+                        @endif
+                    </div>
+                </div>
+                @if(count($tracking['pings']))
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-map')Worker GPS history ({{ count($tracking['pings']) }} pings)</div>
+                        <div id="ows-tracking-map" wire:ignore style="height:340px;border-radius:.6rem;overflow:hidden"></div>
+                    </div>
+                @else
+                    <div class="ows-empty">@svg('heroicon-o-map')No GPS pings recorded for this order.</div>
+                @endif
+            </div>
+        @endif
+
+        {{-- ===== AUDIT ===== --}}
+        @if($tab === 'audit')
+            <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-shield-check')Raw model change audit ({{ count($audit) }})</div>
+                    <div style="font-size:.68rem;color:var(--m);margin-bottom:.3rem">Distinct from the Timeline tab: Timeline is domain lifecycle events, this is the raw Spatie Activitylog record of attribute changes on this order.</div>
+                    @forelse($audit as $a)
+                        <div class="ows-ev">
+                            <span class="ows-ev-dot"></span>
+                            <time>{{ $fmt($a['at']) }}</time>
+                            <span style="min-width:0">
+                                <b style="color:var(--t)">{{ $a['event'] }}</b>
+                                <span style="color:var(--m)"> · by {{ $a['actor'] }}</span>
+                                @if($a['changes'])<div style="color:var(--m);font-size:.68rem;overflow-wrap:anywhere">{{ json_encode($a['changes'], JSON_UNESCAPED_SLASHES) }}</div>@endif
+                            </span>
+                        </div>
+                    @empty
+                        <div class="ows-empty">@svg('heroicon-o-shield-check')No audited attribute changes recorded for this order.</div>
+                    @endforelse
+                </div>
+            </div>
+        @endif
+
+        {{-- ===== NOTIFICATIONS ===== --}}
+        @if($tab === 'notifications')
+            <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-bell')Customer notifications sent ({{ count($notifications) }})</div>
+                    <div style="font-size:.68rem;color:var(--m);margin-bottom:.3rem">Real database-channel notifications already sent to this order's customer — not a separate notification system.</div>
+                    @forelse($notifications as $n)
+                        <div class="ows-ev">
+                            <span class="ows-ev-dot"></span>
+                            <time>{{ $fmt($n['created_at']) }}</time>
+                            <span style="min-width:0">
+                                <b style="color:var(--t)">{{ $n['title'] }}</b>
+                                <span style="color:var(--m)">{{ $n['read_at'] ? ' · read '.$fmt($n['read_at']) : ' · unread' }}</span>
+                            </span>
+                        </div>
+                    @empty
+                        <div class="ows-empty">@svg('heroicon-o-bell')No notifications sent for this order yet.</div>
+                    @endforelse
+                </div>
             </div>
         @endif
     </div>
@@ -452,4 +572,38 @@
         </div>
     @endif
 </div>
+
+@if($tab === 'tracking' && count($tracking['pings']))
+    @push('styles')
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    @endpush
+    @push('scripts')
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+    (() => {
+        const init = () => {
+            const container = document.getElementById('ows-tracking-map');
+            if (!container || typeof L === 'undefined') return;
+            const pings = @json(collect($tracking['pings'])->map(fn ($p) => ['lat' => $p['lat'], 'lng' => $p['lng']]));
+            if (!pings.length) return;
+            const map = L.map(container, { zoomControl: true });
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19,
+            }).addTo(map);
+            const latlngs = pings.map(p => [p.lat, p.lng]);
+            L.polyline(latlngs, { color: '#84ff2a', weight: 3 }).addTo(map);
+            L.circleMarker(latlngs[0], { radius: 6, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map).bindPopup('Most recent ping');
+            if (latlngs.length > 1) {
+                L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#94a3b8', fillColor: '#94a3b8', fillOpacity: 1 }).addTo(map).bindPopup('Oldest ping shown');
+            }
+            map.fitBounds(latlngs.length > 1 ? latlngs : [latlngs[0], latlngs[0]], { maxZoom: 15, padding: [24, 24] });
+        };
+        document.addEventListener('DOMContentLoaded', init, { once: true });
+        document.addEventListener('livewire:navigated', init);
+        setTimeout(init, 50);
+    })();
+    </script>
+    @endpush
+@endif
 </x-filament-panels::page>
