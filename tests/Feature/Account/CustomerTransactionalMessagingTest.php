@@ -149,9 +149,12 @@ class CustomerTransactionalMessagingTest extends TestCase
 
         $this->assertStringContainsString('Bekreft e-postadressen din', $html);
         $this->assertStringContainsString('Bekreft e-post', $html);
-        $this->assertStringContainsString('/email/verify/'.$user->id.'/', $html);
+        $this->assertStringContainsString('/email/verify-link/'.$user->id.'/', $html);
         $this->assertStringContainsString('signature=', $html);
         $this->assertStringNotContainsString('Verify Email Address', $html);
+
+        $this->get($mail->viewData['url'])->assertRedirect('/login?verified=1');
+        $this->assertNotNull($user->fresh()->email_verified_at);
     }
 
 }

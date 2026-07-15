@@ -22,6 +22,7 @@ use App\Http\Controllers\AccountPushSubscriptionController;
 use App\Http\Controllers\AccountSessionController;
 use App\Http\Controllers\AccountNotificationController;
 use App\Http\Controllers\CustomerPhoneVerificationController;
+use App\Http\Controllers\CustomerEmailVerificationController;
 use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\AccountManualQuoteController;
 use App\Http\Controllers\AccountManualQuotePaymentController;
@@ -71,6 +72,8 @@ Route::post('/become-worker/phone/verify', [PublicWorkerApplicationController::c
 Route::get('/worker-invitations/received', [PublicWorkerInvitationController::class, 'received'])->name('public.worker-invitations.received');
 Route::get('/worker-invitations/{token}', [PublicWorkerInvitationController::class, 'show'])->name('public.worker-invitations.show');
 Route::post('/worker-invitations/{token}', [PublicWorkerInvitationController::class, 'store'])->name('public.worker-invitations.store');
+
+Route::get('/email/verify-link/{id}/{hash}', CustomerEmailVerificationController::class)->middleware(['signed', 'throttle:6,1'])->name('customer.verification.verify');
 
 Route::get('/worker', fn () => redirect()->route('worker.dashboard'))->name('worker.entry');
 

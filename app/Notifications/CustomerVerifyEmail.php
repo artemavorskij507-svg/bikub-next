@@ -32,7 +32,11 @@ final class CustomerVerifyEmail extends VerifyEmail implements ShouldQueue
             'uk' => ['Підтвердьте адресу електронної пошти', 'Вітаємо!', 'Підтвердьте адресу електронної пошти, щоб захистити обліковий запис BiKuBe й отримати доступ до всіх функцій.', 'Підтвердити пошту', 'Безпечне підтвердження облікового запису', 'Це персональне посилання з обмеженим строком дії. Не передавайте його іншим.', 'Якщо кнопка не працює, скопіюйте це посилання у браузер:'],
         ][$locale];
         [$title, $greeting, $body, $action, $eyebrow, $footer, $fallback] = $copy;
-        $url = $this->verificationUrl($notifiable);
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'customer.verification.verify',
+            now()->addMinutes((int) config('auth.verification.expire', 60)),
+            ['id' => $notifiable->getKey(), 'hash' => sha1($notifiable->getEmailForVerification())],
+        );
         $data = compact('locale', 'title', 'greeting', 'body', 'url', 'footer', 'fallback');
         $data['eyebrow'] = $eyebrow;
         $data['actionLabel'] = $action;
