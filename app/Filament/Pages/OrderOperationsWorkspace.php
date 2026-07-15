@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Services\Finance\ManualQuoteService;
 use App\Support\Orders\ManualQuoteReviewPresenter;
@@ -75,13 +76,24 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         'excluded' => '',
         'internal_note' => '',
         'expires_at' => '',
+        'change_reason' => '',
+    ];
+
+    /** Request-customer-information modal state. */
+    public bool $showRequestInfo = false;
+
+    /** @var array<string, string> */
+    public array $requestInfoForm = [
+        'question' => '',
+        'category' => 'general',
+        'internal_note' => '',
     ];
 
     protected static bool $shouldRegisterNavigation = false;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Orders';
 
-    protected static ?string $slug = 'order-operations/{order}';
+    protected static ?string $slug = 'order-operations/{order?}';
 
     protected string $view = 'filament.pages.order-operations-workspace';
 
@@ -100,8 +112,14 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         return '';
     }
 
-    public function mount(Order $order): void
+    public function mount(?Order $order = null): void
     {
+        if (! $order) {
+            $this->redirect(OrderResource::getUrl('index'));
+
+            return;
+        }
+
         $this->authorizeAccess($order);
 
         // Supports deep-linking a specific tab (?tab=tracking) so other pages
@@ -118,7 +136,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'customer',
             'items',
             'events',
-            'priceQuotes',
+            'priceQuotes.versions.createdBy',
             'dispatchAssignments.assignedUser.workerProfile',
             'dispatchEvents',
             'completionProofs.worker',
@@ -154,7 +172,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
     {
         $this->order->refresh()->load([
             'events',
-            'priceQuotes',
+            'priceQuotes.versions.createdBy',
             'dispatchAssignments.assignedUser.workerProfile',
             'dispatchEvents',
             'completionProofs.worker',
@@ -245,6 +263,80 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             ->send();
     }
 
+    // --- Request customer information (delegates to ManualQuoteService) --------
+
+    public function openRequestInfo(): void
+    {
+        $this->requestInfoForm = ['question' => '', 'category' => 'general', 'internal_note' => ''];
+        $this->showRequestInfo = true;
+    }
+
+    public function closeRequestInfo(): void
+    {
+        $this->showRequestInfo = false;
+    }
+
+    public function submitRequestInfo(): void
+    {
+        $question = trim($this->requestInfoForm['question'] ?? '');
+        if ($question === '') {
+            Notification::make()->title('A question is required.')->danger()->send();
+
+            return;
+        }
+
+        try {
+            app(ManualQuoteService::class)->requestCustomerInformation(
+                $this->order,
+                auth()->user(),
+                $question,
+                $this->requestInfoForm['category'] ?? null,
+                $this->requestInfoForm['internal_note'] ?: null,
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
+
+            return;
+        }
+
+        $this->order->refresh()->load('events');
+        $this->showRequestInfo = false;
+
+        Notification::make()
+            ->title('Information request sent')
+            ->body('The customer has been notified. This does not change the quote status or price.')
+            ->success()
+            ->send();
+    }
+
+    // --- Resend quote notification (delegates to ManualQuoteService) -----------
+
+    public function getCanResendQuoteProperty(): bool
+    {
+        $quote = $this->order->latestPriceQuote();
+
+        return (bool) $quote && in_array($quote->status, ['quote_prepared', 'quote_sent'], true);
+    }
+
+    public function resendQuote(): void
+    {
+        try {
+            app(ManualQuoteService::class)->resendQuoteNotification($this->order, auth()->user());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
+
+            return;
+        }
+
+        $this->order->refresh()->load('events');
+
+        Notification::make()
+            ->title('Quote notification resent')
+            ->body('Quote status and price are unchanged.')
+            ->success()
+            ->send();
+    }
+
     // --- View model -------------------------------------------------------------
 
     private ?array $presenterCache = null;
@@ -293,7 +385,20 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             // intake / manual quote
             'presenter' => $presenter,
             'can_prepare_quote' => $this->canPrepareQuote,
+            'can_resend_quote' => $this->canResendQuote,
             'is_quote_revision' => (bool) $latestQuote && in_array($latestQuote->status, ['manual_review_required', 'quote_prepared', 'quote_sent', 'estimated'], true),
+            // Real "waiting on customer" state: the most recent relevant
+            // event is an information request with no later quote action
+            // since, not a fabricated status - null when there is nothing
+            // to wait on.
+            'waiting_for_customer_info' => (function () use ($order) {
+                $latest = $order->events()
+                    ->whereIn('event_type', ['manual_quote.information_requested', 'manual_quote.prepared', 'manual_quote.revised', 'manual_quote.accepted', 'manual_quote.declined'])
+                    ->latest('created_at')
+                    ->first();
+
+                return $latest && $latest->event_type === 'manual_quote.information_requested' ? $latest->created_at : null;
+            })(),
 
             // timeline
             'timeline' => $order->events->map(fn ($e) => [
@@ -355,6 +460,25 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                     'currency' => $q->currency,
                     'at' => $q->created_at,
                 ])->all(),
+                // Real version history for the current quote (Stage D). Each
+                // entry is an immutable pre-revision snapshot saved by
+                // ManualQuoteService before overwriting the live row - the
+                // live row itself (shown above as latest_quote) is always
+                // the newest/current version implicitly.
+                'versions' => $latestQuote ? $latestQuote->versions->map(function ($v) use ($latestQuote) {
+                    $prevTotal = (float) ($v->snapshot['total'] ?? 0);
+
+                    return [
+                        'version_number' => $v->version_number,
+                        'total' => $prevTotal,
+                        'currency' => $v->snapshot['currency'] ?? $latestQuote->currency,
+                        'status' => $this->labelize((string) ($v->snapshot['status'] ?? '')),
+                        'change_reason' => $v->change_reason,
+                        'created_by' => $v->createdBy?->name,
+                        'created_at' => $v->created_at,
+                        'difference' => round((float) $latestQuote->total - $prevTotal, 2),
+                    ];
+                })->all() : [],
                 'payments' => $order->paymentRecords->map(fn ($p) => [
                     'status' => $this->labelize((string) $p->status),
                     'status_key' => $p->status,

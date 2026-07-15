@@ -101,8 +101,8 @@
 .ows-modal-d{font-size:.74rem;color:var(--m)}
 .ows-field{display:flex;flex-direction:column;gap:.25rem}
 .ows-field label{font-size:.68rem;font-weight:700;color:var(--t2)}
-.ows-field input,.ows-field textarea{width:100%;border:1px solid var(--line);border-radius:.6rem;background:rgba(2,6,23,.06);color:var(--t);font-size:.8rem;padding:.5rem .65rem}
-.dark .ows-field input,.dark .ows-field textarea{background:rgba(2,6,23,.3);color-scheme:dark}
+.ows-field input,.ows-field textarea,.ows-field select{width:100%;border:1px solid var(--line);border-radius:.6rem;background:rgba(2,6,23,.06);color:var(--t);font-size:.8rem;padding:.5rem .65rem}
+.dark .ows-field input,.dark .ows-field textarea,.dark .ows-field select{background:rgba(2,6,23,.3);color-scheme:dark}
 .ows-field textarea{min-height:3.2rem;resize:vertical}
 .ows-row2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .ows-modal-f{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.3rem}
@@ -274,7 +274,16 @@
                             @else
                                 <span style="font-size:.72rem;color:var(--m);align-self:center">Quote preparation is not available in the current state.</span>
                             @endif
+                            <button type="button" class="ows-btn" wire:click="openRequestInfo">@svg('heroicon-m-question-mark-circle')Request customer information</button>
+                            @if($can_resend_quote)
+                                <button type="button" class="ows-btn" wire:click="resendQuote" wire:loading.attr="disabled" wire:confirm="Resend the current quote notification to the customer? This does not change the price.">@svg('heroicon-m-paper-airplane')Resend quote notification</button>
+                            @endif
                         </div>
+                        @if($waiting_for_customer_info)
+                            <div class="ows-note" style="--h:#38bdf8;margin-top:.5rem">
+                                <b>Waiting for customer information</b> — requested {{ $waiting_for_customer_info->diffForHumans() }}
+                            </div>
+                        @endif
                     </div>
                 @else
                     <div class="ows-empty">@svg('heroicon-o-clipboard-document')This order is not a manual-quote intake. Standard scenario intake was captured at checkout.</div>
@@ -384,6 +393,24 @@
                         @endforelse
                     </div>
                 </div>
+                @if(count($financials['versions']))
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-clock')Revision history ({{ count($financials['versions']) }} prior version{{ count($financials['versions']) === 1 ? '' : 's' }})</div>
+                        <div style="font-size:.68rem;color:var(--m);margin-bottom:.3rem">Each entry is the quote's real state immediately before that revision overwrote it — not reconstructed or estimated.</div>
+                        @foreach($financials['versions'] as $v)
+                            <div class="ows-break">
+                                <b>Version {{ $v['version_number'] }}: {{ $money($v['total'], $v['currency']) }}</b>
+                                <span style="color:{{ $v['difference'] > 0 ? '#f87171' : ($v['difference'] < 0 ? '#34d399' : 'var(--t)') }}">
+                                    {{ $v['difference'] > 0 ? '+' : '' }}{{ $money($v['difference'], $v['currency']) }} since
+                                </span>
+                            </div>
+                            <div style="font-size:.68rem;color:var(--m);margin-bottom:.4rem">
+                                {{ $v['created_by'] ?? 'Unknown admin' }} · {{ $fmt($v['created_at']) }}
+                                @if($v['change_reason'])· {{ $v['change_reason'] }}@endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="ows-grid">
                     <div class="ows-sec">
                         <div class="ows-sec-t">@svg('heroicon-m-credit-card')Payment records</div>
@@ -626,9 +653,37 @@
                     <div class="ows-field"><label>Excluded / conditions</label><textarea wire:model="prepareForm.excluded"></textarea></div>
                 </div>
                 <div class="ows-field"><label>Internal admin note</label><textarea wire:model="prepareForm.internal_note"></textarea></div>
+                @if($is_quote_revision)
+                    <div class="ows-field"><label>Reason for this revision</label><input type="text" wire:model="prepareForm.change_reason" placeholder="e.g. Additional helper required" maxlength="255"></div>
+                @endif
                 <div class="ows-modal-f">
                     <button type="button" class="ows-btn" style="--h:#94a3b8" wire:click="closePrepare">Cancel</button>
-                    <button type="button" class="ows-btn solid" wire:click="submitPrepare" wire:loading.attr="disabled">Prepare quote</button>
+                    <button type="button" class="ows-btn solid" wire:click="submitPrepare" wire:loading.attr="disabled">{{ $is_quote_revision ? 'Save revision' : 'Prepare quote' }}</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ===== REQUEST CUSTOMER INFORMATION MODAL ===== --}}
+    @if($showRequestInfo)
+        <div class="ows-modal" wire:click.self="closeRequestInfo">
+            <div class="ows-glass ows-modal-c">
+                <div class="ows-modal-t">Request customer information</div>
+                <div class="ows-modal-d">Sends the customer a notification asking for the information below. Does not change the quote status or price, and does not accept/decline on the customer's behalf.</div>
+                <div class="ows-field">
+                    <label>Category</label>
+                    <select wire:model="requestInfoForm.category">
+                        <option value="general">General</option>
+                        <option value="item_details">Item details</option>
+                        <option value="access">Access / logistics</option>
+                        <option value="photos">Photos needed</option>
+                    </select>
+                </div>
+                <div class="ows-field"><label>Question for the customer</label><textarea wire:model="requestInfoForm.question" placeholder="What do you need to know to finish pricing this order?" required></textarea></div>
+                <div class="ows-field"><label>Internal note (not visible to customer)</label><textarea wire:model="requestInfoForm.internal_note"></textarea></div>
+                <div class="ows-modal-f">
+                    <button type="button" class="ows-btn" style="--h:#94a3b8" wire:click="closeRequestInfo">Cancel</button>
+                    <button type="button" class="ows-btn solid" wire:click="submitRequestInfo" wire:loading.attr="disabled">Send request</button>
                 </div>
             </div>
         </div>

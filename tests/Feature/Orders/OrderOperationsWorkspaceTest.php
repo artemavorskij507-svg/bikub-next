@@ -507,4 +507,140 @@ class OrderOperationsWorkspaceTest extends TestCase
         $this->assertSame(17.4272, (float) $geo['lng']);
         $this->assertIsArray($geo['pickup']);
     }
+
+    // --- Stage D: manual quote versioning, request-info, resend ------------
+
+    public function test_revising_a_quote_creates_an_immutable_version_snapshot(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.bulky', PaymentStatus::Pending, [
+            'source' => 'public_manual_quote',
+            'metadata' => ['intake' => ['quote_type' => 'bulky_delivery']],
+        ]);
+        OrderPriceQuote::create([
+            'order_id' => $order->id,
+            'quote_number' => 'Q-'.uniqid(),
+            'status' => 'quote_prepared',
+            'currency' => 'NOK',
+            'subtotal' => 300,
+            'fees_total' => 0,
+            'discounts_total' => 0,
+            'tax_total' => 0,
+            'total' => 300,
+        ]);
+
+        $component = Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('prepareForm.subtotal', '450')
+            ->set('prepareForm.total', '450')
+            ->set('prepareForm.change_reason', 'Additional helper required')
+            ->call('submitPrepare');
+
+        $order->refresh();
+        $liveQuote = $order->latestPriceQuote();
+        $this->assertSame(450.0, (float) $liveQuote->total, 'The live row is still the single current quote.');
+
+        $versions = \App\Models\OrderPriceQuoteVersion::where('order_price_quote_id', $liveQuote->id)->get();
+        $this->assertCount(1, $versions);
+        $this->assertSame(1, $versions->first()->version_number);
+        $this->assertSame(300.0, (float) $versions->first()->snapshot['total']);
+        $this->assertSame('Additional helper required', $versions->first()->change_reason);
+
+        $component->set('tab', 'financials')
+            ->assertSee('Version 1: 300.00 NOK')
+            ->assertSee('Additional helper required');
+    }
+
+    public function test_second_revision_creates_version_two_and_keeps_version_one_unchanged(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.bulky', PaymentStatus::Pending, [
+            'source' => 'public_manual_quote',
+            'metadata' => ['intake' => ['quote_type' => 'bulky_delivery']],
+        ]);
+        OrderPriceQuote::create([
+            'order_id' => $order->id,
+            'quote_number' => 'Q-'.uniqid(),
+            'status' => 'quote_prepared',
+            'currency' => 'NOK',
+            'subtotal' => 300,
+            'total' => 300,
+        ]);
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('prepareForm.subtotal', '450')->set('prepareForm.total', '450')
+            ->call('submitPrepare');
+
+        Livewire::actingAs($admin)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('prepareForm.subtotal', '500')->set('prepareForm.total', '500')
+            ->call('submitPrepare');
+
+        $liveQuote = $order->refresh()->latestPriceQuote();
+        $this->assertSame(500.0, (float) $liveQuote->total);
+
+        $versions = \App\Models\OrderPriceQuoteVersion::where('order_price_quote_id', $liveQuote->id)->orderBy('version_number')->get();
+        $this->assertCount(2, $versions);
+        $this->assertSame(300.0, (float) $versions[0]->snapshot['total'], 'Version 1 must remain the original pre-revision snapshot, untouched by later revisions.');
+        $this->assertSame(450.0, (float) $versions[1]->snapshot['total']);
+    }
+
+    public function test_request_customer_information_notifies_without_changing_quote_or_price(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->order(OrderStatus::Submitted, 'delivery.bulky', PaymentStatus::Pending, [
+            'source' => 'public_manual_quote',
+            'metadata' => ['intake' => ['quote_type' => 'bulky_delivery']],
+            'customer_id' => $customer->id,
+        ]);
+        \Illuminate\Support\Facades\Notification::fake();
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'intake')
+            ->set('requestInfoForm.question', 'How many stairs are at the pickup address?')
+            ->call('submitRequestInfo')
+            ->assertSee('Waiting for customer information', false);
+
+        \Illuminate\Support\Facades\Notification::assertSentTo($customer, \App\Notifications\Orders\QuoteInformationRequested::class);
+        $this->assertTrue($order->events()->where('event_type', 'manual_quote.information_requested')->exists());
+        // No quote exists at all yet - proves this action never touches price/status.
+        $this->assertNull($order->refresh()->latestPriceQuote());
+    }
+
+    public function test_resend_quote_notification_requires_a_prepared_quote_and_respects_cooldown(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->order(OrderStatus::Submitted, 'delivery.bulky', PaymentStatus::Pending, [
+            'source' => 'public_manual_quote',
+            'metadata' => ['intake' => ['quote_type' => 'bulky_delivery']],
+            'customer_id' => $customer->id,
+        ]);
+        OrderPriceQuote::create([
+            'order_id' => $order->id,
+            'quote_number' => 'Q-'.uniqid(),
+            'status' => 'quote_prepared',
+            'currency' => 'NOK',
+            'total' => 300,
+        ]);
+        \Illuminate\Support\Facades\Notification::fake();
+
+        // The quote's own creation is real DB data, not an event row, so the
+        // first resend attempt has no prior manual_quote.* event within the
+        // cooldown window and should succeed immediately.
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->call('resendQuote');
+
+        $this->assertTrue($order->events()->where('event_type', 'manual_quote.resent')->exists());
+        $statusBefore = $order->refresh()->latestPriceQuote()->status;
+
+        // Immediately resending again must be blocked by the cooldown.
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->call('resendQuote');
+
+        $this->assertSame(1, $order->events()->where('event_type', 'manual_quote.resent')->count(), 'Cooldown must prevent a second resend within 5 minutes.');
+        $this->assertSame($statusBefore, $order->refresh()->latestPriceQuote()->status, 'Resend must never change quote status.');
+    }
 }
