@@ -43,11 +43,25 @@ final class CustomerTransactionalNotification extends Notification implements Sh
     public function toMail(object $notifiable): MailMessage
     {
         [$subject, $body] = $this->copy($notifiable);
-        $message = (new MailMessage)->subject($subject)->greeting($this->greeting($notifiable))->line($body);
-        if ($url = $this->context['url'] ?? null) {
-            $message->action($this->actionLabel($notifiable), url($url));
-        }
-        return $message->line($this->footer($notifiable));
+        $locale = $this->localeFor($notifiable);
+        $url = isset($this->context['url']) ? url($this->context['url']) : null;
+        $data = [
+            'locale' => $locale,
+            'eyebrow' => match ($locale) { 'ru' => 'Уведомление аккаунта', 'uk' => 'Сповіщення облікового запису', 'en' => 'Account notification', default => 'Kontovarsel' },
+            'title' => $subject,
+            'greeting' => $this->greeting($notifiable),
+            'body' => $body,
+            'url' => $url,
+            'actionLabel' => $this->actionLabel($notifiable),
+            'footer' => $this->footer($notifiable),
+            'fallback' => match ($locale) { 'ru' => 'Если кнопка не работает, скопируйте эту ссылку в браузер:', 'uk' => 'Якщо кнопка не працює, скопіюйте це посилання у браузер:', 'en' => 'If the button does not work, copy this link into your browser:', default => 'Hvis knappen ikke virker, kopier denne lenken til nettleseren:' },
+            'headerImage' => asset('images/email/bikube-arctic-header.jpg'),
+        ];
+
+        return (new MailMessage)
+            ->subject($subject)
+            ->view('mail.customer-notification', $data)
+            ->text('mail.customer-notification-text', $data);
     }
 
     public function toTwilioSms(object $notifiable): string
@@ -116,7 +130,8 @@ final class CustomerTransactionalNotification extends Notification implements Sh
         return $map[$locale][$this->event] ?? $map['en'][$this->event] ?? ['BiKuBe update', 'Your BiKuBe account was updated.'];
     }
 
-    private function greeting(object $notifiable): string { return match ($notifiable->preferred_locale ?? 'nb') { 'ru' => 'Здравствуйте!', 'uk' => 'Вітаємо!', 'en' => 'Hello!', default => 'Hei!' }; }
+    private function localeFor(object $notifiable): string { return in_array($notifiable->preferred_locale ?? null, ['ru', 'nb', 'en', 'uk'], true) ? $notifiable->preferred_locale : 'nb'; }
+    private function greeting(object $notifiable): string { return match ($this->localeFor($notifiable)) { 'ru' => 'Здравствуйте!', 'uk' => 'Вітаємо!', 'en' => 'Hello!', default => 'Hei!' }; }
     private function footer(object $notifiable): string { return match ($notifiable->preferred_locale ?? 'nb') { 'ru' => 'Это строго транзакционное сообщение, не реклама.', 'uk' => 'Це суто транзакційне повідомлення, не реклама.', 'en' => 'This is a strictly transactional message, not marketing.', default => 'Dette er en ren transaksjonsmelding, ikke markedsføring.' }; }
     private function actionLabel(object $notifiable): string { return match ($notifiable->preferred_locale ?? 'nb') { 'ru' => 'Открыть BiKuBe', 'uk' => 'Відкрити BiKuBe', 'en' => 'Open BiKuBe', default => 'Åpne BiKuBe' }; }
 }

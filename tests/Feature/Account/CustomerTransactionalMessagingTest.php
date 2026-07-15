@@ -128,4 +128,30 @@ class CustomerTransactionalMessagingTest extends TestCase
         $this->postJson('/account/api/profile/phone/request', ['phone' => '+4790001234'])->assertStatus(429);
     }
 
+    public function test_branded_transactional_mail_is_fully_norwegian_without_framework_fallback_copy(): void
+    {
+        $user = User::factory()->create(['preferred_locale' => 'nb']);
+        $mail = (new CustomerTransactionalNotification('support_reply', ['url' => '/account/support/1']))->toMail($user);
+        $html = $mail->render();
+
+        $this->assertStringContainsString('Nytt svar fra kundestøtte', $html);
+        $this->assertStringContainsString('Åpne BiKuBe', $html);
+        $this->assertStringContainsString('Hvis knappen ikke virker', $html);
+        $this->assertStringContainsString('/images/email/bikube-arctic-header.jpg', $html);
+        $this->assertStringNotContainsString("If you're having trouble", $html);
+    }
+
+    public function test_branded_verification_mail_uses_norwegian_copy_and_a_valid_signed_url(): void
+    {
+        $user = User::factory()->create(['preferred_locale' => 'nb']);
+        $mail = (new \App\Notifications\CustomerVerifyEmail())->toMail($user);
+        $html = $mail->render();
+
+        $this->assertStringContainsString('Bekreft e-postadressen din', $html);
+        $this->assertStringContainsString('Bekreft e-post', $html);
+        $this->assertStringContainsString('/email/verify/'.$user->id.'/', $html);
+        $this->assertStringContainsString('signature=', $html);
+        $this->assertStringNotContainsString('Verify Email Address', $html);
+    }
+
 }
