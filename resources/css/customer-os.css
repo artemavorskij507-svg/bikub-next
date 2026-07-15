@@ -258,3 +258,6 @@ a { color: inherit; }
 .cos-mobile-head{display:none}
 .cos-header-notifications{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--cos-border);border-radius:12px;color:var(--cos-text-soft);background:var(--cos-panel)}
 @media(max-width:900px){.cos-mobile-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}}
+
+/* Lifecycle connector stays behind markers; labels sit below it, never crossed. */
+@media(min-width:701px){.cos-timeline li{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;padding:0 .6rem 0 0}.cos-timeline li>b{position:relative;z-index:1;padding-left:1px;background:var(--cos-panel)}.cos-timeline li::before{top:13px;left:28px;width:calc(100% - 28px)}}
