@@ -483,6 +483,14 @@
                         @empty
                             <div style="font-size:.78rem;color:var(--m)">No dispatch events recorded.</div>
                         @endforelse
+                        @if($dispatch['can_manage_dispatch'])
+                            <div class="ows-field" style="margin-top:.6rem">
+                                <textarea wire:model="dispatchNote" rows="2" placeholder="Add a dispatch note..."></textarea>
+                                @error('dispatchNote') <span style="color:var(--danger,#dc2626);font-size:.7rem">{{ $message }}</span> @enderror
+                                <button type="button" wire:click="addDispatchNote" class="ows-btn" style="margin-top:.4rem">@svg('heroicon-m-pencil-square')Add note</button>
+                            </div>
+                            <div style="font-size:.68rem;color:var(--m);margin-top:.3rem">A note is an annotation only — it does not assign, reassign, or change dispatch state. That stays in Dispatch Center.</div>
+                        @endif
                     </div>
                 </div>
                 <div class="ows-sec">

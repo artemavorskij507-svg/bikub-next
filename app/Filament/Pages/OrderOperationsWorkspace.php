@@ -337,6 +337,37 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             ->send();
     }
 
+    // --- Dispatch note (delegates to DispatchEngine; no assignment mutation) ---
+    // Assignment/reassignment stays exclusively in Dispatch Center to avoid a
+    // second place that can mutate dispatch state. A note is a pure annotation
+    // (DispatchEngine::recordDispatchEvent), so it is safe to expose here too.
+
+    public string $dispatchNote = '';
+
+    public function getCanManageDispatchProperty(): bool
+    {
+        return (bool) auth()->user()?->can('admin.dispatch.view');
+    }
+
+    public function addDispatchNote(): void
+    {
+        abort_unless($this->canManageDispatch, 403);
+
+        $this->validate(['dispatchNote' => ['required', 'string', 'max:3000']]);
+
+        app(\App\Services\Dispatch\DispatchEngine::class)->recordDispatchEvent(
+            $this->order,
+            'dispatch.note',
+            [],
+            $this->dispatchNote,
+        );
+
+        $this->dispatchNote = '';
+        $this->order->refresh()->load('dispatchEvents');
+
+        Notification::make()->title('Dispatch note recorded')->success()->send();
+    }
+
     // --- View model -------------------------------------------------------------
 
     private ?array $presenterCache = null;
@@ -525,6 +556,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 ])->all(),
                 'ping_count' => $order->workerLocationPings->count(),
                 'stepper' => $truth->groceryStepper(),
+                'can_manage_dispatch' => $this->canManageDispatch,
             ],
 
             // route & tracking — real GPS ping history, real delivery_geo/pickup

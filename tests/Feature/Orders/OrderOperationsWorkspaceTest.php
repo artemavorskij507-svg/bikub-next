@@ -66,7 +66,7 @@ class OrderOperationsWorkspaceTest extends TestCase
         $user = User::factory()->create();
         $role = Role::findOrCreate('admin', 'web');
         foreach ([
-            'admin.orders.view', 'admin.orders.manage',
+            'admin.orders.view', 'admin.orders.manage', 'admin.dispatch.view',
             'View:Order', 'ViewAny:Order', 'Update:Order', 'Create:Order',
         ] as $permission) {
             $role->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
@@ -338,6 +338,54 @@ class OrderOperationsWorkspaceTest extends TestCase
             ->assertSee('Dispatch Center', false)
             ->assertSee('Live Operations Map', false)
             ->assertSee('Orders Hub', false);
+    }
+
+    public function test_dispatch_note_is_recorded_via_the_existing_dispatch_engine_without_touching_assignment(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'dispatch')
+            ->set('dispatchNote', 'Called customer, gate code is 4471.')
+            ->call('addDispatchNote')
+            ->assertHasNoErrors()
+            ->assertSee('Called customer, gate code is 4471.');
+
+        $order->refresh();
+        $this->assertNull($order->dispatchAssignments()->latest()->first(), 'Adding a note must not create/touch any dispatch assignment.');
+        $event = $order->dispatchEvents()->latest()->first();
+        $this->assertNotNull($event);
+        $this->assertSame('dispatch.note', $event->event_type);
+        $this->assertSame('Called customer, gate code is 4471.', $event->note);
+    }
+
+    public function test_dispatch_note_requires_admin_dispatch_view_permission(): void
+    {
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $limited = User::factory()->create();
+        $role = Role::findOrCreate('order-viewer-only', 'web');
+        foreach (['admin.orders.view', 'View:Order', 'ViewAny:Order'] as $permission) {
+            $role->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+        }
+        $limited->assignRole($role);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $order = $this->order(OrderStatus::Submitted);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'dispatch')
+            ->assertDontSee('wire:click="addDispatchNote"', false);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('dispatchNote', 'Should not be allowed.')
+            ->call('addDispatchNote')
+            ->assertStatus(403);
+
+        $order->refresh();
+        $this->assertNull($order->dispatchEvents()->where('event_type', 'dispatch.note')->first(), 'A user without admin.dispatch.view must not be able to record a dispatch note.');
     }
 
     public function test_prepare_button_shows_revise_label_and_prefills_existing_quote(): void
