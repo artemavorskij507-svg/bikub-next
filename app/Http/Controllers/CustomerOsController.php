@@ -8,6 +8,8 @@ use App\Models\BillingDocument;
 use App\Models\CustomerSecurityEvent;
 use App\Models\CustomerSession;
 use App\Models\Order;
+use App\Models\PaymentProviderSecret;
+use App\Models\PaymentRecord;
 use App\Models\SupportTicket;
 use App\Services\Account\CustomerOwnershipService;
 use App\Support\Orders\CustomerOrderTruth;
@@ -125,7 +127,51 @@ final class CustomerOsController extends Controller
 
     public function billing(Request $request): JsonResponse
     {
-        return $this->data($this->documentsFor($request->user()->id)->with('order')->get()->map(fn (BillingDocument $document) => $this->documentSummary($document))->values());
+        return $this->documents($request);
+    }
+
+    public function documents(Request $request): JsonResponse
+    {
+        return $this->data($this->documentsFor($request->user()->id)
+            ->with('order')
+            ->get()
+            ->map(fn (BillingDocument $document) => $this->documentSummary($document))
+            ->values());
+    }
+
+    public function finance(Request $request): JsonResponse
+    {
+        $customerId = $request->user()->id;
+        $documents = $this->documentsFor($customerId)->with('order')->get();
+        $payments = PaymentRecord::query()
+            ->where(fn ($query) => $query->where('customer_id', $customerId)
+                ->orWhereHas('order', fn ($order) => $order->where('customer_id', $customerId)))
+            ->with('order')
+            ->latest('created_at')
+            ->get();
+
+        return $this->data([
+            'provider' => $this->paymentProviderReadiness(),
+            'summary' => [
+                'documentCount' => $documents->count(),
+                'paymentCount' => $payments->count(),
+            ],
+            'recentDocuments' => $documents->take(5)->map(fn (BillingDocument $document) => $this->documentSummary($document))->values(),
+            'payments' => $payments->map(fn (PaymentRecord $payment) => [
+                'id' => $payment->id,
+                'number' => $payment->payment_number,
+                'status' => $payment->status,
+                'amount' => (string) $payment->amount,
+                'currency' => $payment->currency,
+                'createdAt' => optional($payment->created_at)->toIso8601String(),
+                'orderNumber' => $payment->order?->order_number,
+            ])->values(),
+        ]);
+    }
+
+    public function paymentMethods(Request $request): JsonResponse
+    {
+        return $this->data($this->paymentMethodsReadiness());
     }
 
     public function notifications(Request $request): JsonResponse
@@ -285,7 +331,102 @@ final class CustomerOsController extends Controller
 
     private function documentSummary(BillingDocument $document): array
     {
-        return ['id' => $document->id, 'number' => $document->document_number, 'type' => 'billing', 'status' => $document->status, 'total' => (string) $document->total_amount, 'currency' => $document->currency, 'issuedAt' => optional($document->issued_at)->toIso8601String(), 'orderNumber' => $document->order?->order_number];
+        return ['id' => $document->id, 'number' => $document->document_number, 'type' => $document->document_type, 'status' => $document->status, 'total' => (string) $document->total_amount, 'currency' => $document->currency, 'issuedAt' => optional($document->issued_at)->toIso8601String(), 'orderNumber' => $document->order?->order_number];
+    }
+
+    private function paymentProviderReadiness(): array
+    {
+        $selected = (string) config('payment_providers.selected', 'disabled');
+
+        return [
+            'selected' => $selected,
+            'enabled' => $selected !== 'disabled',
+            'externalRequestsEnabled' => $selected !== 'disabled'
+                && (bool) config("payment_providers.{$selected}.external_requests_enabled", false),
+            'credentialsAvailable' => $selected !== 'disabled'
+                && (bool) config("payment_providers.{$selected}.credentials_available", false),
+        ];
+    }
+
+    /** Secret-safe readiness: only configuration presence and secret-presence metadata are read. */
+    private function paymentMethodsReadiness(): array
+    {
+        return [
+            'providers' => [
+                'card' => $this->methodReadiness('stripe', [
+                    'publishable_key' => 'publishableKey',
+                    'sandbox:secret_key' => 'sandboxSecretKey',
+                    'sandbox:webhook_secret' => 'sandboxWebhookSigningSecret',
+                ]),
+                'vipps' => $this->methodReadiness('vipps_mobilepay', [
+                    'merchant_serial_number' => 'merchantSerialNumber',
+                    'return_url' => 'returnUrl',
+                    'callback_url' => 'callbackUrl',
+                    'sandbox:client_id' => 'sandboxClientId',
+                    'sandbox:client_secret' => 'sandboxClientSecret',
+                    'sandbox:subscription_key' => 'sandboxSubscriptionKey',
+                    'sandbox:webhook_secret' => 'sandboxWebhookSigningSecret',
+                ]),
+                'applePay' => $this->methodReadiness('apple_pay', [
+                    'merchant_id' => 'merchantId',
+                    'domain_verified' => 'verifiedDomain',
+                    'sandbox:merchant_certificate' => 'sandboxMerchantCertificate',
+                ]),
+                'googlePay' => $this->methodReadiness('google_pay', [
+                    'merchant_id' => 'merchantId',
+                    'sandbox:gateway_merchant_id' => 'sandboxGatewayMerchantId',
+                ]),
+            ],
+            'methods' => [],
+            'canAddMethod' => false,
+        ];
+    }
+
+    private function methodReadiness(string $provider, array $required): array
+    {
+        $missing = [];
+        foreach ($required as $configKey => $publicName) {
+            $present = str_contains($configKey, ':')
+                ? $this->providerSecretPresent($provider, ...explode(':', $configKey, 2))
+                : $this->configurationItemPresent(config("payment_providers.{$provider}.{$configKey}"));
+            if (! $present) {
+                $missing[] = $publicName;
+            }
+        }
+
+        $configPresent = $missing === [];
+        $accountReady = $configPresent && (bool) config("payment_providers.{$provider}.account_ready", false);
+        $sandboxReady = $accountReady && (bool) config("payment_providers.{$provider}.sandbox_ready", false);
+        $productionReady = $sandboxReady && (bool) config("payment_providers.{$provider}.production_ready", false);
+
+        if (! $accountReady) $missing[] = 'providerAccountApproval';
+        if (! $sandboxReady) $missing[] = 'verifiedSandboxTransaction';
+        if (! $productionReady) $missing[] = 'productionEnablement';
+
+        return [
+            'configPresent' => $configPresent,
+            'accountReady' => $accountReady,
+            'sandboxReady' => $sandboxReady,
+            'productionReady' => $productionReady,
+            'missingExactItems' => array_values(array_unique($missing)),
+        ];
+    }
+
+    private function configurationItemPresent(mixed $value): bool
+    {
+        return $value === true || (is_string($value) && trim($value) !== '') || (is_int($value) && $value > 0);
+    }
+
+    private function providerSecretPresent(string $provider, string $environment, string $keyName): bool
+    {
+        $secretProviders = $provider === 'vipps_mobilepay' ? ['vipps', 'vipps_mobilepay'] : [$provider];
+
+        return PaymentProviderSecret::query()
+            ->whereIn('provider', $secretProviders)
+            ->where('environment', $environment)
+            ->where('key_name', $keyName)
+            ->where('present', true)
+            ->exists();
     }
 
     private function rewardCapabilities(): array

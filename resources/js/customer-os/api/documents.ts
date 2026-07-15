@@ -1,1 +1,1 @@
-import{api}from'./client';export type DocumentItem={id:number;number:string;type:string;status:string;total:string;currency:string|null;issuedAt:string|null;orderNumber:string|null};export const getDocuments=()=>api<DocumentItem[]>('/account/api/billing');
+import{api}from'./client';export type DocumentItem={id:number;number:string;type:string;status:string;total:string;currency:string|null;issuedAt:string|null;orderNumber:string|null};export const getDocuments=()=>api<DocumentItem[]>('/account/api/documents');

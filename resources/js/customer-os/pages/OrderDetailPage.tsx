@@ -38,6 +38,20 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
     }
   };
 
+  const trekNext = data.timeline.find(step => step.state === 'pending');
+  const trekCustomerAction = data.proof?.canAccept || data.proof?.canDispute
+    ? t('order.trek.reviewProof')
+    : data.actions.manualQuoteAccept || data.actions.manualQuoteDecline
+      ? t('order.trek.reviewQuote')
+      : t('order.trek.noAction');
+  const trekEvidence = data.proof?.submittedAt
+    ? `${t('order.proofConfirmation')}: ${formatDate(data.proof.submittedAt)}`
+    : data.completedAt
+      ? formatDate(data.completedAt)
+      : data.documents.length
+        ? t('order.trek.documentsEvidence')
+        : t('order.trek.noEvidence');
+
   return <div className="cos-stack cos-order-workspace">
     <button className="cos-back" onClick={() => navigate(paths.orders)}><Icon name="arrow-left" />{t('order.back')}</button>
     <header className="cos-order-heading">
@@ -49,6 +63,8 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
       <div><span className="cos-eyebrow" id="order-summary-title">{t('order.summary')}</span><h2>{statusLabel(data.status)}</h2><p>{t('order.summaryHelp')}</p></div>
       <div className="cos-order-summary-facts"><PaymentBadge settled={data.paymentStatus === 'paid'}>{t('order.payment')}: {statusLabel(data.paymentStatus)}</PaymentBadge>{data.total && <strong>{formatMoney(data.total, data.currency || 'NOK')}</strong>}<span>{formatDate(data.scheduledAt || data.createdAt)}</span></div>
     </section>
+
+    <ContentCard className="cos-order-trek"><SectionHeader title={t('order.trek.title')} description={t('order.trek.help')} /><div className="cos-trek-grid"><section><span>{t('order.trek.happening')}</span><strong>{statusLabel(data.status)}</strong></section><section><span>{t('order.trek.next')}</span><strong>{trekNext ? statusLabel(trekNext.key) : t('order.trek.noNext')}</strong></section><section><span>{t('order.trek.customerMustDo')}</span><strong>{trekCustomerAction}</strong></section><section><span>{t('order.trek.completedEvidence')}</span><strong>{trekEvidence}</strong></section></div></ContentCard>
 
     <ContentCard className="cos-order-lifecycle"><SectionHeader title={t('order.lifecycle')} description={t('order.lifecycleHelp')} /><OrderTimeline status={data.status} /></ContentCard>
 

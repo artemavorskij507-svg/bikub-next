@@ -14,6 +14,8 @@ use App\Http\Controllers\AccountSupportController;
 use App\Http\Controllers\WorkerSupportController;
 use App\Http\Controllers\AdminSupportActivityController;
 use App\Http\Controllers\AdminSupportAttachmentDownloadController;
+use App\Http\Controllers\AdminOrderProofMediaController;
+use App\Http\Controllers\AdminBillingDocumentMediaController;
 use App\Http\Controllers\AccountBillingController;
 use App\Http\Controllers\AccountProfileController;
 use App\Http\Controllers\AccountSettingsController;
@@ -33,9 +35,9 @@ use App\Http\Controllers\WorkerPayoutProfileController;
 use App\Http\Controllers\WorkerPayoutReviewController;
 use App\Http\Controllers\WorkerPayoutEvidenceController;
 use App\Http\Controllers\AdminSecurityAuditExportDownloadController;
-use App\Http\Controllers\PublicSitePreviewController;
 use App\Http\Controllers\CustomerOsController;
 use App\Http\Controllers\LocaleController;
+use Illuminate\Http\Request;
 
 Route::pattern('order', '[0-9]+');
 Route::post('/locale', LocaleController::class)->name('locale.update');
@@ -154,6 +156,9 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
         Route::get('/support', [CustomerOsController::class, 'support'])->name('support.index');
         Route::get('/support/{ticket}', [CustomerOsController::class, 'supportTicket'])->whereNumber('ticket')->name('support.show');
         Route::get('/billing', [CustomerOsController::class, 'billing'])->name('billing.index');
+        Route::get('/documents', [CustomerOsController::class, 'documents'])->name('documents.index');
+        Route::get('/finance', [CustomerOsController::class, 'finance'])->name('finance.show');
+        Route::get('/payment-methods', [CustomerOsController::class, 'paymentMethods'])->name('payment-methods.index');
         Route::get('/notifications', [CustomerOsController::class, 'notifications'])->name('notifications.index');
         Route::get('/profile', [CustomerOsController::class, 'profile'])->name('profile.show');
         Route::get('/settings', [CustomerOsController::class, 'settings'])->name('settings.show');
@@ -179,6 +184,12 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
         Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
         Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
     });
+
+    Route::get('/money-documents', [CustomerOsController::class, 'app'])->name('money-documents');
+    Route::get('/finance', fn (Request $request) => redirect('/account/money-documents?view=overview&'.http_build_query($request->except('view'))))->name('finance.redirect');
+    Route::get('/billing', fn (Request $request) => redirect('/account/money-documents?view=overview&'.http_build_query($request->except('view'))))->name('billing.redirect');
+    Route::get('/documents', fn (Request $request) => redirect('/account/money-documents?view=documents&'.http_build_query($request->except('view'))))->name('documents.redirect');
+    Route::get('/payment-methods', fn (Request $request) => redirect('/account/money-documents?view=methods&'.http_build_query($request->except('view'))))->name('payment-methods.redirect');
 
     Route::post('/orders/{order}/manual-quote/accept', [AccountManualQuoteController::class, 'accept'])->whereNumber('order')->name('orders.manual-quote.accept');
     Route::post('/orders/{order}/manual-quote/decline', [AccountManualQuoteController::class, 'decline'])->whereNumber('order')->name('orders.manual-quote.decline');
@@ -219,11 +230,15 @@ Route::get('/admin/support-activity', AdminSupportActivityController::class)
 Route::redirect('/admin/support', '/admin/support-center')->middleware('auth')->name('admin.support.redirect');
 Route::get('/admin/support-attachments/{media}/download', AdminSupportAttachmentDownloadController::class)
     ->middleware('auth')->whereNumber('media')->name('admin.support.attachments.download');
+
+Route::get('/admin/order-proofs/{proof}/media/{media}/download', [AdminOrderProofMediaController::class, 'download'])
+    ->middleware('auth')->whereNumber('proof')->whereNumber('media')->name('admin.order-proofs.media.download');
+Route::get('/admin/order-proofs/{proof}/media/{media}/preview', [AdminOrderProofMediaController::class, 'preview'])
+    ->middleware('auth')->whereNumber('proof')->whereNumber('media')->name('admin.order-proofs.media.preview');
+Route::get('/admin/billing-documents/{billingDocument}/download', [AdminBillingDocumentMediaController::class, 'download'])
+    ->middleware('auth')->whereNumber('billingDocument')->name('admin.billing-documents.download');
+Route::get('/admin/billing-documents/{billingDocument}/preview', [AdminBillingDocumentMediaController::class, 'preview'])
+    ->middleware('auth')->whereNumber('billingDocument')->name('admin.billing-documents.preview');
+
 Route::get('/admin/security-audit-exports/{export}/download', AdminSecurityAuditExportDownloadController::class)
     ->middleware('auth')->whereNumber('export')->name('admin.security-audit-exports.download');
-
-Route::get('/admin/public-site-preview/{page}', PublicSitePreviewController::class)
-    ->middleware('auth')->name('admin.public-site-preview');
-
-Route::redirect('/admin/order-operations', '/admin/orders')->middleware('auth');
-Route::redirect('/admin/order-operations/', '/admin/orders')->middleware('auth');

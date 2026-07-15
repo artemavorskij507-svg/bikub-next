@@ -1,1 +1,3 @@
-import{defineTheme}from'@astryxdesign/core';import{neutralTheme}from'@astryxdesign/theme-neutral/built';export const bikubeTheme=defineTheme({name:'bikube-customer',extends:neutralTheme,tokens:{'--color-accent':['#7aa100','#c8ff00'],'--color-background-body':['#06111e','#06111e'],'--color-background-surface':['#0a1b2c','#0a1b2c'],'--color-background-card':['#0b2033','#0b2033'],'--color-background-popover':['#102a42','#102a42'],'--color-text-primary':['#edf6ff','#edf6ff'],'--color-text-secondary':['#8fa9c2','#8fa9c2'],'--color-border':['rgba(130,177,218,.16)','rgba(130,177,218,.16)'],'--radius-container':'20px','--radius-element':'12px','--font-family-body':'Inter,ui-sans-serif,system-ui,sans-serif'}});
+import { neutralTheme } from '@astryxdesign/theme-neutral/built';
+
+export const bikubeTheme = neutralTheme;

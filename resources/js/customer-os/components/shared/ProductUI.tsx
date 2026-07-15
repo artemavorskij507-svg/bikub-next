@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { Badge as CustomerBadge, Button as CustomerButton, Card as CustomerCard, Section as CustomerSection } from './design-system';
+import { Icon } from './Icon';
 
 export function CustomerPage({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <main className={`cos-page ${className}`.trim()}>{children}</main>;
@@ -9,15 +11,15 @@ export function SectionHeader({ title, description, action }: { title: string; d
 }
 
 export function HeroCard({ children, tone = 'default', className = '' }: { children: ReactNode; tone?: 'default'|'action'|'success'; className?: string }) {
-  return <section className={`cos-hero-card is-${tone} ${className}`.trim()}>{children}</section>;
+  return <CustomerSection padding={0} className={`cos-hero-card is-${tone} ${className}`.trim()}>{children}</CustomerSection>;
 }
 
 export function ContentCard({ children, className = '', interactive = false }: { children: ReactNode; className?: string; interactive?: boolean }) {
-  return <section className={`cos-content-card ${interactive ? 'is-interactive' : ''} ${className}`.trim()}>{children}</section>;
+  return <CustomerCard padding={0} className={`cos-content-card ${interactive ? 'is-interactive' : ''} ${className}`.trim()}>{children}</CustomerCard>;
 }
 
 export function CompactListRow({ icon, title, description, meta, badge, action, onClick }: { icon?: ReactNode; title: ReactNode; description?: ReactNode; meta?: ReactNode; badge?: ReactNode; action?: ReactNode; onClick?: () => void }) {
-  const content = <><span className="cos-list-icon" aria-hidden="true">{icon}</span><span className="cos-list-copy"><strong>{title}</strong>{description && <span>{description}</span>}</span>{meta && <span className="cos-list-meta">{meta}</span>}{badge}{action ?? (onClick && <span className="cos-chevron" aria-hidden="true">›</span>)}</>;
+  const content = <><span className="cos-list-icon" aria-hidden="true">{icon}</span><span className="cos-list-copy"><strong>{title}</strong>{description && <span>{description}</span>}</span>{meta && <span className="cos-list-meta">{meta}</span>}{badge}{action ?? (onClick && <span className="cos-chevron" aria-hidden="true"><Icon name="chevron-right" /></span>)}</>;
   return onClick ? <button className="cos-compact-row" onClick={onClick}>{content}</button> : <div className="cos-compact-row">{content}</div>;
 }
 
@@ -26,7 +28,8 @@ export function MetadataRow({ label, value, accent = false }: { label: string; v
 }
 
 export function StatusBadge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral'|'success'|'warning'|'danger'|'info' }) {
-  return <span className={`cos-status-badge is-${tone}`}><i aria-hidden="true" />{children}</span>;
+  const variant = tone === 'danger' ? 'error' : tone;
+  return <CustomerBadge variant={variant} label={children} className={`cos-status-badge is-${tone}`} />;
 }
 
 export function PaymentBadge({ children, settled = false }: { children: ReactNode; settled?: boolean }) {
@@ -34,7 +37,20 @@ export function PaymentBadge({ children, settled = false }: { children: ReactNod
 }
 
 export function ActionButton({ variant = 'secondary', busy = false, children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary'|'secondary'|'ghost'|'danger'; busy?: boolean }) {
-  return <button {...props} aria-busy={busy || undefined} className={`cos-action is-${variant} ${className}`.trim()}><span>{children}</span>{busy && <i className="cos-button-spinner" aria-hidden="true" />}</button>;
+  const label = typeof children === 'string' ? children : 'Action';
+  return <CustomerButton
+    label={label}
+    variant={variant === 'danger' ? 'destructive' : variant}
+    type={props.type}
+    name={props.name}
+    value={props.value}
+    form={props.form}
+    onClick={props.onClick}
+    isDisabled={props.disabled}
+    isLoading={busy}
+    aria-busy={busy || undefined}
+    className={`cos-action is-${variant} ${className}`.trim()}
+  >{children}</CustomerButton>;
 }
 
 export function SegmentedControl<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; label: string }) {
@@ -71,5 +87,5 @@ export function SecurityFeatureCard(props: Parameters<typeof CapabilityCard>[0])
 }
 
 export function SessionCard({ title, detail, current, action }: { title: string; detail?: ReactNode; current?: ReactNode; action?: ReactNode }) {
-  return <article className="cos-session-card"><span className="cos-device-icon" aria-hidden="true">◫</span><div><h3>{title}</h3>{detail && <p>{detail}</p>}{current}</div>{action}</article>;
+  return <article className="cos-session-card"><span className="cos-device-icon" aria-hidden="true"><Icon name="devices" /></span><div><h3>{title}</h3>{detail && <p>{detail}</p>}{current}</div>{action}</article>;
 }

@@ -1,9 +1,10 @@
 import type { ReactNode, SVGProps } from 'react';
 
-export type IconName = 'arrow-left' | 'box' | 'card' | 'check' | 'clock' | 'document' | 'eye' | 'eye-off' | 'history' | 'key' | 'location' | 'lock' | 'passkey' | 'receipt' | 'shield' | 'support' | 'user-check' | 'devices' | 'bell' | 'home' | 'plus' | 'user';
+export type IconName = 'arrow-left' | 'chevron-right' | 'box' | 'card' | 'check' | 'clock' | 'document' | 'eye' | 'eye-off' | 'history' | 'key' | 'location' | 'lock' | 'passkey' | 'receipt' | 'shield' | 'support' | 'user-check' | 'devices' | 'bell' | 'home' | 'plus' | 'user';
 
 const paths: Record<IconName, ReactNode> = {
   'arrow-left': <><path d="m15 18-6-6 6-6"/><path d="M9 12h10"/></>,
+  'chevron-right': <path d="m9 18 6-6-6-6"/>,
   box: <><path d="m21 8-9 5-9-5"/><path d="m3 8 9-5 9 5v8l-9 5-9-5Z"/><path d="M12 13v8"/></>,
   card: <><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/></>,
   check: <path d="m5 12 4 4L19 6"/>,

@@ -1,1 +1,4 @@
-import{api,jsonBody}from'./client';export type Settings={locale:string;locales:Record<string,string>;editable:{locale:boolean};unavailable:string[];push?:{publicKey:string|null;subscribed:boolean}};export const getSettings=()=>api<Settings>('/account/api/settings');export const updateSettings=(locale:string, preferences:Record<string,boolean>={})=>api<Settings>('/account/api/settings',{method:'PATCH',body:jsonBody({locale,...preferences})});
+import { api, jsonBody } from './client';
+export type Settings={locale:string;locales:Record<string,string>;editable:{locale:boolean};preferences:{email:boolean;sms:boolean;push:boolean;marketing:boolean};unavailable:string[];push?:{publicKey:string|null;subscribed:boolean}};
+export const getSettings=()=>api<Settings>('/account/api/settings');
+export const updateSettings=(locale:string, preferences:Record<string,boolean>={})=>api<Settings>('/account/api/settings',{method:'PATCH',body:jsonBody({locale,...preferences})});
