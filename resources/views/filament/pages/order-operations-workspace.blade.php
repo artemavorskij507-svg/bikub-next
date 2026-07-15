@@ -465,31 +465,81 @@
 
         {{-- ===== ROUTE & TRACKING ===== --}}
         @if($tab === 'tracking')
+            @php
+                $connMeta = [
+                    'fresh' => ['GPS is fresh.', '#34d399', false],
+                    'stale' => ['Worker GPS is stale — last position is older than expected.', '#fbbf24', true],
+                    'lost' => ['Worker connection lost.', '#f87171', true],
+                    'no_gps' => ['Worker is assigned but no GPS ping has been received yet.', '#fbbf24', false],
+                    'no_worker' => ['No worker assigned to this order yet.', '#94a3b8', false],
+                ][$tracking['connection_state']];
+                [$connLabel, $connColor, $connUrgent] = $connMeta;
+            @endphp
             <div class="ows-panel">
+                @if($connUrgent)
+                    <div class="ows-note" style="--h:{{ $connColor }}">
+                        <b>Requires attention</b> — {{ $connLabel }}
+                        @if($tracking['latest_ping'])<div style="color:var(--m);font-size:.72rem;margin-top:.15rem">Last real ping {{ $fmt($tracking['latest_ping']->captured_at) }}. The order may be delayed.</div>@endif
+                        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem">
+                            @if($dispatch['assignment']['worker_phone'] ?? null)<a class="ows-btn" href="tel:{{ $dispatch['assignment']['worker_phone'] }}">@svg('heroicon-m-phone')Call worker</a>@endif
+                            <a class="ows-btn" href="{{ route('filament.admin.pages.dispatch-center') }}">@svg('heroicon-m-truck')Open Dispatch</a>
+                        </div>
+                    </div>
+                @endif
                 <div class="ows-grid">
                     <div class="ows-sec">
-                        <div class="ows-sec-t">@svg('heroicon-m-map-pin')Intake addresses</div>
-                        <div class="ows-kv"><b>Pickup / from</b><span>{{ $tracking['pickup_address'] ?? '—' }}</span></div>
-                        <div class="ows-kv"><b>Drop-off / to</b><span>{{ $tracking['dropoff_address'] ?? '—' }}</span></div>
-                        <div style="font-size:.68rem;color:var(--m)">No pickup/dropoff coordinates exist in this schema — only the address text captured at intake. The map below plots the worker's real GPS ping history only.</div>
+                        <div class="ows-sec-t">@svg('heroicon-m-map-pin')Pickup</div>
+                        <div class="ows-kv"><b>Address (intake)</b><span>{{ $tracking['pickup_address'] ?? '—' }}</span></div>
+                        @if($tracking['pickup'])
+                            <div class="ows-kv"><b>Coordinates</b><span>{{ number_format($tracking['pickup']['lat'],5) }}, {{ number_format($tracking['pickup']['lng'],5) }}</span></div>
+                            <div class="ows-kv"><b>Confirmed</b><span>{{ $tracking['pickup']['source'] === 'admin' ? 'By admin' : $this->labelize($tracking['pickup']['source']) }} · {{ $fmt(\Illuminate\Support\Carbon::parse($tracking['pickup']['verified_at'])) }}</span></div>
+                        @else
+                            <div class="ows-chip" style="color:#fbbf24;background:#fbbf241f;border:1px solid #fbbf2440">Coordinates not confirmed</div>
+                            <div style="font-size:.68rem;color:var(--m)">No geocoding provider is configured. Click the map below to confirm the real pickup point.</div>
+                            <button type="button" class="ows-btn" id="ows-set-pickup-btn">@svg('heroicon-m-map-pin')Set pickup on map</button>
+                        @endif
                     </div>
                     <div class="ows-sec">
-                        <div class="ows-sec-t">@svg('heroicon-m-signal')Latest position</div>
+                        <div class="ows-sec-t">@svg('heroicon-m-flag')Drop-off</div>
+                        <div class="ows-kv"><b>Address</b><span>{{ $tracking['dropoff_address'] ?? '—' }}</span></div>
+                        @if($tracking['dropoff'])
+                            <div class="ows-kv"><b>Coordinates</b><span>{{ number_format($tracking['dropoff']['lat'],5) }}, {{ number_format($tracking['dropoff']['lng'],5) }}</span></div>
+                            @if($tracking['dropoff']['accuracy'])<div class="ows-kv"><b>Accuracy</b><span>{{ number_format((float)$tracking['dropoff']['accuracy']) }} m</span></div>@endif
+                            <div style="font-size:.68rem;color:var(--m)">Captured from the customer's device at checkout.</div>
+                        @else
+                            <div class="ows-chip" style="color:#94a3b8;background:#94a3b81f;border:1px solid #94a3b840">Coordinates missing</div>
+                        @endif
+                    </div>
+                </div>
+                <div class="ows-grid">
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-signal')Live position</div>
+                        <div class="ows-kv"><b>Connection</b><span class="ows-chip" style="color:{{ $connColor }};background:{{ $connColor }}1f;border:1px solid {{ $connColor }}40">{{ $this->labelize($tracking['connection_state']) }}</span></div>
                         @if($tracking['latest_ping'])
-                            <div class="ows-kv"><b>Captured</b><span>{{ $fmt($tracking['latest_ping']->captured_at) }} @if($tracking['latest_ping_stale'])<span style="color:#f87171">(stale)</span>@endif</span></div>
+                            <div class="ows-kv"><b>Captured</b><span>{{ $fmt($tracking['latest_ping']->captured_at) }}</span></div>
                             <div class="ows-kv"><b>Accuracy</b><span>{{ $tracking['latest_ping']->accuracy_meters ? number_format((float)$tracking['latest_ping']->accuracy_meters).' m' : '—' }}</span></div>
+                            @if($tracking['latest_ping']->heading !== null)<div class="ows-kv"><b>Heading</b><span>{{ number_format((float)$tracking['latest_ping']->heading) }}°</span></div>@endif
+                            @if($tracking['latest_ping']->speed_mps !== null)<div class="ows-kv"><b>Speed</b><span>{{ number_format((float)$tracking['latest_ping']->speed_mps * 3.6,1) }} km/h</span></div>@endif
                         @else
                             <div style="font-size:.78rem;color:var(--m)">No GPS ping recorded for this order yet.</div>
                         @endif
                     </div>
-                </div>
-                @if(count($tracking['pings']))
                     <div class="ows-sec">
-                        <div class="ows-sec-t">@svg('heroicon-m-map')Worker GPS history ({{ count($tracking['pings']) }} pings)</div>
-                        <div id="ows-tracking-map" wire:ignore style="height:340px;border-radius:.6rem;overflow:hidden"></div>
+                        <div class="ows-sec-t">@svg('heroicon-m-map')Route</div>
+                        @if($tracking['pickup'] && $tracking['dropoff'])
+                            <div style="font-size:.78rem;color:var(--t2)">Straight reference line shown between confirmed pickup and drop-off points.</div>
+                        @endif
+                        <div style="font-size:.68rem;color:var(--m)">No route/ETA provider is configured — a real routed path is not available. Only real confirmed points and GPS history are plotted, never a fabricated route.</div>
+                    </div>
+                </div>
+                @if(count($tracking['pings']) || $tracking['pickup'] || $tracking['dropoff'])
+                    <div class="ows-sec">
+                        <div class="ows-sec-t">@svg('heroicon-m-map')Map ({{ count($tracking['pings']) }} worker pings)</div>
+                        <div id="ows-tracking-map" wire:ignore style="height:380px;border-radius:.6rem;overflow:hidden"></div>
+                        <p id="ows-tracking-map-status" style="font-size:.68rem;color:var(--m)"></p>
                     </div>
                 @else
-                    <div class="ows-empty">@svg('heroicon-o-map')No GPS pings recorded for this order.</div>
+                    <div class="ows-empty">@svg('heroicon-o-map')No GPS pings and no confirmed pickup/drop-off coordinates for this order.</div>
                 @endif
             </div>
         @endif
@@ -573,7 +623,7 @@
     @endif
 </div>
 
-@if($tab === 'tracking' && count($tracking['pings']))
+@if($tab === 'tracking' && (count($tracking['pings']) || $tracking['pickup'] || $tracking['dropoff']))
     @push('styles')
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     @endpush
@@ -583,21 +633,85 @@
     (() => {
         const init = () => {
             const container = document.getElementById('ows-tracking-map');
-            if (!container || typeof L === 'undefined') return;
+            if (!container || typeof L === 'undefined' || container.dataset.owsMapReady === '1') return;
+            container.dataset.owsMapReady = '1';
+
             const pings = @json(collect($tracking['pings'])->map(fn ($p) => ['lat' => $p['lat'], 'lng' => $p['lng']]));
-            if (!pings.length) return;
+            const pickup = @json($tracking['pickup']);
+            const dropoff = @json($tracking['dropoff']);
+            const bounds = [];
+
             const map = L.map(container, { zoomControl: true });
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors',
                 maxZoom: 19,
             }).addTo(map);
-            const latlngs = pings.map(p => [p.lat, p.lng]);
-            L.polyline(latlngs, { color: '#84ff2a', weight: 3 }).addTo(map);
-            L.circleMarker(latlngs[0], { radius: 6, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map).bindPopup('Most recent ping');
-            if (latlngs.length > 1) {
-                L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#94a3b8', fillColor: '#94a3b8', fillOpacity: 1 }).addTo(map).bindPopup('Oldest ping shown');
+
+            if (pings.length) {
+                const latlngs = pings.map(p => [p.lat, p.lng]);
+                L.polyline(latlngs, { color: '#84ff2a', weight: 3 }).addTo(map);
+                L.circleMarker(latlngs[0], { radius: 6, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 1 }).addTo(map).bindPopup('Most recent worker ping');
+                if (latlngs.length > 1) {
+                    L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#94a3b8', fillColor: '#94a3b8', fillOpacity: 1 }).addTo(map).bindPopup('Oldest ping shown');
+                }
+                bounds.push(...latlngs);
             }
-            map.fitBounds(latlngs.length > 1 ? latlngs : [latlngs[0], latlngs[0]], { maxZoom: 15, padding: [24, 24] });
+            if (pickup) {
+                L.marker([pickup.lat, pickup.lng], { title: 'Pickup' }).addTo(map).bindPopup('Pickup (confirmed by ' + pickup.source + ')');
+                bounds.push([pickup.lat, pickup.lng]);
+            }
+            if (dropoff) {
+                L.marker([dropoff.lat, dropoff.lng], { title: 'Drop-off' }).addTo(map).bindPopup('Drop-off (customer device)');
+                bounds.push([dropoff.lat, dropoff.lng]);
+            }
+            if (pickup && dropoff) {
+                // Plain straight reference line only - no routing provider is
+                // configured, so no real routed path exists to draw.
+                L.polyline([[pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]], { color: '#94a3b8', weight: 2, dashArray: '6 8' }).addTo(map);
+            }
+
+            if (bounds.length > 1) {
+                map.fitBounds(bounds, { maxZoom: 15, padding: [24, 24] });
+            } else if (bounds.length === 1) {
+                map.setView(bounds[0], 14);
+            } else {
+                map.setView([68.4385, 17.4272], 10);
+            }
+
+            // Admin manual pickup pin-drop: the only safe way to record a
+            // pickup point without a geocoding provider (none configured).
+            const setPickupBtn = document.getElementById('ows-set-pickup-btn');
+            const statusEl = document.getElementById('ows-tracking-map-status');
+            let armed = false;
+            if (setPickupBtn) {
+                setPickupBtn.addEventListener('click', () => {
+                    armed = !armed;
+                    setPickupBtn.textContent = armed ? 'Click the map to confirm pickup…' : 'Set pickup on map';
+                    if (statusEl) statusEl.textContent = armed ? 'Click anywhere on the map to record the real pickup location.' : '';
+                });
+            }
+            map.on('click', async (e) => {
+                if (!armed) return;
+                armed = false;
+                if (setPickupBtn) setPickupBtn.textContent = 'Set pickup on map';
+                let node = container;
+                while (node && !node.hasAttribute?.('wire:id')) node = node.parentElement;
+                const component = node && window.Livewire?.find(node.getAttribute('wire:id'));
+                if (!component) {
+                    if (statusEl) statusEl.textContent = 'Error: component connection unavailable. Refresh the page.';
+                    return;
+                }
+                try {
+                    await component.call('setPickupCoordinate', e.latlng.lat, e.latlng.lng);
+                    if (statusEl) statusEl.textContent = 'Pickup location confirmed. Reloading map…';
+                    // wire:ignore freezes this map's subtree from Livewire's own
+                    // re-render diffing, so a full reload is the simplest way
+                    // to actually show the newly confirmed pickup marker.
+                    setTimeout(() => window.location.reload(), 600);
+                } catch (err) {
+                    if (statusEl) statusEl.textContent = 'Error: ' + (err?.message || 'could not save pickup location.');
+                }
+            });
         };
         document.addEventListener('DOMContentLoaded', init, { once: true });
         document.addEventListener('livewire:navigated', init);

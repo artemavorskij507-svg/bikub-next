@@ -403,21 +403,12 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'stepper' => $truth->groceryStepper(),
             ],
 
-            // route & tracking — real GPS ping history only, no fabricated route
-            'tracking' => [
-                'pickup_address' => $intake['pickup_address'] ?? null,
-                'dropoff_address' => $intake['dropoff_address'] ?? null,
-                'pings' => $order->workerLocationPings->take(200)->map(fn ($p) => [
-                    'lat' => (float) $p->latitude,
-                    'lng' => (float) $p->longitude,
-                    'accuracy' => $p->accuracy_meters ? (float) $p->accuracy_meters : null,
-                    'captured_at' => $p->captured_at,
-                ])->values()->all(),
-                'latest_ping' => $order->workerLocationPings->first(),
-                'latest_ping_stale' => $order->workerLocationPings->first()?->captured_at
-                    ? $order->workerLocationPings->first()->captured_at->lt(now()->subMinutes(2))
-                    : null,
-            ],
+            // route & tracking — real GPS ping history, real delivery_geo/pickup
+            // coordinates when confirmed, honest "not confirmed"/"unavailable"
+            // states otherwise. No route is drawn between points unless a
+            // routing provider is configured (none is, today) - only a plain
+            // straight reference line between real confirmed points.
+            'tracking' => $this->trackingData($truth),
 
             // audit — raw Activitylog rows for this order, distinct from Timeline
             'audit' => Activity::query()
@@ -466,5 +457,119 @@ class OrderOperationsWorkspace extends AdminOsModulePage
     private function humanEvent(?string $type): string
     {
         return Str::of((string) $type)->replace(['.', '_'], ' ')->ucfirst()->toString();
+    }
+
+    // --- Route & Tracking --------------------------------------------------------
+
+    /**
+     * Reads the order's real geo data using the SAME contract already
+     * written by Public\OrderPaymentController (metadata.delivery_geo.{lat,
+     * lng,accuracy}) and read by DispatchCenter/AdminLiveOperationsMapDataController
+     * /WorkerShoppingController — this does not introduce a second geo
+     * contract. The only addition is an optional, namespaced
+     * metadata.delivery_geo.pickup sub-key for an admin-confirmed pickup
+     * point, since no geocoding provider exists anywhere in this app to
+     * derive one automatically (verified via .env/config sweep). No
+     * pickup/dropoff coordinate is ever invented — only real captured or
+     * admin-confirmed points are shown, and their absence is stated
+     * honestly rather than guessed.
+     */
+    private function trackingData(OrderTruth $truth): array
+    {
+        $order = $this->order;
+        $intake = $order->metadata['intake'] ?? [];
+        $geo = is_array($order->metadata) ? ($order->metadata['delivery_geo'] ?? null) : null;
+
+        $dropoff = is_array($geo) ? [
+            'lat' => (float) ($geo['latitude'] ?? $geo['lat'] ?? 0),
+            'lng' => (float) ($geo['longitude'] ?? $geo['lng'] ?? 0),
+            'accuracy' => $geo['accuracy'] ?? null,
+        ] : null;
+        if ($dropoff && ($dropoff['lat'] === 0.0 && $dropoff['lng'] === 0.0)) {
+            $dropoff = null;
+        }
+
+        $pickup = is_array($geo) && is_array($geo['pickup'] ?? null) ? [
+            'lat' => (float) ($geo['pickup']['lat'] ?? 0),
+            'lng' => (float) ($geo['pickup']['lng'] ?? 0),
+            'source' => $geo['pickup']['source'] ?? 'admin',
+            'verified' => (bool) ($geo['pickup']['verified'] ?? false),
+            'verified_at' => $geo['pickup']['verified_at'] ?? null,
+            'verified_by' => $geo['pickup']['verified_by'] ?? null,
+        ] : null;
+
+        $staleSeconds = rescue(fn () => app(\App\Settings\MapSettings::class)->stale_gps_seconds, 120, report: false) ?? 120;
+
+        $assignment = $truth->assignment();
+        $latestPing = $order->workerLocationPings->first();
+
+        $connectionState = match (true) {
+            ! $assignment => 'no_worker',
+            ! $latestPing => 'no_gps',
+            $latestPing->captured_at && $latestPing->captured_at->lt(now()->subSeconds($staleSeconds * 4)) => 'lost',
+            $latestPing->captured_at && $latestPing->captured_at->lt(now()->subSeconds($staleSeconds)) => 'stale',
+            default => 'fresh',
+        };
+
+        return [
+            'pickup_address' => $intake['pickup_address'] ?? null,
+            'dropoff_address' => $intake['dropoff_address'] ?? $order->metadata['delivery_address'] ?? null,
+            'pickup' => $pickup,
+            'dropoff' => $dropoff,
+            'pings' => $order->workerLocationPings->take(200)->map(fn ($p) => [
+                'lat' => (float) $p->latitude,
+                'lng' => (float) $p->longitude,
+                'accuracy' => $p->accuracy_meters ? (float) $p->accuracy_meters : null,
+                'heading' => $p->heading !== null ? (float) $p->heading : null,
+                'speed_mps' => $p->speed_mps !== null ? (float) $p->speed_mps : null,
+                'captured_at' => $p->captured_at,
+            ])->values()->all(),
+            'latest_ping' => $latestPing,
+            'connection_state' => $connectionState,
+            'stale_seconds' => $staleSeconds,
+            'assignment' => $assignment,
+        ];
+    }
+
+    /**
+     * Admin manual pin-drop: the only safe way to record a pickup point
+     * without a geocoding provider. Stores source/verified/verified_by/
+     * verified_at for a real audit trail rather than silently guessing a
+     * coordinate, and namespaces under the existing delivery_geo key rather
+     * than inventing a parallel geo column.
+     */
+    public function setPickupCoordinate(float $lat, float $lng): void
+    {
+        abort_unless(auth()->user()?->can('update', $this->order) ?? false, 403);
+
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || ($lat === 0.0 && $lng === 0.0)) {
+            abort(422, 'Invalid map coordinates.');
+        }
+
+        $metadata = $this->order->metadata ?? [];
+        $metadata['delivery_geo'] ??= [];
+        $metadata['delivery_geo']['pickup'] = [
+            'lat' => $lat,
+            'lng' => $lng,
+            'source' => 'admin',
+            'verified' => true,
+            'verified_at' => now()->toIso8601String(),
+            'verified_by' => auth()->id(),
+        ];
+
+        $this->order->update(['metadata' => $metadata]);
+
+        $this->order->events()->create([
+            'actor_type' => \App\Models\User::class,
+            'actor_id' => auth()->id(),
+            'event_type' => 'tracking.pickup_confirmed',
+            'note' => 'Admin confirmed pickup coordinate on the map.',
+            'created_at' => now(),
+        ]);
+
+        Notification::make()
+            ->title('Pickup location confirmed')
+            ->success()
+            ->send();
     }
 }

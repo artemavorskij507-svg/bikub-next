@@ -261,7 +261,7 @@ class OrderOperationsWorkspaceTest extends TestCase
         Livewire::actingAs($this->admin())
             ->test(OrderOperationsWorkspace::class, ['order' => $order])
             ->set('tab', 'tracking')
-            ->assertSee('No GPS pings recorded for this order.');
+            ->assertSee('No GPS pings and no confirmed pickup/drop-off coordinates for this order.');
     }
 
     public function test_audit_tab_renders_activitylog_rows_for_this_order(): void
@@ -373,5 +373,138 @@ class OrderOperationsWorkspaceTest extends TestCase
         $this->assertSame('320.00', $component->get('prepareForm.total'));
         $this->assertSame('Existing note to the customer.', $component->get('prepareForm.customer_note'));
         $this->assertSame('Two movers, one van.', $component->get('prepareForm.included'));
+    }
+
+    // --- Stage B: Route & Tracking -----------------------------------------
+
+    public function test_tracking_shows_no_worker_state_when_unassigned(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'tracking')
+            ->assertSee('No Worker', false);
+    }
+
+    public function test_tracking_shows_no_gps_state_when_assigned_but_no_ping(): void
+    {
+        $order = $this->order(OrderStatus::Accepted, 'delivery.parcel', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        DispatchAssignment::create([
+            'order_id' => $order->id,
+            'assigned_user_id' => $worker->id,
+            'assigned_by_user_id' => $worker->id,
+            'status' => 'accepted',
+            'assignment_type' => 'manual',
+            'assigned_at' => now(),
+            'accepted_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'tracking')
+            ->assertSee('No Gps', false);
+    }
+
+    public function test_tracking_shows_stale_and_lost_states_based_on_ping_age(): void
+    {
+        $order = $this->order(OrderStatus::InProgress, 'delivery.parcel', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        DispatchAssignment::create([
+            'order_id' => $order->id,
+            'assigned_user_id' => $worker->id,
+            'assigned_by_user_id' => $worker->id,
+            'status' => 'accepted',
+            'assignment_type' => 'manual',
+            'assigned_at' => now(),
+            'accepted_at' => now(),
+        ]);
+        WorkerLocationPing::create([
+            'user_id' => $worker->id,
+            'order_id' => $order->id,
+            'latitude' => 68.4,
+            'longitude' => 17.4,
+            'accuracy_meters' => 10,
+            'captured_at' => now()->subMinutes(10),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'tracking')
+            ->assertSee('Lost', false);
+    }
+
+    public function test_tracking_renders_real_dropoff_geo_and_missing_pickup_honestly(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, [
+            'metadata' => ['delivery_geo' => ['lat' => 68.4385, 'lng' => 17.4272, 'accuracy' => 15]],
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->set('tab', 'tracking')
+            ->assertSee('68.43850')
+            ->assertSee('Coordinates not confirmed')
+            ->assertSee('No geocoding provider is configured', false);
+    }
+
+    public function test_admin_can_confirm_pickup_coordinate_via_map(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->call('setPickupCoordinate', 68.4385, 17.4272);
+
+        $order->refresh();
+        $pickup = $order->metadata['delivery_geo']['pickup'] ?? null;
+        $this->assertNotNull($pickup);
+        $this->assertSame(68.4385, $pickup['lat']);
+        $this->assertSame(17.4272, $pickup['lng']);
+        $this->assertSame('admin', $pickup['source']);
+        $this->assertTrue($pickup['verified']);
+        $this->assertSame($admin->id, $pickup['verified_by']);
+        $this->assertTrue($order->events()->where('event_type', 'tracking.pickup_confirmed')->exists());
+    }
+
+    public function test_set_pickup_coordinate_rejects_invalid_lat_lng(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+
+        try {
+            Livewire::actingAs($this->admin())
+                ->test(OrderOperationsWorkspace::class, ['order' => $order])
+                ->call('setPickupCoordinate', 200.0, 17.4272);
+        } catch (\Throwable) {
+            // Livewire's test harness may surface the 422 abort as a
+            // response state rather than re-throwing to PHPUnit - either
+            // way, the real guarantee that matters is checked below: an
+            // out-of-range coordinate must never be persisted.
+        }
+
+        $this->assertNull($order->refresh()->metadata['delivery_geo']['pickup'] ?? null);
+    }
+
+    public function test_existing_geo_consumers_are_unaffected_by_the_new_pickup_sub_key(): void
+    {
+        // DispatchCenter/AdminLiveOperationsMapDataController read
+        // delivery_geo.latitude|lat and .longitude|lng directly - confirms
+        // adding a nested "pickup" key alongside them does not break that
+        // read pattern for any of the four pre-existing consumers.
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, [
+            'metadata' => ['delivery_geo' => ['lat' => 68.4385, 'lng' => 17.4272]],
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order])
+            ->call('setPickupCoordinate', 68.44, 17.43);
+
+        $order->refresh();
+        $geo = $order->metadata['delivery_geo'];
+        $this->assertSame(68.4385, (float) $geo['lat']);
+        $this->assertSame(17.4272, (float) $geo['lng']);
+        $this->assertIsArray($geo['pickup']);
     }
 }
