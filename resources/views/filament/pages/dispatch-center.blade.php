@@ -74,7 +74,7 @@
                 </header>
 
                 <div class="dc-actionbar">
-                    <x-admin-os.action-button :href="\App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$selectedOrder])" tone="primary">Open order</x-admin-os.action-button>
+                    <x-admin-os.action-button :href="\App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$selectedOrder])" tone="primary">Open order</x-admin-os.action-button>
                     <x-admin-os.action-button :href="route('filament.admin.pages.live-operations-map')">Live map</x-admin-os.action-button>
                     @can('admin.support.view')@if($latestSupportTicket)<x-admin-os.action-button :href="\App\Filament\Resources\SupportTickets\SupportTicketResource::getUrl('view',['record'=>$latestSupportTicket])">Open support</x-admin-os.action-button>@endif@endcan
                     @if($selectedOrder->customer_id === auth()->id())
@@ -231,7 +231,7 @@
                                                     <strong>#{{ $active['id'] }} · {{ $active['order']?->order_number ?? 'Unknown order' }}</strong>
                                                     <small>assignment: {{ str($active['status'])->title() }} · order: {{ str($active['order_status'])->replace('_',' ')->title() }} · {{ $active['assigned_at']?->diffForHumans() ?? 'unknown age' }}{{ $active['is_stale'] ? ' · STALE' : '' }}</small>
                                                     @if($active['order'])
-                                                        <a href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record' => $active['order']]) }}" target="_blank" rel="noopener">Open order</a>
+                                                        <a href="{{ \App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order' => $active['order']]) }}" target="_blank" rel="noopener">Open order</a>
                                                     @endif
                                                 </div>
                                                 <div class="dc-active-job-release">

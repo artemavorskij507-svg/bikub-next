@@ -4,7 +4,7 @@
         <div><span class="mx-kicker"><i></i> LiveOps Matrix · polling {{ $mapDefaults['refresh_seconds'] }}s</span><h1>Live Operations Map</h1><p>Real GPS, active zones and operational context. No inferred markers or routes.</p></div>
         <nav aria-label="LiveOps quick links">
             <x-admin-os.action-button :href="route('filament.admin.pages.dispatch-center')" tone="primary">Dispatch Center</x-admin-os.action-button>
-            @if($assignment?->order)<x-admin-os.action-button :href="\App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$assignment->order])">Active order</x-admin-os.action-button>@endif
+            @if($assignment?->order)<x-admin-os.action-button :href="\App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$assignment->order])">Active order</x-admin-os.action-button>@endif
             <button type="button" id="mx-refresh">Refresh map</button>
         </nav>
     </header>
@@ -103,7 +103,7 @@
                         <div><dt>Real GPS</dt><dd class="{{ $latestPing?'good':'warn' }}">{{ $latestPing?->captured_at?->diffForHumans() ?? 'No ping' }}</dd></div>
                         <div><dt>Support</dt><dd>{{ $assignment->order->supportTickets->whereNotIn('status',['resolved','closed'])->count() }} open</dd></div>
                     </dl>
-                    <div class="mx-actions"><a href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$assignment->order]) }}">Open order</a><a href="{{ route('worker.orders.show',$assignment->order) }}">Worker cockpit</a></div>
+                    <div class="mx-actions"><a href="{{ \App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$assignment->order]) }}">Open order</a><a href="{{ route('worker.orders.show',$assignment->order) }}">Worker cockpit</a></div>
                 @else <x-admin-os.empty-state title="No active assignment." body="Open Dispatch Center to select an operational order." /> @endif
             </section>
 

@@ -48,6 +48,14 @@ use Spatie\Activitylog\Models\Activity;
  */
 class OrderOperationsWorkspace extends AdminOsModulePage
 {
+    /**
+     * Valid tab keys, kept in sync with the $tabs array (labels/icons) in
+     * order-operations-workspace.blade.php - single source of truth for
+     * which tab keys are legal, so ?tab= deep-links can't set an arbitrary
+     * unvalidated string.
+     */
+    private const TABS = ['overview', 'intake', 'timeline', 'documents', 'financials', 'dispatch', 'tracking', 'audit', 'notifications'];
+
     public Order $order;
 
     public string $tab = 'overview';
@@ -95,6 +103,15 @@ class OrderOperationsWorkspace extends AdminOsModulePage
     public function mount(Order $order): void
     {
         $this->authorizeAccess($order);
+
+        // Supports deep-linking a specific tab (?tab=tracking) so other pages
+        // (Dispatch Center, Orders Hub, Live Operations Map, and the legacy
+        // standalone order-tracking page) can send admins straight to the
+        // right tab instead of duplicating a second tracking/dispatch page.
+        $requestedTab = request()->query('tab');
+        if (is_string($requestedTab) && in_array($requestedTab, self::TABS, true)) {
+            $this->tab = $requestedTab;
+        }
 
         $this->order = $order->load([
             'scenario',

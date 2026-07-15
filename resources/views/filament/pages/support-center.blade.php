@@ -73,7 +73,7 @@
                     @can('admin.support.assign')
                         @if($selectedTicket->assigned_to_id !== auth()->id())<x-admin-os.action-button wire:click="assignToMe({{ $selectedTicket->id }})">Assign to me</x-admin-os.action-button>@endif
                     @endcan
-                    @if($selectedTicket->order)<x-admin-os.action-button :href="\App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$selectedTicket->order])">Open order</x-admin-os.action-button>@endif
+                    @if($selectedTicket->order)<x-admin-os.action-button :href="\App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$selectedTicket->order])">Open order</x-admin-os.action-button>@endif
                 </div>
                 <div class="sc-ticket-facts">
                     <div><span>Channel</span><strong>{{ str($selectedTicket->source)->replace('_',' ')->title() }}</strong></div>
@@ -133,7 +133,7 @@
                         <div><dt>Attachments</dt><dd>{{ $selectedTicket->getMedia('support_ticket_attachments')->count() }}</dd></div>
                     </dl>
                     <div class="sc-context-links">
-                        @if($selectedTicket->order)<a href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$selectedTicket->order]) }}">Order {{ $selectedTicket->order->order_number }} <span>Open</span></a>@endif
+                        @if($selectedTicket->order)<a href="{{ \App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$selectedTicket->order]) }}">Order {{ $selectedTicket->order->order_number }} <span>Open</span></a>@endif
                         @if($selectedTicket->workerProfile)<a href="{{ \App\Filament\Resources\WorkerProfiles\WorkerProfileResource::getUrl('view',['record'=>$selectedTicket->workerProfile]) }}">Worker profile <span>Open</span></a>@endif
                         @if($selectedTicket->workerDocument)<a href="{{ \App\Filament\Resources\WorkerDocuments\WorkerDocumentResource::getUrl('edit',['record'=>$selectedTicket->workerDocument]) }}">Worker document <span>Review</span></a>@endif
                     </div>

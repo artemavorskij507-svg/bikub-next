@@ -91,7 +91,7 @@
                 <span class="bkb-ticket-eyebrow">Linked operational context</span>
                 <div class="bkb-ticket-links">
                     @if($ticket->order)
-                        <a href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view',['record'=>$ticket->order]) }}"><span>Order {{ $ticket->order->order_number }}</span><b>Open</b></a>
+                        <a href="{{ \App\Filament\Pages\OrderOperationsWorkspace::getUrl(['order'=>$ticket->order]) }}"><span>Order {{ $ticket->order->order_number }}</span><b>Open</b></a>
                         <p>Order status: {{ $supportTitle($ticket->order->status) }}</p>
                         @if(filled($ticket->order->payment_status ?? null))<p>Payment: {{ $supportTitle($ticket->order->payment_status) }}</p>@endif
                     @endif
