@@ -14,7 +14,7 @@
 </head>
 <body class="customer-os-body">
     <div id="customer-os-root"></div>
-    <aside class="customer-os-palette" aria-label="Theme palette" hidden>
+    <aside class="customer-os-palette" aria-label="Theme palette">
         <x-theme-palette.picker surface="account" />
     </aside>
 </body>

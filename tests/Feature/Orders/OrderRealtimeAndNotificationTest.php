@@ -8,7 +8,7 @@ use App\Events\Orders\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\ServiceScenario;
 use App\Models\User;
-use App\Notifications\Orders\OrderSubmitted;
+use App\Notifications\Orders\OrderLifecycleNotification;
 use App\Services\Orders\OrderEngine;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -87,11 +87,11 @@ class OrderRealtimeAndNotificationTest extends TestCase
 
         app(OrderEngine::class)->submit($order);
 
-        Notification::assertSentTo($customer, OrderSubmitted::class, function (OrderSubmitted $n) use ($order) {
+        Notification::assertSentTo($customer, OrderLifecycleNotification::class, function (OrderLifecycleNotification $n) use ($order) {
             $data = $n->toArray($order->customer);
 
             return $data['order_id'] === $order->id
-                && $data['event_type'] === 'order_submitted'
+                && $data['eventType'] === 'order_submitted'
                 && $data['status'] === 'submitted';
         });
     }

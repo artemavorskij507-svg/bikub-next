@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\Orders\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\SupportMessage;
+use App\Notifications\Orders\OrderLifecycleNotification;
 use App\Services\Messaging\CustomerTransactionalMessaging;
 use Illuminate\Auth\Events\Verified;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
@@ -24,12 +25,19 @@ final class DispatchCustomerTransactionalMessage
 
     public function orderStatus(OrderStatusChanged $event): void
     {
-        $name = ['submitted' => 'order_created', 'accepted' => 'order_accepted', 'in_progress' => 'order_in_progress', 'completed' => 'order_completed', 'cancelled' => 'order_cancelled'][$event->to] ?? null;
-        if (! $name) return;
+        $eventType = [
+            'submitted' => 'order_submitted',
+            'accepted' => 'order_accepted',
+            'in_progress' => 'order_in_progress',
+            'completed' => 'order_completed',
+            'cancelled' => 'order_cancelled',
+        ][$event->to] ?? null;
+        if (! $eventType) return;
         $order = Order::with('customer')->find($event->orderId);
         if (! $order?->customer) return;
+        $order->customer->notify(new OrderLifecycleNotification($order, $eventType));
         $sms = in_array($event->to, ['accepted', 'in_progress', 'completed'], true);
-        $this->messaging->dispatch($order->customer, $name, ['order_number' => $order->order_number, 'url' => '/account/orders/'.$order->id], false, $sms, 'order-status:'.$order->id.':'.$event->to);
+        $this->messaging->dispatch($order->customer, str_replace('submitted', 'created', $eventType), ['order_number' => $order->order_number, 'url' => '/account/orders/'.$order->id], false, $sms, 'order-status:'.$order->id.':'.$event->to);
     }
 
     public function supportReply(SupportMessage $message): void

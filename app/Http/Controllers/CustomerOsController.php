@@ -10,6 +10,7 @@ use App\Models\CustomerSession;
 use App\Models\Order;
 use App\Models\SupportTicket;
 use App\Services\Account\CustomerOwnershipService;
+use App\Support\Orders\CustomerOrderTruth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -80,29 +81,16 @@ final class CustomerOsController extends Controller
     public function order(Request $request, Order $order, CustomerOwnershipService $ownership): JsonResponse
     {
         abort_unless($ownership->canViewOrder($request->user(), $order), 404);
-        $order->load(['scenario', 'items', 'priceQuotes', 'paymentRecords', 'dispatchAssignments', 'completionProofs', 'billingDocuments', 'supportTickets' => fn ($q) => $q->where('customer_id', $request->user()->id)->where('visibility', 'customer_visible')]);
-        $proof = $order->completionProofs->first(fn ($item) => in_array($item->status, ['submitted', 'accepted', 'disputed'], true));
-        $quote = $order->priceQuotes->first();
-
-        return $this->data([
-            ...$this->orderSummary($order),
-            'notes' => $order->customer_notes,
-            'scheduledAt' => optional($order->scheduled_at)->toIso8601String(),
-            'submittedAt' => optional($order->submitted_at ?? $order->created_at)->toIso8601String(),
-            'completedAt' => optional($order->completed_at)->toIso8601String(),
-            'cancelledAt' => optional($order->cancelled_at)->toIso8601String(),
-            'items' => $order->items->map(fn ($item) => ['title' => $item->title ?? $item->name ?? 'Order item', 'quantity' => $item->quantity])->values(),
-            'quote' => $quote ? ['status' => $quote->status, 'total' => (string) $quote->total_amount, 'currency' => $quote->currency ?? $order->currency] : null,
-            'proof' => $proof ? ['id' => $proof->id, 'status' => $proof->status, 'submittedAt' => optional($proof->created_at)->toIso8601String(), 'canAccept' => $order->status->value === 'completed' && $proof->status === 'submitted', 'canDispute' => $order->status->value === 'completed' && $proof->status === 'submitted'] : null,
-            'documents' => $order->billingDocuments->whereIn('status', ['issued', 'paid', 'refunded'])->map(fn (BillingDocument $document) => $this->documentSummary($document))->values(),
-            'supportTickets' => $order->supportTickets->map(fn (SupportTicket $ticket) => $this->ticketSummary($ticket))->values(),
-            'tracking' => ['available' => false, 'endpoint' => route('account.api.orders.tracking', $order)],
-            'actions' => [
-                'manualQuoteAccept' => $quote?->status === 'pending_customer',
-                'manualQuoteDecline' => $quote?->status === 'pending_customer',
-                'paymentReservation' => false,
-            ],
+        $order->load([
+            'scenario', 'items', 'priceQuotes', 'paymentRecords', 'dispatchAssignments',
+            'events', 'completionProofs.events',
+            'billingDocuments' => fn ($query) => $query->whereIn('status', ['issued', 'paid', 'refunded']),
+            'supportTickets' => fn ($query) => $query
+                ->where('customer_id', $request->user()->id)
+                ->where('visibility', 'customer_visible'),
         ]);
+
+        return $this->data(CustomerOrderTruth::for($order, $request->user()->id)->toArray());
     }
 
     public function tracking(Request $request, Order $order, AccountOrderController $legacy, CustomerOwnershipService $ownership): JsonResponse
@@ -145,16 +133,29 @@ final class CustomerOsController extends Controller
         $items = $request->user()->notifications()->latest()->paginate(20);
 
         return $this->data([
-            'items' => $items->getCollection()->map(fn ($notification) => [
-                'id' => $notification->id,
-                'title' => data_get($notification->data, 'customer_title'),
-                'body' => data_get($notification->data, 'customer_body'),
-                'legacyFallback' => ! data_get($notification->data, 'customer_title') || ! data_get($notification->data, 'customer_body'),
-                'category' => in_array(data_get($notification->data, 'category'), ['order', 'support', 'account'], true) ? data_get($notification->data, 'category') : 'account',
-                'href' => $this->safeNotificationHref(data_get($notification->data, 'customer_href')),
-                'readAt' => optional($notification->read_at)->toIso8601String(),
-                'createdAt' => optional($notification->created_at)->toIso8601String(),
-            ])->values(),
+            'items' => $items->getCollection()->map(function ($notification) use ($request) {
+                $data = $notification->data;
+                $eventType = data_get($data, 'eventType') ?? data_get($data, 'event_type') ?? class_basename($notification->type);
+                $category = data_get($data, 'category');
+                if (! in_array($category, ['order', 'support', 'account'], true)) {
+                    $category = data_get($data, 'order_id') ? 'order' : 'account';
+                }
+                $title = data_get($data, 'title') ?? data_get($data, 'customer_title');
+                $body = data_get($data, 'body') ?? data_get($data, 'customer_body');
+                $href = data_get($data, 'href') ?? data_get($data, 'action_url') ?? data_get($data, 'customer_href');
+
+                return [
+                    'id' => $notification->id,
+                    'eventType' => $eventType,
+                    'category' => $category,
+                    'title' => $title ?: __('account_utility.notifications.title'),
+                    'body' => $body ?: '',
+                    'href' => $this->safeNotificationHref($href, $request),
+                    'createdAt' => optional($notification->created_at)->toIso8601String(),
+                    'readAt' => optional($notification->read_at)->toIso8601String(),
+                    'legacyFallback' => ! $title || ! $body,
+                ];
+            })->values(),
             'nextPage' => $items->hasMorePages() ? $items->currentPage() + 1 : null,
             'unreadCount' => $request->user()->unreadNotifications()->count(),
         ]);
@@ -301,9 +302,14 @@ final class CustomerOsController extends Controller
         ];
     }
 
-    private function safeNotificationHref(mixed $href): ?string
+    private function safeNotificationHref(mixed $href, Request $request): ?string
     {
-        return is_string($href) && str_starts_with($href, '/account/') ? $href : null;
+        if (! is_string($href) || ! str_starts_with($href, '/account/')) return null;
+        if (preg_match('#^/account/orders/(\\d+)$#', $href, $matches)) {
+            return Order::query()->whereKey((int) $matches[1])->where('customer_id', $request->user()->id)->exists() ? $href : null;
+        }
+
+        return $href;
     }
 
     private function data(mixed $value): JsonResponse

@@ -36,7 +36,7 @@ class ThemePaletteService
     }
 
     public function getDefaultHex(): string { return $this->normalizeHex($this->settings->default_hex) ?? '#ff7591'; }
-    public function getUserHex(User $user): ?string { return $this->normalizeHex($user->themePreference?->hex); }
+    public function getUserHex(User $user): ?string { return $this->normalizeHex($user->themePreference()->value('hex')); }
     public function getEffectiveHex(?User $user): string { return $user && $this->getUserHex($user) ? $this->getUserHex($user) : $this->getDefaultHex(); }
 
     public function canUsePalette(?User $user, string $surface): bool
@@ -45,6 +45,10 @@ class ThemePaletteService
         if (! $this->settings->enabled || ! in_array($surface, self::SURFACES, true)) return false;
         if (! $this->settings->{'apply_'.$surface}) return false;
         if (! $user) return $surface === 'public';
+        // The authenticated Customer Account is a user-owned surface. Customers
+        // intentionally have no Spatie role, so role-only gating made the module
+        // impossible to use even while apply_account was enabled.
+        if ($surface === 'account') return true;
         $matches = $user->hasAnyRole($this->settings->allowed_roles);
         return $this->settings->access_mode === 'deny' ? ! $matches : $matches;
     }

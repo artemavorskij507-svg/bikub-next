@@ -8,7 +8,6 @@ use App\Events\Orders\OrderStatusChanged;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\ServiceScenario;
-use App\Notifications\Orders\OrderSubmitted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -39,10 +38,7 @@ class OrderEngine
 
     public function submit(Order $order): Order
     {
-        $submitted = $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]);
-        $submitted->customer?->notify(new OrderSubmitted($submitted));
-
-        return $submitted;
+        return $this->transition($order, OrderStatus::Submitted, 'order.submitted', ['submitted_at' => now()]);
     }
     public function cancel(Order $order, ?string $reason): Order
     {
