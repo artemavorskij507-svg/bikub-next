@@ -16,4 +16,5 @@ class OrderPriceQuote extends Model
 
     public function order(): BelongsTo { return $this->belongsTo(Order::class); }
     public function billingDocuments() { return $this->hasMany(BillingDocument::class); }
+    public function versions() { return $this->hasMany(OrderPriceQuoteVersion::class, 'order_price_quote_id')->orderByDesc('version_number'); }
 }
