@@ -1,0 +1,185 @@
+/* public/preview/northern-compass.css
+   DIRECTION C · "Northern Compass" — map-first / journey-led.
+   Distinct from A/B: this reads as navigation, not cards/admin.
+   Uses shared Astryx tokens from base.css. */
+
+.dir-northern-compass {
+  --nc-route: var(--ax-info);          /* ice-blue route lines */
+  --nc-here: var(--ax-accent);         /* lime = you are here */
+  --nc-ink: var(--ax-text);
+  --nc-dim: var(--ax-text-dim);
+  --nc-line: rgba(95, 208, 255, 0.28);
+  --nc-map: rgba(95, 208, 255, 0.10);
+}
+
+/* map background applied to the whole preview main */
+.dir-northern-compass .preview-main {
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(95,208,255,0.08), transparent 60%),
+    radial-gradient(700px 480px at 0% 108%, rgba(182,242,74,0.05), transparent 55%);
+}
+
+.nc { position: relative; }
+
+/* ---------- topographic backdrop ---------- */
+.nc-map { position: absolute; inset: -1.6rem -1.8rem auto; height: 520px; overflow: hidden; z-index: 0; pointer-events: none; }
+.nc-map__contours { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--nc-map); opacity: .8; }
+.nc-map__contours path { stroke-width: 1.2; }
+.nc-map__rose { position: absolute; top: -18px; right: 8px; width: 190px; height: 190px; color: var(--nc-line); opacity: .8; }
+.nc-rose__ring { stroke: rgba(182,242,74,.35); }
+.nc-rose__ticks line { opacity: .55; }
+.nc-rose__needle { fill: var(--nc-route); opacity: .85; transform-origin: 100px 100px; animation: nc-rose-spin 26s linear infinite; }
+.nc-rose__needle--s { fill: rgba(234,244,255,.35); }
+.nc-rose__hub { fill: var(--nc-here); }
+.nc-rose__card { fill: var(--nc-dim); font: 800 13px var(--ax-font); text-anchor: middle; }
+
+@keyframes nc-rose-spin {
+  0% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+  100% { transform: rotate(-6deg); }
+}
+
+/* everything sits above the map */
+.nc > :not(.nc-map) { position: relative; z-index: 1; }
+
+/* ---------- shared "you are here" marker ---------- */
+.nc-here {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .3rem .7rem; border-radius: 99px; font-weight: 850; font-size: .72rem;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ax-accent-ink); background: var(--nc-here);
+  box-shadow: 0 0 0 6px rgba(182,242,74,.15);
+}
+.nc-here::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: var(--ax-accent-ink); }
+
+/* ---------- DASHBOARD hero ---------- */
+.nc-hero { display: flex; gap: 1.5rem; align-items: flex-start; justify-content: space-between; margin-bottom: 1.4rem; }
+.nc-hero__text { max-width: 620px; }
+.nc-hero__stats { display: flex; gap: .7rem; margin-top: 1rem; flex-wrap: wrap; }
+.nc-stat { padding: .45rem .8rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-sm); color: var(--nc-dim); font-size: .82rem; background: rgba(8,17,28,.4); }
+.nc-stat b { color: var(--nc-ink); font-size: 1rem; }
+.nc-hero__pos { padding-top: .6rem; }
+
+/* ---------- journey spine (dashboard) ---------- */
+.nc-spine { position: relative; margin: 1.2rem 0 1.6rem; padding: 1.4rem 1.1rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: rgba(8,17,28,.55); backdrop-filter: blur(10px); }
+.nc-spine__line { position: absolute; left: 1.1rem; right: 1.1rem; top: 50%; height: 40px; transform: translateY(-50%); width: auto; }
+.nc-route { fill: none; stroke: var(--nc-route); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 6 10; animation: nc-flow 2.4s linear infinite; }
+@keyframes nc-flow { to { stroke-dashoffset: -32; } }
+.nc-spine__nodes { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 1rem; list-style: none; margin: 0; padding: 0; }
+.nc-node { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: 0; }
+.nc-node__dot { width: 16px; height: 16px; border-radius: 99px; background: var(--ax-surface-solid); border: 2px solid var(--nc-route); margin-bottom: .3rem; }
+.nc-node--here .nc-node__dot { background: var(--nc-here); border-color: var(--nc-here); box-shadow: 0 0 0 5px rgba(182,242,74,.18); }
+.nc-node--active .nc-node__dot { background: var(--nc-route); }
+.nc-node__k { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--nc-dim); }
+.nc-node__v { font-weight: 700; color: var(--nc-ink); font-size: .9rem; }
+
+/* ---------- quick nav = compass directions ---------- */
+.nc-directions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; }
+.nc-dir { position: relative; display: flex; flex-direction: column; gap: .25rem; padding: 1rem; text-decoration: none; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: rgba(8,17,28,.5); transition: border-color var(--ax-motion), transform var(--ax-motion); }
+.nc-dir:hover { border-color: var(--ax-border-strong); transform: translateY(-2px); }
+.nc-dir__bear { position: absolute; top: .7rem; right: .8rem; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 99px; border: 1px solid var(--nc-line); color: var(--nc-route); font-weight: 800; font-size: .72rem; }
+.nc-dir__label { font-weight: 800; color: var(--nc-ink); }
+.nc-dir__sub { font-size: .78rem; color: var(--nc-dim); }
+.nc-dir--primary { border-color: rgba(255,138,42,.4); }
+.nc-dir--primary .nc-dir__bear { color: var(--ax-orange); border-color: rgba(255,138,42,.45); }
+
+/* ---------- order-detail header ---------- */
+.nc-ordhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.3rem; }
+.nc-status { flex: none; padding: .4rem .8rem; border-radius: 99px; font-weight: 800; font-size: .78rem; color: var(--ax-accent-ink); background: var(--nc-here); }
+
+/* ---------- TREK compass route (centerpiece) ---------- */
+.nc-trek { padding: 1.4rem 1.3rem 1.6rem; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-lg); background: linear-gradient(180deg, rgba(16,42,66,.55), rgba(8,17,28,.6)); box-shadow: var(--ax-shadow); margin-bottom: 1.4rem; }
+.nc-trek__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.nc-trek__legend { color: var(--nc-dim); font-size: .82rem; font-weight: 600; }
+.nc-trek__map { position: relative; padding-top: .5rem; }
+.nc-trek__svg { display: block; width: 100%; height: 190px; }
+.nc-trek__track { fill: none; stroke: var(--nc-line); stroke-width: 2.5; stroke-dasharray: 3 8; }
+.nc-trek__path {
+  fill: none; stroke: var(--nc-route); stroke-width: 3.5; stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(95,208,255,.4));
+  stroke-dasharray: 1200; stroke-dashoffset: 1200;
+  animation: nc-draw 2.2s cubic-bezier(.4,0,.2,1) .2s forwards;
+}
+@keyframes nc-draw { to { stroke-dashoffset: 0; } }
+
+.nc-trek__wp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; list-style: none; margin: .4rem 0 0; padding: 0; }
+.nc-wp { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; }
+.nc-wp__node { position: relative; width: 20px; height: 20px; border-radius: 99px; background: var(--ax-surface-solid); border: 2px solid var(--nc-route); }
+.nc-wp--current .nc-wp__node { background: var(--nc-here); border-color: var(--nc-here); }
+.nc-wp--dest .nc-wp__node { background: transparent; border-style: dashed; }
+.nc-wp__pulse { position: absolute; inset: -6px; border-radius: 99px; border: 2px solid var(--nc-here); animation: nc-pulse 2s ease-out infinite; }
+@keyframes nc-pulse { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
+.nc-wp__k { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--nc-route); font-weight: 800; }
+.nc-wp--current .nc-wp__k { color: var(--nc-here); }
+.nc-wp__v { font-size: .84rem; color: var(--nc-ink); font-weight: 600; line-height: 1.35; }
+
+/* ---------- order detail grid + cta ---------- */
+.nc-detailgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin-bottom: 1.3rem; }
+.nc-detail { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: rgba(8,17,28,.5); }
+.nc-detail__k { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--nc-dim); }
+.nc-detail__v { font-weight: 700; color: var(--nc-ink); }
+.nc-cta { display: flex; gap: .7rem; flex-wrap: wrap; }
+
+/* ---------- new-order: radial bearing fan ---------- */
+.nc-fan { position: relative; margin: 1rem 0 1.6rem; }
+.nc-fan__origin { display: flex; justify-content: center; margin-bottom: 1.2rem; }
+.nc-bearings { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .9rem; }
+.nc-bear {
+  position: relative; display: flex; flex-direction: column; gap: .35rem;
+  padding: 1rem 1.1rem 1.1rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius);
+  background: rgba(8,17,28,.55); overflow: hidden;
+}
+.nc-bear::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--nc-route); transform: rotate(var(--bear)); transform-origin: left center; opacity: .8;
+}
+.nc-bear__peil { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--nc-route); font-weight: 800; }
+.nc-bear__label { font-weight: 800; color: var(--nc-ink); font-size: 1.02rem; }
+.nc-bear__desc { color: var(--nc-dim); font-size: .84rem; line-height: 1.45; }
+
+/* ---------- money-documents: checkpoint list ---------- */
+.nc-checkpoints { list-style: none; margin: 1rem 0 0; padding: 0 0 0 1.2rem; position: relative; }
+.nc-checkpoints::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--nc-line); }
+.nc-cp { position: relative; display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; margin-bottom: .7rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: rgba(8,17,28,.55); }
+.nc-cp__node { position: absolute; left: -1.2rem; width: 14px; height: 14px; border-radius: 99px; border: 2px solid; background: var(--ax-surface-solid); }
+.nc-cp.is-ready .nc-cp__node { border-color: var(--ax-success); background: var(--ax-success); }
+.nc-cp.is-blocked .nc-cp__node { border-color: var(--ax-danger); }
+.nc-cp__name { font-weight: 700; color: var(--nc-ink); flex: 1; }
+
+/* ---------- security: shield checkpoint trail ---------- */
+.nc-trail { list-style: none; margin: 1rem 0 1.4rem; padding: 0 0 0 1.2rem; position: relative; }
+.nc-trail::before { content: ""; position: absolute; left: 18px; top: 20px; bottom: 20px; width: 2px; background: var(--nc-line); }
+.nc-guard { position: relative; display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; margin-bottom: .7rem; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: rgba(8,17,28,.55); }
+.nc-guard__shield { flex: none; width: 30px; height: 30px; z-index: 1; }
+.nc-guard__shield svg { width: 100%; height: 100%; fill: none; stroke-width: 1.6; }
+.nc-guard.is-ok .nc-guard__shield svg { stroke: var(--ax-success); fill: rgba(88,224,168,.14); }
+.nc-guard.is-open .nc-guard__shield svg { stroke: var(--ax-danger); fill: rgba(255,122,107,.10); }
+.nc-guard__k { font-weight: 700; color: var(--nc-ink); flex: 1; }
+
+/* ---------- responsive: spine vertical, sidebar already handled by base ---------- */
+@media (max-width: 820px) {
+  .nc-map__rose { width: 130px; height: 130px; top: -6px; }
+  .nc-hero { flex-direction: column; }
+  .nc-directions { grid-template-columns: repeat(2, 1fr); }
+  .nc-detailgrid { grid-template-columns: repeat(2, 1fr); }
+
+  /* journey spine becomes vertical */
+  .nc-spine__line { display: none; }
+  .nc-spine__nodes { flex-direction: column; gap: 1.1rem; padding-left: 1.2rem; }
+  .nc-spine__nodes::before { content: ""; position: absolute; left: calc(1.1rem + 8px); top: 1.6rem; bottom: 1.6rem; width: 2px; background: var(--nc-line); }
+  .nc-node { flex-direction: row; align-items: center; gap: .6rem; }
+  .nc-node__dot { margin-bottom: 0; }
+
+  /* trek route vertical */
+  .nc-trek__svg { display: none; }
+  .nc-trek__wp { grid-template-columns: 1fr; gap: 1rem; position: relative; padding-left: 1.4rem; }
+  .nc-trek__wp::before { content: ""; position: absolute; left: 9px; top: 12px; bottom: 12px; width: 2px; background: var(--nc-route); }
+  .nc-wp { flex-direction: row; align-items: flex-start; text-align: left; gap: .7rem; }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .nc-rose__needle, .nc-route, .nc-wp__pulse { animation: none !important; }
+  .nc-trek__path { animation: none !important; stroke-dashoffset: 0 !important; }
+  .nc-dir { transition: none; }
+}
