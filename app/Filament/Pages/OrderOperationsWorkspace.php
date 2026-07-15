@@ -697,6 +697,22 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 // Real margin only when a settlement entry actually exists —
                 // never estimated/derived when the real record is absent.
                 'margin' => $order->workerSettlementEntries->first()?->platform_fee_amount,
+
+                // Decision-support readiness/blocker read-models from the
+                // existing finance services (PaymentReadinessService,
+                // BillingDocumentService, WorkerSettlementService) - these
+                // already compute real capture/payout/settlement blockers
+                // including a permanent owner/accounting-approval gate; this
+                // surfaces them for the first time in the Workspace. No new
+                // capture/refund/issue/payout action is added here - those
+                // remain intentionally blocked pending owner approval.
+                'payment_readiness' => app(\App\Services\Finance\PaymentReadinessService::class)->getOrderPaymentReadModel($order),
+                'capture_readiness' => app(\App\Services\Finance\BillingDocumentService::class)->getCaptureReadiness($order),
+                'settlement_readiness' => (function () use ($order) {
+                    $r = app(\App\Services\Finance\WorkerSettlementService::class)->getSettlementReadiness($order);
+
+                    return ['ready' => $r['ready'], 'blockers' => $r['blockers'], 'reason' => $r['reason']];
+                })(),
             ],
 
             // worker / dispatch

@@ -399,6 +399,35 @@
         {{-- ===== FINANCIALS ===== --}}
         @if($tab === 'financials')
             <div class="ows-panel">
+                <div class="ows-sec">
+                    <div class="ows-sec-t">@svg('heroicon-m-shield-exclamation')Financial operations readiness</div>
+                    <div style="font-size:.68rem;color:var(--m);margin-bottom:.4rem">Decision support only — real blocker computations from the existing finance services. No capture, refund, invoice-issuing, or payout action is available here; those remain blocked pending owner/accounting approval.</div>
+                    <div class="ows-grid">
+                        <div>
+                            <div style="font-size:.75rem;font-weight:600;color:var(--t)">Payment capture &amp; payout</div>
+                            <div style="font-size:.72rem;color:var(--t2);margin-bottom:.2rem">{{ $financials['payment_readiness']['safe_payment_copy'] }}</div>
+                            @foreach($financials['payment_readiness']['capture_blockers'] as $b)
+                                <div style="font-size:.7rem;color:#f59e0b">• {{ $b }}</div>
+                            @endforeach
+                        </div>
+                        <div>
+                            <div style="font-size:.75rem;font-weight:600;color:var(--t)">Invoice capture readiness</div>
+                            @foreach($financials['capture_readiness'] as $b)
+                                <div style="font-size:.7rem;color:#f59e0b">• {{ $b }}</div>
+                            @endforeach
+                        </div>
+                        <div>
+                            <div style="font-size:.75rem;font-weight:600;color:var(--t)">Worker settlement</div>
+                            @if($financials['settlement_readiness']['ready'])
+                                <div style="font-size:.72rem;color:#34d399">Ready — no blockers.</div>
+                            @else
+                                @foreach($financials['settlement_readiness']['blockers'] as $b)
+                                    <div style="font-size:.7rem;color:#f59e0b">• {{ $b }}</div>
+                                @endforeach
+                            @endif
+                        </div>
+                    </div>
+                </div>
                 <div class="ows-grid">
                     <div class="ows-sec">
                         <div class="ows-sec-t">@svg('heroicon-m-banknotes')Latest quote breakdown</div>

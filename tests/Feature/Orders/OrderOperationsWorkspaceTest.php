@@ -403,6 +403,20 @@ class OrderOperationsWorkspaceTest extends TestCase
             ->assertSee('200.00 NOK');
     }
 
+    public function test_financials_tab_shows_finance_readiness_blockers_and_never_shows_capture_as_allowed(): void
+    {
+        $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'financials')
+            ->assertSee('Financial operations readiness')
+            ->assertSee('Manual finance capture approval is required in a separate F2 capture task.')
+            ->assertDontSee('wire:click="capturePayment"', false)
+            ->assertDontSee('wire:click="issueInvoice"', false)
+            ->assertDontSee('wire:click="markSettlementPaid"', false);
+    }
+
     public function test_dispatch_tab_shows_internal_notes_and_cross_links(): void
     {
         $order = $this->order(OrderStatus::Submitted, 'delivery.parcel', PaymentStatus::Pending, [
