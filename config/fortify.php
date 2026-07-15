@@ -82,6 +82,5 @@ return [
         Features::updatePasswords(),
         Features::twoFactorAuthentication(),
         Features::passkeys(),
-        Features::rememberBrowser(),
     ],
 ];
