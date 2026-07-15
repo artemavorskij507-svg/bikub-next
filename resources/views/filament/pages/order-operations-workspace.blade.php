@@ -34,6 +34,14 @@
 .ows-bar::before{content:'';position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(132,255,42,.55),transparent);pointer-events:none}
 .ows-ono{font-size:1.3rem;font-weight:800;color:var(--t);letter-spacing:-.01em;line-height:1.15}
 .ows-osub{font-size:.76rem;color:var(--m);margin-top:.15rem}
+.ows-live{display:inline-flex;align-items:center;gap:.4rem;margin-top:.3rem;font-size:.66rem;font-weight:700;color:var(--m)}
+.ows-live-dot{width:7px;height:7px;border-radius:999px;background:#94a3b8}
+.ows-live[data-state="connected"] .ows-live-dot{background:#34d399;box-shadow:0 0 6px rgba(52,211,153,.6)}
+.ows-live[data-state="connected"]{color:#34d399}
+.ows-live[data-state="connecting"] .ows-live-dot{background:#fbbf24;animation:owsPulse 1.2s infinite}
+.ows-live[data-state="unavailable"] .ows-live-dot,.ows-live[data-state="lost"] .ows-live-dot{background:#f87171}
+.ows-live[data-state="unavailable"],.ows-live[data-state="lost"]{color:#f87171}
+@keyframes owsPulse{0%,100%{opacity:1}50%{opacity:.35}}
 .ows-facts{display:flex;flex-wrap:wrap;gap:.9rem 1.6rem;margin-left:auto;align-items:center}
 .ows-fact{display:flex;flex-direction:column;gap:.25rem}
 .ows-fact-l{font-size:.6rem;text-transform:uppercase;letter-spacing:.06em;color:var(--m);font-weight:700}
@@ -100,13 +108,17 @@
 .ows-modal-f{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.3rem}
 </style>
 
-<div class="ows" wire:poll.15s="refreshOrder">
+<div class="ows" wire:poll.15s="refreshOrder" data-order-id="{{ $order->id }}">
 
     {{-- ===== TOP OPERATIONAL BAR ===== --}}
     <div class="ows-glass ows-bar">
         <div>
             <div class="ows-ono">{{ $order->order_number }}</div>
             <div class="ows-osub">{{ $topbar['service'] }} · {{ $topbar['customer'] }}@if($topbar['customer_email']) · {{ $topbar['customer_email'] }}@endif</div>
+            <div id="ows-live-indicator" class="ows-live" data-state="connecting">
+                <span class="ows-live-dot"></span>
+                <span class="ows-live-text">Connecting…</span>
+            </div>
         </div>
         <div class="ows-facts">
             <div class="ows-fact">
@@ -720,4 +732,80 @@
     </script>
     @endpush
 @endif
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/pusher-js@8.4.0/dist/web/pusher.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.16.1/dist/echo.iife.js" crossorigin="anonymous"></script>
+<script>
+(() => {
+    // Real Reverb realtime (Stage C, TREK continuation). Falls back to the
+    // existing wire:poll.15s if the socket is unavailable/drops - polling
+    // never stops just because a socket connected once. Subscribes to the
+    // same private per-order channel and versioned event already defined in
+    // routes/channels.php and OrderStatusChanged (Stage 1) - no new channel
+    // or event is invented here, this only adds a live listener for them.
+    const init = () => {
+        const root = document.querySelector('.ows[data-order-id]');
+        const indicator = document.getElementById('ows-live-indicator');
+        if (!root || !indicator || typeof Pusher === 'undefined' || typeof Echo === 'undefined') return;
+        if (root.dataset.owsEchoReady === '1') return;
+        root.dataset.owsEchoReady = '1';
+
+        const orderId = root.getAttribute('data-order-id');
+        const setState = (state, text) => {
+            indicator.dataset.state = state;
+            indicator.querySelector('.ows-live-text').textContent = text;
+        };
+
+        let echo;
+        try {
+            {{--
+                Deliberately NOT reading config('reverb.apps.apps.0.options.*')
+                here - that is the SERVER-side broadcaster's view (localhost:
+                6001, since the Laravel app and Reverb run co-located), which
+                would be meaningless to a real browser. The browser must
+                connect back through the public nginx-proxied path, so this
+                derives host/scheme from the actual request instead.
+            --}}
+            echo = new Echo({
+                broadcaster: 'reverb',
+                key: @json(config('reverb.apps.apps.0.key')),
+                wsHost: @json(request()->getHost()),
+                wsPort: 443,
+                wssPort: 443,
+                forceTLS: @json(request()->isSecure()),
+                enabledTransports: ['ws', 'wss'],
+            });
+        } catch (e) {
+            setState('unavailable', 'Live updates unavailable — updating every 15s');
+            return;
+        }
+
+        const pusher = echo.connector.pusher;
+        pusher.connection.bind('connecting', () => setState('connecting', 'Connecting…'));
+        pusher.connection.bind('connected', () => setState('connected', 'Live'));
+        pusher.connection.bind('unavailable', () => setState('unavailable', 'Live connection lost — updating every 15s'));
+        pusher.connection.bind('failed', () => setState('unavailable', 'Live connection unavailable — updating every 15s'));
+        pusher.connection.bind('disconnected', () => setState('lost', 'Live connection lost — updating every 15s'));
+
+        const findComponent = () => {
+            let node = root;
+            while (node && !node.hasAttribute?.('wire:id')) node = node.parentElement;
+            return node && window.Livewire?.find(node.getAttribute('wire:id'));
+        };
+
+        echo.private('order.' + orderId).listen('.OrderStatusChanged.v1', () => {
+            const component = findComponent();
+            component?.call('refreshOrder');
+        });
+
+        const destroy = () => { try { echo.disconnect(); } catch (e) {} };
+        document.addEventListener('livewire:navigating', destroy, { once: true });
+    };
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+    document.addEventListener('livewire:navigated', init);
+    setTimeout(init, 50);
+})();
+</script>
+@endpush
 </x-filament-panels::page>
