@@ -253,3 +253,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior:auto; } *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important; }
 }
+
+/* Customer shell header is mobile-only: prevents duplicate desktop branding. */
+.cos-mobile-head{display:none}
+.cos-header-notifications{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--cos-border);border-radius:12px;color:var(--cos-text-soft);background:var(--cos-panel)}
+@media(max-width:900px){.cos-mobile-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}}

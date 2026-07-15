@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react';
 
-export type IconName = 'arrow-left' | 'box' | 'card' | 'check' | 'clock' | 'document' | 'eye' | 'eye-off' | 'history' | 'key' | 'location' | 'lock' | 'passkey' | 'receipt' | 'shield' | 'support' | 'user-check' | 'devices';
+export type IconName = 'arrow-left' | 'box' | 'card' | 'check' | 'clock' | 'document' | 'eye' | 'eye-off' | 'history' | 'key' | 'location' | 'lock' | 'passkey' | 'receipt' | 'shield' | 'support' | 'user-check' | 'devices' | 'bell' | 'home' | 'plus' | 'user';
 
 const paths: Record<IconName, ReactNode> = {
   'arrow-left': <><path d="m15 18-6-6 6-6"/><path d="M9 12h10"/></>,
@@ -21,6 +21,10 @@ const paths: Record<IconName, ReactNode> = {
   support: <><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.5 2.5 0 1 1 3.3 2.4c-.7.3-1 1-1 1.6M12 17h.01"/></>,
   'user-check': <><circle cx="9" cy="8" r="4"/><path d="M2.5 21a7 7 0 0 1 13 0M16 11l2 2 4-4"/></>,
   devices: <><rect x="3" y="4" width="14" height="11" rx="2"/><path d="M8 20h4M10 15v5"/><rect x="17" y="9" width="4" height="10" rx="1"/></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
+  home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/></>,
+  plus: <path d="M12 5v14M5 12h14"/>,
+  user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
