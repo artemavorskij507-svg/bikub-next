@@ -20,5 +20,6 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn () => view('auth.login'));
         Fortify::registerView(fn () => view('auth.register'));
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
+        Fortify::twoFactorChallengeView(fn () => view('auth.two-factor-challenge'));
     }
 }
