@@ -187,7 +187,7 @@ a { color: inherit; }
   .cos-sidebar { width:224px; }.cos-main { margin-left:224px;padding:1.5rem; }.cos-grid,.cos-capability-grid,.cos-profile-settings { grid-template-columns:1fr; }.cos-palette-slot .bkb-palette { justify-content:flex-start; }
 }
 @media (max-width: 700px) {
-  .cos-main,.cos-page,.cos-stack,.cos-money-hub { overflow-x:hidden; }
+  .cos-main,.cos-page,.cos-stack,.cos-money-hub { overflow-x:clip; }
   .cos-money-hub { min-width:0; }
   .cos-money-tabs { max-width:100%; }
   .cos-page-header p { overflow-wrap:anywhere; }
@@ -286,3 +286,11 @@ a { color: inherit; }
 
 /* GlowField — adapted from Uiverse community patterns, MIT License. */
 .cos-glow-field{position:relative;flex:1 1 280px;min-width:min(100%,260px);padding-top:.35rem}.cos-glow-field input{position:relative;z-index:2;width:100%;min-height:54px;padding:1.15rem 3rem .4rem .9rem;border:1px solid var(--cos-border-strong);border-radius:1rem;color:var(--cos-text);background:#07131f;outline:0}.cos-glow-field>.cos-glow-field__floating-label{position:absolute;z-index:3;left:.9rem;top:1.35rem;color:var(--cos-muted);pointer-events:none;transition:transform var(--cos-motion),color var(--cos-motion),font-size var(--cos-motion)}.cos-glow-field:focus-within>.cos-glow-field__floating-label,.cos-glow-field input:not(:placeholder-shown)~.cos-glow-field__floating-label{transform:translateY(-.68rem);color:var(--cos-lime);font-size:.68rem}.cos-glow-field__halo{position:absolute;z-index:0;inset:.25rem -.2rem -.2rem;border-radius:1.15rem;background:conic-gradient(from 90deg,var(--cos-lime),transparent,var(--cos-info),transparent,var(--cos-lime));opacity:.12;filter:blur(9px);transition:opacity var(--cos-motion)}.cos-glow-field:focus-within .cos-glow-field__halo{opacity:.42}.cos-glow-field.is-success input{border-color:var(--cos-success)}.cos-glow-field.is-error input{border-color:var(--cos-danger)}.cos-glow-field small{display:block;margin:.35rem .25rem 0;color:var(--cos-muted)}.cos-glow-field.is-error small{color:var(--cos-danger)}.cos-money-tabs{display:flex;gap:.3rem;overflow-x:auto;padding:.3rem;border:1px solid var(--cos-border);border-radius:.9rem;background:#07131f}.cos-money-tabs button{min-height:42px;padding:.55rem .9rem;border:0;border-radius:.65rem;color:var(--cos-muted);background:transparent;white-space:nowrap;cursor:pointer}.cos-money-tabs button[aria-current=page]{color:var(--cos-text);background:var(--cos-surface-hover);box-shadow:inset 0 0 0 1px var(--cos-border)}.cos-blocker-matrix{margin:0}.cos-blocker-matrix>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--cos-border)}.cos-blocker-matrix dt{color:var(--cos-muted)}.cos-blocker-matrix dd{margin:0;font-weight:800}.cos-document-empty-compact{display:grid;gap:.25rem;padding:.8rem;border:1px solid var(--cos-border);border-radius:.75rem}.cos-document-empty-compact span{color:var(--cos-muted);font-size:.8rem}@media(max-width:700px){.cos-money-tabs{width:100%}.cos-glow-field{flex-basis:100%}}@media(prefers-reduced-motion:reduce){.cos-glow-field__halo{transition:none}.cos-glow-field__spinner{animation:none}}
+
+
+/* TREK journey grid — explicit label/value stack, no inline overlap */
+.cos-order-trek .cos-trek-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem 1.4rem;margin-top:.2rem}
+.cos-order-trek .cos-trek-grid>section{display:flex;flex-direction:column;gap:.25rem;min-width:0;padding:.7rem .85rem;border:1px solid var(--cos-border);border-radius:var(--cos-radius-md);background:rgba(255,255,255,.02)}
+.cos-order-trek .cos-trek-grid>section>span{order:1;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cos-muted)}
+.cos-order-trek .cos-trek-grid>section>strong{order:2;font-size:.95rem;font-weight:700;color:var(--cos-text);line-height:1.3;word-break:break-word}
+@media(max-width:700px){.cos-order-trek .cos-trek-grid{grid-template-columns:1fr}}
