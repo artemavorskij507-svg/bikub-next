@@ -35,7 +35,7 @@ class BillingDocumentService
             throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: quote is not accepted or estimated.']);
         }
 
-        $latestProof = $order->completionProofs()->latest()->first();
+        $latestProof = $order->completionProofs()->where('proof_type', \App\Services\Orders\OrderCompletionService::FINAL_PROOF_TYPE)->latest()->first();
         if ($latestProof && $latestProof->status !== 'accepted') {
             throw ValidationException::withMessages(['invoice' => 'Invoice draft blocked: completion proof is not accepted by the customer.']);
         }
@@ -79,7 +79,7 @@ class BillingDocumentService
                 throw ValidationException::withMessages(['invoice' => 'Invoice issuing blocked: payment is not reserved or paid.']);
             }
 
-            $latestProof = $order->completionProofs()->latest()->first();
+            $latestProof = $order->completionProofs()->where('proof_type', \App\Services\Orders\OrderCompletionService::FINAL_PROOF_TYPE)->latest()->first();
             if ($latestProof && $latestProof->status !== 'accepted') {
                 throw ValidationException::withMessages(['invoice' => 'Invoice issuing blocked: completion proof is not accepted by the customer.']);
             }
@@ -126,14 +126,14 @@ class BillingDocumentService
             }
         }
 
-        $proof = $order->completionProofs()->latest()->first();
+        $proof = $order->completionProofs()->where('proof_type', \App\Services\Orders\OrderCompletionService::FINAL_PROOF_TYPE)->latest()->first();
         if (! $proof) {
             $blockers[] = 'CAPTURE BLOCKED: No completion proof submitted.';
         } elseif ($proof->status !== 'accepted') {
             $blockers[] = 'CAPTURE BLOCKED: Completion proof is not accepted by customer (status: '.$proof->status.').';
         }
 
-        if ($order->completionProofs()->where('status', 'disputed')->exists()) {
+        if ($order->completionProofs()->where('proof_type', \App\Services\Orders\OrderCompletionService::FINAL_PROOF_TYPE)->where('status', 'disputed')->exists()) {
             $blockers[] = 'CAPTURE BLOCKED: An open completion dispute exists.';
         }
         if ($order->supportTickets()->where('category', 'order_completion_dispute')->whereNotIn('status', ['resolved', 'closed'])->exists()) {
@@ -153,6 +153,21 @@ class BillingDocumentService
     {
         if ($payment->status !== 'captured') throw ValidationException::withMessages(['payment' => 'Receipt requires a real captured payment.']);
         throw ValidationException::withMessages(['payment' => 'Receipt generation is unavailable until a real provider is connected.']);
+    }
+
+    /**
+     * Attach an existing PDF that was prepared/signed off outside the app
+     * (e.g. by accounting) to a billing document record. This does not
+     * generate, issue, or otherwise create any invoice/receipt content -
+     * issuing remains fully blocked pending owner/accounting approval; this
+     * only stores a file an authorized admin already decided to attach.
+     */
+    public function attachDocument(BillingDocument $document, \Illuminate\Http\UploadedFile $file, User $actor): \Spatie\MediaLibrary\MediaCollections\Models\Media
+    {
+        $media = $document->addMedia($file)->toMediaCollection('billing_documents');
+        $this->event($document, $actor, 'file_attached', null, null, 'Attached '.$media->file_name);
+
+        return $media;
     }
 
     public function addBillingNote(BillingDocument $document, User $actor, string $note): void
