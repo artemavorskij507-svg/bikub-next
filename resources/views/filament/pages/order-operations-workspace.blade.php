@@ -328,10 +328,16 @@
         {{-- ===== DOCUMENTS ===== --}}
         @if($tab === 'documents')
             <div class="ows-panel">
+                @if(count($outstanding_proof_types))
+                    <div class="ows-sec" style="border-color:#f59e0b">
+                        <div class="ows-sec-t">@svg('heroicon-m-exclamation-triangle')Outstanding required evidence</div>
+                        <div style="font-size:.78rem;color:var(--t2)">{{ implode(', ', $outstanding_proof_types) }} — required for this service type, not yet submitted or approved.</div>
+                    </div>
+                @endif
                 <div class="ows-sec">
                     <div class="ows-sec-t">@svg('heroicon-m-camera')Completion proofs</div>
                     @forelse($proofs as $p)
-                        <div style="border:1px solid var(--line);border-radius:.6rem;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.35rem">
+                        <div style="border:1px solid var(--line);border-radius:.6rem;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.35rem;margin-bottom:.5rem">
                             <div style="display:flex;gap:.6rem;align-items:center">
                                 {!! $chip($p['status'], $p['status_key']) !!}
                                 @if($p['type'])<span style="font-size:.72rem;color:var(--m)">{{ $p['type'] }}</span>@endif
@@ -341,6 +347,26 @@
                             @if($p['worker_note'])<div class="ows-kv"><b>Worker note</b><span>{{ $p['worker_note'] }}</span></div>@endif
                             @if($p['customer_note'])<div class="ows-kv"><b>Customer note</b><span>{{ $p['customer_note'] }}</span></div>@endif
                             @if($p['admin_note'])<div class="ows-kv"><b>Admin note</b><span>{{ $p['admin_note'] }}</span></div>@endif
+                            @if($p['revision_reason'])<div class="ows-kv"><b>Revision requested</b><span>{{ $p['revision_reason'] }}</span></div>@endif
+                            @if(count($p['media']))
+                                <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                                    @foreach($p['media'] as $m)
+                                        @if($m['is_image'])
+                                            <a href="{{ $m['preview_url'] }}" target="_blank" rel="noopener"><img src="{{ $m['preview_url'] }}" alt="{{ $m['file_name'] }}" style="width:84px;height:84px;object-fit:cover;border-radius:.4rem;border:1px solid var(--line)"></a>
+                                        @else
+                                            <a href="{{ $m['download_url'] }}" class="ows-btn">@svg('heroicon-m-paper-clip'){{ $m['file_name'] }}</a>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                            @if($p['is_supplementary_evidence'] && $can_review_evidence && in_array($p['status_key'], ['submitted', 'revision_requested'], true))
+                                <div style="display:flex;gap:.4rem;align-items:flex-start;flex-wrap:wrap;margin-top:.3rem">
+                                    <textarea wire:model="evidenceReviewNote" rows="1" placeholder="Note (required for reject/revision)" style="flex:1;min-width:180px"></textarea>
+                                    <button type="button" wire:click="approveEvidence({{ $p['id'] }})" class="ows-btn">@svg('heroicon-m-check')Approve</button>
+                                    <button type="button" wire:click="requestEvidenceRevision({{ $p['id'] }})" class="ows-btn">@svg('heroicon-m-arrow-path')Request revision</button>
+                                    <button type="button" wire:click="rejectEvidence({{ $p['id'] }})" wire:confirm="Reject this evidence?" class="ows-btn">@svg('heroicon-m-x-mark')Reject</button>
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <div style="font-size:.78rem;color:var(--m)">No completion proof submitted yet.</div>
@@ -349,12 +375,24 @@
                 <div class="ows-sec">
                     <div class="ows-sec-t">@svg('heroicon-m-document-text')Billing documents</div>
                     @forelse($billing as $b)
-                        <div class="ows-kv"><b>{{ $b['number'] ?? '—' }}</b><span>{{ $b['type'] }} · {!! $chip($b['status'], $b['status_key']) !!} · {{ $money($b['total'], $b['currency'] ?? 'NOK') }}</span></div>
+                        <div style="border:1px solid var(--line);border-radius:.6rem;padding:.5rem .75rem;margin-bottom:.4rem">
+                            <div class="ows-kv"><b>{{ $b['number'] ?? '—' }}</b><span>{{ $b['type'] }} · {!! $chip($b['status'], $b['status_key']) !!} · {{ $money($b['total'], $b['currency'] ?? 'NOK') }}</span></div>
+                            @if($b['file'])
+                                <a href="{{ $b['file']['preview_url'] }}" class="ows-btn" target="_blank" rel="noopener">@svg('heroicon-m-eye'){{ $b['file']['file_name'] }}</a>
+                                <a href="{{ $b['file']['download_url'] }}" class="ows-btn">@svg('heroicon-m-arrow-down-tray')Download</a>
+                            @elseif($can_review_evidence)
+                                <div style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem">
+                                    <input type="file" wire:model="billingDocumentFile" accept="application/pdf">
+                                    <button type="button" wire:click="attachBillingDocumentFile({{ $b['id'] }})" class="ows-btn">@svg('heroicon-m-paper-clip')Attach PDF</button>
+                                </div>
+                                @error('billingDocumentFile') <span style="color:var(--danger,#dc2626);font-size:.7rem">{{ $message }}</span> @enderror
+                            @endif
+                        </div>
                     @empty
                         <div style="font-size:.78rem;color:var(--m)">No billing documents exist for this order yet.</div>
                     @endforelse
+                    <div style="font-size:.68rem;color:var(--m)">Attaching a file here does not issue or generate an invoice/receipt — issuing remains blocked pending owner/accounting approval.</div>
                 </div>
-                <div style="font-size:.68rem;color:var(--m)">A unified document/evidence center with photo attachments is planned for a later stage. This view shows the real proof and billing records that exist today.</div>
             </div>
         @endif
 

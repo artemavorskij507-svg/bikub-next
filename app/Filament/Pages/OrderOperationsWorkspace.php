@@ -50,6 +50,8 @@ use Spatie\Activitylog\Models\Activity;
  */
 class OrderOperationsWorkspace extends AdminOsModulePage
 {
+    use \Livewire\WithFileUploads;
+
     /**
      * Valid tab keys, kept in sync with the $tabs array (labels/icons) in
      * order-operations-workspace.blade.php - single source of truth for
@@ -141,7 +143,9 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'dispatchAssignments.assignedUser.workerProfile',
             'dispatchEvents',
             'completionProofs.worker',
+            'completionProofs.media',
             'billingDocuments',
+            'billingDocuments.media',
             'supportTickets.messages',
             'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
             'paymentRecords',
@@ -177,7 +181,9 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             'dispatchAssignments.assignedUser.workerProfile',
             'dispatchEvents',
             'completionProofs.worker',
+            'completionProofs.media',
             'billingDocuments',
+            'billingDocuments.media',
             'supportTickets.messages',
             'workerLocationPings' => fn ($q) => $q->orderByDesc('captured_at'),
             'paymentRecords',
@@ -430,6 +436,78 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         Notification::make()->title('Message sent')->success()->send();
     }
 
+    // --- Proof/Documents center (delegates entirely to OrderCompletionService
+    // and BillingDocumentService). Only supplementary photo evidence
+    // (proof_type != 'text') is admin-reviewable here; the final completion
+    // proof stays exclusively customer accept/dispute, unchanged. -------------
+
+    public string $evidenceReviewNote = '';
+
+    public function getCanReviewEvidenceProperty(): bool
+    {
+        return (bool) auth()->user()?->can('admin.orders.manage');
+    }
+
+    public function approveEvidence(int $proofId): void
+    {
+        abort_unless($this->canReviewEvidence, 403);
+        $proof = $this->order->completionProofs->firstWhere('id', $proofId) ?? abort(404);
+        app(\App\Services\Orders\OrderCompletionService::class)->approveEvidence($proof, auth()->user(), $this->evidenceReviewNote ?: null);
+        $this->evidenceReviewNote = '';
+        $this->order->refresh()->load('completionProofs.media');
+        Notification::make()->title('Evidence approved')->success()->send();
+    }
+
+    public function rejectEvidence(int $proofId): void
+    {
+        abort_unless($this->canReviewEvidence, 403);
+        if (blank($this->evidenceReviewNote)) {
+            Notification::make()->title('A reason is required to reject evidence.')->danger()->send();
+
+            return;
+        }
+        $proof = $this->order->completionProofs->firstWhere('id', $proofId) ?? abort(404);
+        app(\App\Services\Orders\OrderCompletionService::class)->rejectEvidence($proof, auth()->user(), $this->evidenceReviewNote);
+        $this->evidenceReviewNote = '';
+        $this->order->refresh()->load('completionProofs.media');
+        Notification::make()->title('Evidence rejected')->success()->send();
+    }
+
+    public function requestEvidenceRevision(int $proofId): void
+    {
+        abort_unless($this->canReviewEvidence, 403);
+        if (blank($this->evidenceReviewNote)) {
+            Notification::make()->title('A reason is required to request a revision.')->danger()->send();
+
+            return;
+        }
+        $proof = $this->order->completionProofs->firstWhere('id', $proofId) ?? abort(404);
+        app(\App\Services\Orders\OrderCompletionService::class)->requestEvidenceRevision($proof, auth()->user(), $this->evidenceReviewNote);
+        $this->evidenceReviewNote = '';
+        $this->order->refresh()->load('completionProofs.media');
+        Notification::make()->title('Revision requested')->success()->send();
+    }
+
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    public $billingDocumentFile = null;
+
+    public function attachBillingDocumentFile(int $billingDocumentId): void
+    {
+        abort_unless($this->canReviewEvidence, 403);
+        $this->validate(['billingDocumentFile' => ['required', 'file', 'mimes:pdf', 'max:10240']]);
+
+        $document = $this->order->billingDocuments->firstWhere('id', $billingDocumentId) ?? abort(404);
+        app(\App\Services\Finance\BillingDocumentService::class)->attachDocument(
+            $document,
+            $this->billingDocumentFile,
+            auth()->user(),
+        );
+
+        $this->billingDocumentFile = null;
+        $this->order->refresh()->load('billingDocuments.media');
+        Notification::make()->title('File attached')->success()->send();
+    }
+
     // --- View model -------------------------------------------------------------
 
     private ?array $presenterCache = null;
@@ -504,19 +582,36 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'actor' => $e->actor_type ? $this->labelize((string) $e->actor_type) : null,
             ])->all(),
 
-            // documents (real data only — proofs + billing docs)
+            // documents (real data only — proofs + billing docs). Photo evidence
+            // (proof_type != 'text') is admin-reviewed here (approve/reject/
+            // request revision); the final 'text' proof stays customer-only
+            // accept/dispute, unchanged, and is never actioned from this tab.
             'proofs' => $order->completionProofs->map(fn ($p) => [
+                'id' => $p->id,
                 'status' => $this->labelize($p->status),
                 'status_key' => $p->status,
+                'proof_type' => $p->proof_type,
                 'type' => $p->proof_type ? $this->labelize($p->proof_type) : null,
+                'is_supplementary_evidence' => $p->proof_type !== \App\Services\Orders\OrderCompletionService::FINAL_PROOF_TYPE,
                 'worker' => $p->worker?->name,
                 'worker_note' => $p->worker_note,
                 'customer_note' => $p->customer_note,
                 'admin_note' => $p->admin_note,
                 'submitted_at' => $p->submitted_at,
-                'decided_at' => $p->accepted_at ?? $p->disputed_at ?? $p->rejected_at,
+                'decided_at' => $p->accepted_at ?? $p->disputed_at ?? $p->rejected_at ?? $p->admin_reviewed_at,
+                'revision_reason' => $p->revision_reason,
+                'media' => $p->getMedia('completion_proof_evidence')->map(fn ($m) => [
+                    'id' => $m->id,
+                    'file_name' => $m->file_name,
+                    'is_image' => str_starts_with((string) $m->mime_type, 'image/'),
+                    'preview_url' => route('admin.order-proofs.media.preview', ['proof' => $p->id, 'media' => $m->id]),
+                    'download_url' => route('admin.order-proofs.media.download', ['proof' => $p->id, 'media' => $m->id]),
+                ])->all(),
             ])->all(),
+            'outstanding_proof_types' => array_map(fn ($t) => $this->labelize($t), app(\App\Services\Orders\OrderCompletionService::class)->outstandingRequiredProofTypes($order)),
+            'can_review_evidence' => $this->canReviewEvidence,
             'billing' => $order->billingDocuments->map(fn ($b) => [
+                'id' => $b->id,
                 'number' => $b->document_number,
                 'type' => $b->document_type ? $this->labelize($b->document_type) : null,
                 'status' => $this->labelize($b->status),
@@ -526,6 +621,11 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 'issued_at' => $b->issued_at,
                 'due_at' => $b->due_at,
                 'paid_at' => $b->paid_at,
+                'file' => ($m = $b->getFirstMedia('billing_documents')) ? [
+                    'file_name' => $m->file_name,
+                    'preview_url' => route('admin.billing-documents.preview', ['billingDocument' => $b->id]),
+                    'download_url' => route('admin.billing-documents.download', ['billingDocument' => $b->id]),
+                ] : null,
             ])->all(),
 
             // financials — quote data plus real settlement/payment records

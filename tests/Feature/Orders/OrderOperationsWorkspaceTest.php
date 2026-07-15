@@ -32,6 +32,7 @@ class OrderOperationsWorkspaceTest extends TestCase
         }
 
         $this->seedOperationsSettings();
+        \Illuminate\Support\Facades\Storage::fake('local');
     }
 
     private function seedOperationsSettings(): void
@@ -172,6 +173,83 @@ class OrderOperationsWorkspaceTest extends TestCase
         $response->assertOk();
         $response->assertSee($order->order_number);
         $response->assertSee('Completed', false);
+    }
+
+    public function test_documents_tab_shows_evidence_photo_and_admin_review_actions(): void
+    {
+        $order = $this->order(OrderStatus::InProgress, 'delivery.groceries', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        $proof = OrderCompletionProof::create([
+            'order_id' => $order->id,
+            'worker_id' => $worker->id,
+            'status' => 'submitted',
+            'proof_type' => 'photo_pickup',
+            'submitted_at' => now(),
+        ]);
+        $proof->addMedia(\Illuminate\Http\UploadedFile::fake()->image('pickup.jpg'))->toMediaCollection('completion_proof_evidence');
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'documents')
+            ->assertSee('Photo Pickup')
+            ->assertSee('wire:click="approveEvidence('.$proof->id.')"', false)
+            ->assertSee('Outstanding required evidence');
+    }
+
+    public function test_admin_can_approve_evidence_from_the_workspace(): void
+    {
+        $order = $this->order(OrderStatus::InProgress, 'delivery.groceries', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        $proof = OrderCompletionProof::create([
+            'order_id' => $order->id,
+            'worker_id' => $worker->id,
+            'status' => 'submitted',
+            'proof_type' => 'photo_pickup',
+            'submitted_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'documents')
+            ->set('evidenceReviewNote', 'Looks good')
+            ->call('approveEvidence', $proof->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame('admin_approved', $proof->fresh()->status);
+    }
+
+    public function test_evidence_review_requires_admin_orders_manage_permission(): void
+    {
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $limited = User::factory()->create();
+        $role = Role::findOrCreate('order-viewer-only-evidence', 'web');
+        foreach (['admin.orders.view', 'View:Order', 'ViewAny:Order'] as $permission) {
+            $role->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+        }
+        $limited->assignRole($role);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $order = $this->order(OrderStatus::InProgress, 'delivery.groceries', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        $proof = OrderCompletionProof::create([
+            'order_id' => $order->id,
+            'worker_id' => $worker->id,
+            'status' => 'submitted',
+            'proof_type' => 'photo_pickup',
+            'submitted_at' => now(),
+        ]);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'documents')
+            ->assertDontSee('wire:click="approveEvidence('.$proof->id.')"', false);
+
+        Livewire::actingAs($limited)
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->call('approveEvidence', $proof->id)
+            ->assertStatus(403);
+
+        $this->assertSame('submitted', $proof->fresh()->status);
     }
 
     public function test_prepare_quote_action_visible_only_for_manual_quote_order(): void
