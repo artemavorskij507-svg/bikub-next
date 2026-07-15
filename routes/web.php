@@ -224,3 +224,6 @@ Route::get('/admin/security-audit-exports/{export}/download', AdminSecurityAudit
 
 Route::get('/admin/public-site-preview/{page}', PublicSitePreviewController::class)
     ->middleware('auth')->name('admin.public-site-preview');
+
+Route::redirect('/admin/order-operations', '/admin/orders')->middleware('auth');
+Route::redirect('/admin/order-operations/', '/admin/orders')->middleware('auth');
