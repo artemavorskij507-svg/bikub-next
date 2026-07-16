@@ -29,8 +29,12 @@
       credentials: 'same-origin',
       body: body ? JSON.stringify({ ...body, surface }) : undefined,
     });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message || 'Request failed');
+    const contentType = response.headers.get('content-type') || '';
+    const payload = contentType.includes('application/json') ? await response.json() : null;
+    if (!response.ok) {
+      throw new Error(payload?.message || `Theme palette request failed (${response.status}).`);
+    }
+    if (!payload) throw new Error(`Theme palette returned an unexpected response (${response.status}).`);
     return payload;
   };
   const status = (palette, message, error = false) => {
@@ -78,7 +82,11 @@
           };
         });
       } catch (error) {
-        if (!isAbort(error)) console.warn('Theme palette unavailable', error);
+        if (isAbort(error)) return;
+        document.querySelectorAll('[data-bkb-palette]').forEach(palette => {
+          status(palette, error instanceof Error ? error.message : 'Theme palette unavailable.', true);
+        });
+        console.error('Theme palette unavailable', error);
       }
     })();
     return initRequest;

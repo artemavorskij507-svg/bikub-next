@@ -12,6 +12,13 @@ final class ThemePaletteCustomerAccountTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_guest_theme_palette_api_returns_a_json_unauthenticated_error(): void
+    {
+        $this->getJson('/theme-palette/config?surface=account')
+            ->assertUnauthorized()
+            ->assertJsonPath('message', 'Unauthenticated.');
+    }
+
     public function test_authenticated_customer_without_operational_role_can_use_account_palette(): void
     {
         $user = User::factory()->create();
@@ -49,10 +56,13 @@ final class ThemePaletteCustomerAccountTest extends TestCase
     {
         $shell = file_get_contents(resource_path('views/account/app.blade.php'));
         $profile = file_get_contents(resource_path('js/customer-os/pages/ProfilePage.tsx'));
+        $palette = file_get_contents(public_path('js/theme-palette.js'));
 
         $this->assertStringNotContainsString('theme-palette.js', $shell);
         $this->assertStringContainsString('loadThemePalette', $profile);
         $this->assertStringContainsString('theme-palette.js', $profile);
         $this->assertStringContainsString("script.dataset.bkbPaletteLoader = 'account'", $profile);
+        $this->assertStringContainsString("content-type') || ''", $palette);
+        $this->assertStringContainsString('response.status', $palette);
     }
 }
