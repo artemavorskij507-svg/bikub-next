@@ -16,7 +16,7 @@
         'overview' => ['Overview', 'heroicon-m-squares-2x2'],
         'intake' => ['Intake / Manual Quote', 'heroicon-m-clipboard-document-check'],
         'timeline' => ['Timeline', 'heroicon-m-clock'],
-        'documents' => ['Documents', 'heroicon-m-document-text'],
+        'documents' => ['Documents & Evidence', 'heroicon-m-camera'],
         'financials' => ['Financials', 'heroicon-m-banknotes'],
         'dispatch' => ['Worker / Dispatch', 'heroicon-m-truck'],
         'tracking' => ['Route & Tracking', 'heroicon-m-map'],
@@ -333,6 +333,11 @@
                         <div class="ows-sec-t">@svg('heroicon-m-exclamation-triangle')Outstanding required evidence</div>
                         <div style="font-size:.78rem;color:var(--t2)">{{ implode(', ', $outstanding_proof_types) }} — required for this service type, not yet submitted or approved.</div>
                     </div>
+                @else
+                    <div class="ows-sec" style="border-color:#34d399">
+                        <div class="ows-sec-t">@svg('heroicon-m-check-circle')Required evidence complete</div>
+                        <div style="font-size:.78rem;color:var(--t2)">All photo evidence required for this service type has been submitted and approved. This does not affect the separate customer-facing completion proof below.</div>
+                    </div>
                 @endif
                 <div class="ows-sec">
                     <div class="ows-sec-t">@svg('heroicon-m-camera')Completion proofs</div>
@@ -406,15 +411,19 @@
                         <div>
                             <div style="font-size:.75rem;font-weight:600;color:var(--t)">Payment capture &amp; payout</div>
                             <div style="font-size:.72rem;color:var(--t2);margin-bottom:.2rem">{{ $financials['payment_readiness']['safe_payment_copy'] }}</div>
-                            @foreach($financials['payment_readiness']['capture_blockers'] as $b)
+                            @forelse($financials['payment_readiness']['capture_blockers'] as $b)
                                 <div style="font-size:.7rem;color:#f59e0b">• {{ $b }}</div>
-                            @endforeach
+                            @empty
+                                <div style="font-size:.72rem;color:#34d399">Ready — no blockers.</div>
+                            @endforelse
                         </div>
                         <div>
                             <div style="font-size:.75rem;font-weight:600;color:var(--t)">Invoice capture readiness</div>
-                            @foreach($financials['capture_readiness'] as $b)
+                            @forelse($financials['capture_readiness'] as $b)
                                 <div style="font-size:.7rem;color:#f59e0b">• {{ $b }}</div>
-                            @endforeach
+                            @empty
+                                <div style="font-size:.72rem;color:#34d399">Ready — no blockers.</div>
+                            @endforelse
                         </div>
                         <div>
                             <div style="font-size:.75rem;font-weight:600;color:var(--t)">Worker settlement</div>
@@ -672,7 +681,13 @@
                             <span style="min-width:0">
                                 <b style="color:var(--t)">{{ $a['event'] }}</b>
                                 <span style="color:var(--m)"> · by {{ $a['actor'] }}</span>
-                                @if($a['changes'])<div style="color:var(--m);font-size:.68rem;overflow-wrap:anywhere">{{ json_encode($a['changes'], JSON_UNESCAPED_SLASHES) }}</div>@endif
+                                @if(count($a['field_changes']))
+                                    <div style="font-size:.68rem;overflow-wrap:anywhere">
+                                        @foreach($a['field_changes'] as $fc)
+                                            <div><b style="color:var(--m)">{{ $fc['field'] }}:</b> {{ $fc['old'] === null ? '—' : $fc['old'] }} → {{ $fc['new'] === null ? '—' : $fc['new'] }}</div>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </span>
                         </div>
                     @empty

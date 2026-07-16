@@ -775,12 +775,22 @@ class OrderOperationsWorkspace extends AdminOsModulePage
                 ->latest()
                 ->limit(100)
                 ->get()
-                ->map(fn (Activity $a) => [
-                    'at' => $a->created_at,
-                    'actor' => $a->causer?->name ?? $a->causer?->email ?? 'System',
-                    'event' => $this->labelize($a->event ?? $a->description),
-                    'changes' => $a->attribute_changes,
-                ])->all(),
+                ->map(function (Activity $a) {
+                    $new = $a->attribute_changes['attributes'] ?? [];
+                    $old = $a->attribute_changes['old'] ?? [];
+                    $fieldChanges = collect($new)->map(fn ($value, $field) => [
+                        'field' => $this->labelize($field),
+                        'old' => array_key_exists($field, $old) ? (is_scalar($old[$field]) || is_null($old[$field]) ? $old[$field] : json_encode($old[$field])) : null,
+                        'new' => is_scalar($value) || is_null($value) ? $value : json_encode($value),
+                    ])->values()->all();
+
+                    return [
+                        'at' => $a->created_at,
+                        'actor' => $a->causer?->name ?? $a->causer?->email ?? 'System',
+                        'event' => $this->labelize($a->event ?? $a->description),
+                        'field_changes' => $fieldChanges,
+                    ];
+                })->all(),
 
             // notifications — real Laravel database-channel sends to this order's customer
             'notifications' => $order->customer

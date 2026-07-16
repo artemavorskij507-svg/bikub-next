@@ -354,6 +354,41 @@ class OrderOperationsWorkspaceTest extends TestCase
             ->assertSee('Raw model change audit', false);
     }
 
+    public function test_audit_tab_renders_readable_field_diffs_not_raw_json(): void
+    {
+        $order = $this->order(OrderStatus::Submitted);
+        $order->update(['internal_notes' => 'Updated via test.']);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'audit')
+            ->assertSee('Internal Notes')
+            ->assertSee('Updated via test.')
+            ->assertDontSee('"attributes"', false)
+            ->assertDontSee('"old"', false);
+    }
+
+    public function test_documents_tab_shows_all_clear_when_no_outstanding_evidence_is_required(): void
+    {
+        // delivery.parcel only requires photo_delivery (config/order_completion_proofs.php);
+        // submitting it satisfies the requirement with nothing left outstanding.
+        $order = $this->order(OrderStatus::InProgress, 'delivery.parcel', PaymentStatus::Reserved);
+        $worker = User::factory()->create();
+        OrderCompletionProof::create([
+            'order_id' => $order->id,
+            'worker_id' => $worker->id,
+            'status' => 'submitted',
+            'proof_type' => 'photo_delivery',
+            'submitted_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->admin())
+            ->test(OrderOperationsWorkspace::class, ['order' => $order->refresh()])
+            ->set('tab', 'documents')
+            ->assertSee('Required evidence complete')
+            ->assertDontSee('Outstanding required evidence');
+    }
+
     public function test_notifications_tab_renders_real_sent_notification(): void
     {
         $customer = User::factory()->create();
