@@ -18,7 +18,6 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\PasskeyAuthenticatable;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
-use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'phone', 'communication_preferences'])]
@@ -26,7 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable;
 
     /**
      * Get the attributes that should be cast.
@@ -89,6 +88,7 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVer
 
         return $this->hasAnyRole([
             'owner',
+            'super_admin',
             'admin',
             'dispatcher',
             'finance',
