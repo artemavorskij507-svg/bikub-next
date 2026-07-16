@@ -21,6 +21,9 @@ class OrderStatusChanged implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    /** Broadcasts must use the already supervised production queue. */
+    public string $queue = 'notifications';
+
     public const VERSION = 'OrderStatusChanged.v1';
 
     public function __construct(
