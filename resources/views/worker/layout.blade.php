@@ -174,6 +174,13 @@ document.addEventListener('click', (event) => {
 window.addEventListener('pageshow', () => document.body.classList.remove('worker-is-leaving'));
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('{{ asset('worker-sw.js') }}', { scope: '/worker/' }).catch(() => {});
+    // Field devices are sometimes shared between workers - tell the SW which
+    // user this page load belongs to so it can wipe its cache (real job/
+    // customer PII) if a different worker has since logged in on the same
+    // device, rather than silently serving the previous worker's cached pages.
+    navigator.serviceWorker.ready.then((reg) => {
+        reg.active?.postMessage({ type: 'BKB_WORKER_ID', workerId: {{ (int) auth()->id() }} });
+    }).catch(() => {});
 }
 </script>
 <script src="{{ asset('js/worker-offline-queue.js') }}" defer></script>

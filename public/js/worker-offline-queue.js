@@ -133,12 +133,15 @@
         return { delivered: true };
     }
 
-    async function flushQueue() {
-        if (!navigator.onLine) return;
+    async function flushQueueUnlocked() {
         const items = await allMutations().catch(() => []);
         if (!items.length) return;
         let flushedAny = false;
         for (const item of items) {
+            // Re-check this specific item still exists - another tab holding
+            // the lock sequentially before us may have already flushed it.
+            const stillQueued = await allMutations().then((all) => all.some((x) => x.id === item.id)).catch(() => false);
+            if (!stillQueued) continue;
             try {
                 await trySubmit(item);
                 await removeMutation(item.id);
@@ -153,6 +156,22 @@
         } else if (remaining === 0) {
             // nothing left to do
         }
+    }
+
+    /**
+     * Wraps the actual flush in a Web Locks API lock so two tabs of the same
+     * origin can never submit the same queued mutation concurrently - only
+     * one tab runs flushQueueUnlocked() at a time; a second call while one is
+     * already running is dropped rather than queued (the 30s poll/online
+     * event will simply try again shortly after).
+     */
+    function flushQueue() {
+        if (!navigator.onLine) return Promise.resolve();
+        if (!('locks' in navigator)) return flushQueueUnlocked(); // no Web Locks support: best-effort, unlocked
+        return navigator.locks.request('bkb-worker-offline-flush', { ifAvailable: true }, (lock) => {
+            if (!lock) return; // another tab is already flushing
+            return flushQueueUnlocked();
+        });
     }
 
     function interceptForms() {

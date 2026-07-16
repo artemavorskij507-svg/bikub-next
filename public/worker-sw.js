@@ -23,6 +23,32 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+// Field devices are sometimes shared between workers. Cached job/customer
+// pages are real PII, so the cache must not survive a switch to a different
+// authenticated user - worker-layout.blade.php posts the current user's id
+// on every page load; if it differs from the id the cache was built under,
+// wipe the cache before anything else is served from it.
+const WORKER_ID_KEY = new Request('/__bkb_worker_id__');
+
+self.addEventListener('message', (event) => {
+    if (!event.data || event.data.type !== 'BKB_WORKER_ID') return;
+    const incomingId = String(event.data.workerId ?? '');
+
+    event.waitUntil(
+        caches.open(CACHE_NAME).then(async (cache) => {
+            const stored = await cache.match(WORKER_ID_KEY);
+            const storedId = stored ? await stored.text() : null;
+
+            if (storedId !== null && storedId !== incomingId) {
+                await caches.delete(CACHE_NAME);
+            }
+
+            const freshCache = await caches.open(CACHE_NAME);
+            await freshCache.put(WORKER_ID_KEY, new Response(incomingId));
+        })
+    );
+});
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     if (request.method !== 'GET') return; // never cache/intercept mutations

@@ -385,6 +385,14 @@
                             @if($b['file'])
                                 <a href="{{ $b['file']['preview_url'] }}" class="ows-btn" target="_blank" rel="noopener">@svg('heroicon-m-eye'){{ $b['file']['file_name'] }}</a>
                                 <a href="{{ $b['file']['download_url'] }}" class="ows-btn">@svg('heroicon-m-arrow-down-tray')Download</a>
+                                @if($can_review_evidence)
+                                    <div style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem;flex-wrap:wrap">
+                                        <input type="file" wire:model="billingDocumentFile" accept="application/pdf">
+                                        <input type="text" wire:model="billingReplaceReason" placeholder="Reason for replacing this file" style="flex:1;min-width:160px">
+                                        <button type="button" wire:click="replaceBillingDocumentFile({{ $b['id'] }})" wire:confirm="Replace {{ $b['file']['file_name'] }}? The original file cannot be recovered." class="ows-btn">@svg('heroicon-m-arrow-path')Replace file</button>
+                                    </div>
+                                    @error('billingReplaceReason') <span style="color:var(--danger,#dc2626);font-size:.7rem">{{ $message }}</span> @enderror
+                                @endif
                             @elseif($can_review_evidence)
                                 <div style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem">
                                     <input type="file" wire:model="billingDocumentFile" accept="application/pdf">

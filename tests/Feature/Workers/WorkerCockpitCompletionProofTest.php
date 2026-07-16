@@ -111,6 +111,10 @@ class WorkerCockpitCompletionProofTest extends TestCase
         $response->assertSee('rel="manifest" href="'.asset('worker-manifest.json').'"', false);
         $response->assertSee("navigator.serviceWorker.register('".asset('worker-sw.js')."'", false);
         $response->assertSee('src="'.asset('js/worker-offline-queue.js').'"', false);
+        // Regression guard for a code-review finding: the SW must be told
+        // which user is currently logged in so it can wipe cached PII on a
+        // shared device when a different worker logs in.
+        $response->assertSee("workerId: {$worker->id}", false);
     }
 
     public function test_worker_manifest_is_valid_and_scoped_to_worker_routes(): void

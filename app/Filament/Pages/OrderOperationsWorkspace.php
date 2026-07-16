@@ -508,6 +508,30 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         Notification::make()->title('File attached')->success()->send();
     }
 
+    public string $billingReplaceReason = '';
+
+    public function replaceBillingDocumentFile(int $billingDocumentId): void
+    {
+        abort_unless($this->canReviewEvidence, 403);
+        $this->validate([
+            'billingDocumentFile' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'billingReplaceReason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $document = $this->order->billingDocuments->firstWhere('id', $billingDocumentId) ?? abort(404);
+        app(\App\Services\Finance\BillingDocumentService::class)->replaceDocument(
+            $document,
+            $this->billingDocumentFile,
+            auth()->user(),
+            $this->billingReplaceReason,
+        );
+
+        $this->billingDocumentFile = null;
+        $this->billingReplaceReason = '';
+        $this->order->refresh()->load('billingDocuments.media');
+        Notification::make()->title('File replaced')->success()->send();
+    }
+
     // --- View model -------------------------------------------------------------
 
     private ?array $presenterCache = null;

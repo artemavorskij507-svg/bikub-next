@@ -164,8 +164,39 @@ class BillingDocumentService
      */
     public function attachDocument(BillingDocument $document, \Illuminate\Http\UploadedFile $file, User $actor): \Spatie\MediaLibrary\MediaCollections\Models\Media
     {
+        // The 'billing_documents' collection is singleFile() - MediaLibrary
+        // silently deletes the existing file when a new one is added. Fail
+        // closed here so a wrong-file attach can't be quietly overwritten;
+        // an intentional replacement must go through replaceDocument() below,
+        // which records what was replaced before it's gone.
+        if ($document->getFirstMedia('billing_documents')) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'file' => 'A file is already attached. Use replaceDocument() with a reason to intentionally replace it.',
+            ]);
+        }
+
         $media = $document->addMedia($file)->toMediaCollection('billing_documents');
         $this->event($document, $actor, 'file_attached', null, null, 'Attached '.$media->file_name);
+
+        return $media;
+    }
+
+    /**
+     * Intentional replacement of an already-attached file - requires a
+     * reason and logs the outgoing filename before it's overwritten, since
+     * the underlying singleFile() collection has no version history.
+     */
+    public function replaceDocument(BillingDocument $document, \Illuminate\Http\UploadedFile $file, User $actor, string $reason): \Spatie\MediaLibrary\MediaCollections\Models\Media
+    {
+        if (blank($reason)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['reason' => 'A reason is required to replace an attached file.']);
+        }
+
+        $previous = $document->getFirstMedia('billing_documents');
+        $previousName = $previous?->file_name;
+
+        $media = $document->addMedia($file)->toMediaCollection('billing_documents');
+        $this->event($document, $actor, 'file_replaced', $previousName, $media->file_name, $reason);
 
         return $media;
     }
