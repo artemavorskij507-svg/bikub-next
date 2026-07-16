@@ -10,6 +10,7 @@ use App\Listeners\LogNotificationDelivery;
 use App\Services\Finance\DisabledPaymentProvider;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use App\Listeners\DispatchCustomerTransactionalMessage;
 use App\Models\SupportMessage;
 use Illuminate\Support\ServiceProvider;
@@ -30,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::before(fn (\App\Models\User $user): ?bool => $user->hasRole('super_admin') ? true : null);
+
         Event::listen(Registered::class, AttachReferralOnRegistration::class);
         Event::listen(\Illuminate\Auth\Events\Verified::class, [DispatchCustomerTransactionalMessage::class, 'verified']);
         Event::listen(\Laravel\Fortify\Events\TwoFactorAuthenticationEnabled::class, [DispatchCustomerTransactionalMessage::class, 'twoFactorEnabled']);
