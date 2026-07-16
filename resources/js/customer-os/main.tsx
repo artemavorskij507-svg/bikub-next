@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { CustomerApp } from './app/CustomerApp';
 import { initCustomerEcho } from './realtime/echo';
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/customer-sw.js', { scope: '/' }).catch(() => undefined);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/account-sw.js', { scope: '/account/' }).catch(() => undefined);
+}
+
 initCustomerEcho();
 
 const root = document.getElementById('customer-os-root');

@@ -53,7 +53,7 @@ final class CustomerOsController extends Controller
                 'sessionManagement' => true,
             ],
             'locales' => array_keys(config('bikube_locales.supported', [])),
-            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'subscribed' => $user->pushSubscriptions()->exists()],
+            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'available' => (bool) (config('webpush.vapid.subject') && config('webpush.vapid.public_key') && config('webpush.vapid.private_key')), 'subscribed' => (($user->communication_preferences['push'] ?? false) && $user->pushSubscriptions()->exists())],
         ]);
     }
 
@@ -232,7 +232,7 @@ final class CustomerOsController extends Controller
                 ?? app()->getLocale(),
             'locales' => config('bikube_locales.supported', []),
             'preferences' => $request->user()->communication_preferences ?? ['email' => true, 'sms' => false, 'push' => false, 'marketing' => false],
-            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'subscribed' => $request->user()->pushSubscriptions()->exists()],
+            'push' => ['publicKey' => config('webpush.vapid.public_key'), 'available' => (bool) (config('webpush.vapid.subject') && config('webpush.vapid.public_key') && config('webpush.vapid.private_key')), 'subscribed' => (($request->user()->communication_preferences['push'] ?? false) && $request->user()->pushSubscriptions()->exists())],
             'editable' => ['locale' => true],
             'unavailable' => ['location', 'appearance', 'sound'],
         ]);
