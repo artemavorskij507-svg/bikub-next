@@ -10,6 +10,7 @@
 .mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
 .mc-sec{border:1px solid var(--line,#2a2f3a);border-radius:.6rem;padding:.9rem}
 .mc-sec-t{font-weight:600;font-size:.85rem;margin-bottom:.5rem;display:flex;align-items:center;gap:.4rem}
+.mc-sec-t svg{width:.9rem;height:.9rem;flex-shrink:0}
 .mc-btn{font-size:.75rem;padding:.3rem .7rem;border-radius:.4rem;border:1px solid var(--line,#2a2f3a);cursor:pointer;background:transparent}
 .mc-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.4rem 0;border-bottom:1px solid var(--line,#2a2f3a)}
 .mc-row:last-child{border-bottom:none}

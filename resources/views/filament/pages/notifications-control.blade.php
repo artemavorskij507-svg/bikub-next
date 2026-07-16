@@ -11,6 +11,7 @@
 .nc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
 .nc-sec{border:1px solid var(--line,#2a2f3a);border-radius:.6rem;padding:.9rem}
 .nc-sec-t{font-weight:600;font-size:.85rem;margin-bottom:.5rem;display:flex;align-items:center;gap:.4rem}
+.nc-sec-t svg{width:.9rem;height:.9rem;flex-shrink:0}
 .nc-btn{font-size:.75rem;padding:.3rem .7rem;border-radius:.4rem;border:1px solid var(--line,#2a2f3a);cursor:pointer;background:transparent}
 .nc-btn:disabled{opacity:.4;cursor:not-allowed}
 .nc-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.4rem 0;border-bottom:1px solid var(--line,#2a2f3a)}
