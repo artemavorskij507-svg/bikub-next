@@ -52,7 +52,6 @@ final class ThemePaletteCustomerAccountTest extends TestCase
         $this->actingAs($user)
             ->get('/account')
             ->assertOk()
-            ->assertSee('class="customer-os-palette"', false)
-            ->assertDontSee('class="customer-os-palette" aria-label="Theme palette" hidden', false);
+            ->assertSee('class="customer-os-palette" aria-label="Theme palette" hidden', false);
     }
 }

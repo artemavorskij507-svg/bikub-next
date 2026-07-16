@@ -64,6 +64,20 @@ export function ProfilePage() {
     return () => window.clearInterval(timer);
   }, [cooldown > 0]);
 
+  useEffect(() => {
+    const palette = document.querySelector<HTMLElement>('.customer-os-palette');
+    const slot = document.getElementById('customer-os-palette-slot');
+    if (!palette || !slot) return;
+
+    slot.appendChild(palette);
+    palette.hidden = false;
+
+    return () => {
+      document.body.appendChild(palette);
+      palette.hidden = true;
+    };
+  }, [data]);
+
   if (error) return <ErrorState retry={retry} />;
   if (!data) return <LoadingState />;
 
@@ -97,6 +111,7 @@ export function ProfilePage() {
   const validCallingCode = /^\+[1-9]\d{0,2}$/.test(selectedCallingCode);
   return <div className="cos-stack">
     <PageHeader title={t('profile.title')} />
+    <div id="customer-os-palette-slot" className="cos-palette-slot" />
     <IdentityCard initial={data.initial} name={data.name} email={data.email} details={<div className="cos-identity-badges"><StatusBadge tone={data.emailVerified ? 'success' : 'warning'}>{data.emailVerified ? t('profile.verified') : t('security.emailUnverified')}</StatusBadge><StatusBadge tone={data.phoneVerified ? 'success' : awaitingCode ? 'warning' : 'neutral'}>{data.phoneVerified ? t('profile.phoneVerified') : t('profile.phoneUnverified')}</StatusBadge></div>} />
     <div className="cos-grid cos-profile-grid">
       <ContentCard><SectionHeader title={t('profile.displayName')} /><form className="cos-form" onSubmit={submit}><label>{t('profile.displayName')}<input value={value} maxLength={120} onChange={event => setName(event.target.value)} /></label><dl className="cos-details"><MetadataRow label={t('profile.emailReadOnly')} value={data.email} /><MetadataRow label={t('settings.locale')} value={data.locale.toUpperCase()} /><MetadataRow label={t('profile.memberSince')} value={data.memberSince ? formatDate(data.memberSince) : '—'} /></dl><ActionButton variant="secondary" busy={busy} disabled={busy}>{t('profile.save')}</ActionButton></form></ContentCard>
