@@ -8,6 +8,7 @@ use App\Http\Controllers\WorkerApplicantPortalController;
 use App\Http\Controllers\PublicWorkerInvitationController;
 use App\Http\Controllers\WorkerCockpitController;
 use App\Http\Controllers\WorkerShoppingController;
+use App\Http\Controllers\WorkerNotificationsController;
 use App\Http\Controllers\AdminLiveOperationsMapDataController;
 use App\Http\Controllers\AdminWorkerDocumentDownloadController;
 use App\Http\Controllers\AdminWorkerDocumentPreviewController;
@@ -100,7 +101,9 @@ Route::middleware('auth')->prefix('worker/applicant')->name('worker.applicant.')
 
 Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.')->group(function () {
     Route::get('/dashboard', [WorkerCockpitController::class, 'dashboard'])->name('dashboard');
-    Route::redirect('/notifications', '/worker/dashboard')->name('notifications.index');
+    Route::get('/notifications', [WorkerNotificationsController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read-all', [WorkerNotificationsController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('/notifications/{id}/read', [WorkerNotificationsController::class, 'markRead'])->name('notifications.read');
     Route::redirect('/wallet', '/worker/payout-profile')->name('wallet.index');
     Route::redirect('/profile', '/worker/dashboard')->name('profile.index');
     Route::get('/orders', [WorkerCockpitController::class, 'index'])->name('orders.index');
