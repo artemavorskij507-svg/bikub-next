@@ -33,10 +33,10 @@
         default => 'Order history',
     };
     $statusLabel = match ($visualVariant) {
-        'active' => 'Активный',
-        'assigned' => 'Назначен',
-        'completed' => 'Выполнен',
-        'cancelled' => 'Отменён',
+        'active' => 'Active',
+        'assigned' => 'Assigned',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
         default => $statusLabels[$st] ?? Str::of($st)->replace('_',' ')->title(),
     };
     $ctaLabel = match ($visualVariant) {

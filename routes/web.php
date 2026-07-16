@@ -7,6 +7,7 @@ use App\Http\Controllers\PublicWorkerApplicationController;
 use App\Http\Controllers\WorkerApplicantPortalController;
 use App\Http\Controllers\PublicWorkerInvitationController;
 use App\Http\Controllers\WorkerCockpitController;
+use App\Http\Controllers\WorkerShoppingController;
 use App\Http\Controllers\AdminLiveOperationsMapDataController;
 use App\Http\Controllers\AdminWorkerDocumentDownloadController;
 use App\Http\Controllers\AdminWorkerDocumentPreviewController;
@@ -112,6 +113,10 @@ Route::middleware(['auth', 'approved.worker'])->prefix('worker')->name('worker.'
     Route::post('/orders/{order}/arrived-dropoff', [WorkerCockpitController::class, 'arrivedDropoff'])->name('orders.arrived-dropoff');
     Route::post('/orders/{order}/complete', [WorkerCockpitController::class, 'complete'])->name('orders.complete');
     Route::post('/orders/{order}/completion-proof', [OrderCompletionController::class, 'submit'])->name('orders.completion-proof.submit');
+    Route::get('/orders/{order}/shopping', [WorkerShoppingController::class, 'session'])->name('shopping.session');
+    Route::post('/orders/{order}/shopping/scan', [WorkerShoppingController::class, 'scan'])->name('shopping.scan');
+    Route::post('/orders/{order}/shopping/items/{item}', [WorkerShoppingController::class, 'updateItem'])->name('shopping.update-item');
+    Route::post('/orders/{order}/shopping/complete', [WorkerShoppingController::class, 'complete'])->name('shopping.complete');
     Route::post('/presence/online', [WorkerCockpitController::class, 'online'])->name('presence.online');
     Route::post('/presence/offline', [WorkerCockpitController::class, 'offline'])->name('presence.offline');
     Route::post('/location-pings', [WorkerCockpitController::class, 'location'])->name('location-pings.store');

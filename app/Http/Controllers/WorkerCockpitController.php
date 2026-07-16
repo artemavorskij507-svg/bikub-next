@@ -76,6 +76,8 @@ class WorkerCockpitController extends Controller
             'executionState'   => $workflow->executionState($request->user(), $order, $proofEligibility),
             'proofEligibility' => $proofEligibility,
             'groceryStepper'   => OrderTruth::for($order)->groceryStepper(),
+            'outstandingProofTypes' => $completion->outstandingRequiredProofTypes($order),
+            'photoProofTypes'  => config('order_completion_proofs.photo_types', []),
         ]);
     }
 

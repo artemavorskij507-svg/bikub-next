@@ -17,10 +17,12 @@
   </div>
 
   @if($proofIsPrimary && filled($nextActionRoute))
-    <form method="post" action="{{ route($nextActionRoute, $order) }}" class="cjx-proof-form">
+    <form method="post" action="{{ route($nextActionRoute, $order) }}" class="cjx-proof-form" enctype="multipart/form-data">
       @csrf
       <label class="sr-only" for="worker-proof-note-main">Completion proof note</label>
       <textarea id="worker-proof-note-main" name="worker_note" required maxlength="5000" rows="3" placeholder="Write what was actually handed over. No fake proof.">{{ old('worker_note') }}</textarea>
+      <label class="sr-only" for="worker-proof-file-main">Optional photo</label>
+      <input id="worker-proof-file-main" type="file" name="file" accept="image/*,application/pdf">
       <button class="worker-btn is-primary cjx-primary" type="submit">Submit completion proof</button>
     </form>
     <a class="worker-btn cjx-secondary-action" href="{{ route('worker.shopping.session', $order) }}">Review shopping list</a>
