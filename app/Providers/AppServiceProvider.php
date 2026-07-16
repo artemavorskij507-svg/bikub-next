@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Contracts\Payments\PaymentProviderInterface;
+use App\Http\Responses\CustomerPasskeyLoginResponse;
+use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
 use App\Listeners\AttachReferralOnRegistration;
 use App\Listeners\LogNotificationDelivery;
 use App\Services\Finance\DisabledPaymentProvider;
@@ -20,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PaymentProviderInterface::class, DisabledPaymentProvider::class);
+        $this->app->singleton(PasskeyLoginResponse::class, CustomerPasskeyLoginResponse::class);
     }
 
     /**
