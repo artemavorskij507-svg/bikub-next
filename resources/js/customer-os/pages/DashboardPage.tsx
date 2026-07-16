@@ -1,5 +1,6 @@
 import { getDashboard } from '../api/dashboard';
 import { navigate, paths } from '../app/routes';
+import { useOwnedOrderUpdates } from '../hooks/useOwnedOrderUpdates';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { ErrorState } from '../components/feedback/ErrorState';
 import { LoadingState } from '../components/feedback/LoadingState';
@@ -15,6 +16,8 @@ import { statusLabel } from '../utilities/status';
 
 export function DashboardPage() {
   const { data, error, retry } = useAsync(getDashboard);
+  const orderIds = data ? [...new Set([data.activeOrder?.id, ...data.recentOrders.map(order => order.id)].filter((id): id is number => typeof id === 'number').map(String))] : [];
+  useOwnedOrderUpdates(orderIds, undefined, retry);
   if (error) return <ErrorState retry={retry} />;
   if (!data) return <LoadingState />;
   const active = data.activeOrder;

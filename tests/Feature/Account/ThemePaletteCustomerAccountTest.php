@@ -45,13 +45,14 @@ final class ThemePaletteCustomerAccountTest extends TestCase
         $this->assertDatabaseMissing('user_theme_preferences', ['user_id' => $user->id]);
     }
 
-    public function test_customer_shell_renders_visible_palette_mount(): void
+    public function test_customer_shell_defers_palette_config_to_the_profile_loader(): void
     {
-        $user = User::factory()->create();
+        $shell = file_get_contents(resource_path('views/account/app.blade.php'));
+        $profile = file_get_contents(resource_path('js/customer-os/pages/ProfilePage.tsx'));
 
-        $this->actingAs($user)
-            ->get('/account')
-            ->assertOk()
-            ->assertSee('class="customer-os-palette" aria-label="Theme palette" hidden', false);
+        $this->assertStringNotContainsString('theme-palette.js', $shell);
+        $this->assertStringContainsString('loadThemePalette', $profile);
+        $this->assertStringContainsString('theme-palette.js', $profile);
+        $this->assertStringContainsString("script.dataset.bkbPaletteLoader = 'account'", $profile);
     }
 }

@@ -64,6 +64,24 @@ export function ProfilePage() {
     return () => window.clearInterval(timer);
   }, [cooldown > 0]);
 
+  const loadThemePalette = () => {
+    const selector = 'script[data-bkb-palette-loader="account"]';
+    const existing = document.querySelector<HTMLScriptElement>(selector);
+    if (existing) return existing;
+
+    const script = document.createElement('script');
+    script.dataset.bkbPaletteLoader = 'account';
+    script.src = `/js/theme-palette.js?v=${Date.now()}`;
+    script.defer = true;
+    document.head.appendChild(script);
+    return script;
+  };
+
+  useEffect(() => {
+    const script = loadThemePalette();
+    return () => script.remove();
+  }, []);
+
   useEffect(() => {
     const palette = document.querySelector<HTMLElement>('.customer-os-palette');
     const slot = document.getElementById('customer-os-palette-slot');

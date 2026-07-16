@@ -3,53 +3,84 @@ import { useEffect, useRef, useState } from 'react';
 export const POLL_INTERVAL_MS = 15_000;
 
 type EchoChannel = { listen: (event: string, callback: (payload: unknown) => void) => EchoChannel };
-type EchoClient = { private: (channel: string) => EchoChannel; leave: (channel: string) => void };
+type EchoConnection = {
+  bind: (event: 'state_change', callback: (state: { previous: string; current: string }) => void) => void;
+  unbind: (event: 'state_change', callback: (state: { previous: string; current: string }) => void) => void;
+};
+type EchoClient = {
+  private: (channel: string) => EchoChannel;
+  leave: (channel: string) => void;
+  connector?: { pusher?: { connection?: EchoConnection } };
+};
 
 declare global { interface Window { Echo?: EchoClient } }
 
-/** Reverb/Echo when the client is present; visibility-aware polling is correctness fallback. */
-export function useOwnedOrderUpdates(orderId: string, version: string | undefined, refetch: () => void) {
+/** Reverb is authoritative; visibility-aware polling runs only if it is unavailable. */
+export function useOwnedOrderUpdates(orderIds: readonly string[] | string, version: string | undefined, refetch: () => void) {
   const lastVersion = useRef(version);
-  const [transport, setTransport] = useState<'reverb'|'polling'>('polling');
+  const refetchRef = useRef(refetch);
+  const [transport, setTransport] = useState<'reverb' | 'polling'>('polling');
+  const orderKey = (Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean).join(',');
 
   useEffect(() => { lastVersion.current = version; }, [version]);
+  useEffect(() => { refetchRef.current = refetch; }, [refetch]);
   useEffect(() => {
-    let timer: number | undefined;
+    const ids = orderKey ? orderKey.split(',') : [];
+    if (!ids.length) return;
+
     let active = true;
-    const channelName = `order.${orderId}`;
-    const schedule = () => {
-      window.clearInterval(timer);
-      timer = window.setInterval(() => {
-        if (active && navigator.onLine && !document.hidden) refetch();
-      }, POLL_INTERVAL_MS);
+    let timer: number | undefined;
+    let queued = false;
+    let connectedOnce = false;
+    const refetchOnce = () => {
+      if (!active || queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (active) refetchRef.current();
+      });
     };
-    const onVisibleOrOnline = () => {
-      if (navigator.onLine && !document.hidden) refetch();
+    const poll = () => {
+      if (navigator.onLine && !document.hidden) refetchOnce();
+    };
+    const startPolling = () => {
+      timer = window.setInterval(poll, POLL_INTERVAL_MS);
+      document.addEventListener('visibilitychange', poll);
+      window.addEventListener('online', poll);
     };
 
-    if (window.Echo) {
+    const echo = window.Echo;
+    const channels = ids.map(id => `order.${id}`);
+    const connection = echo?.connector?.pusher?.connection;
+    const onStateChange = ({ previous, current }: { previous: string; current: string }) => {
+      if (current !== 'connected') return;
+      if (connectedOnce && previous !== 'connected') refetchOnce();
+      connectedOnce = true;
+    };
+
+    if (echo) {
       try {
+        channels.forEach(channel => echo.private(channel).listen('.OrderStatusChanged.v1', refetchOnce));
+        connection?.bind('state_change', onStateChange);
         setTransport('reverb');
-        window.Echo.private(channelName).listen('.OrderStatusChanged.v1', () => refetch());
       } catch {
-        // Realtime subscription failed; polling fallback still covers updates.
+        startPolling();
         setTransport('polling');
-        window.Echo = undefined;
       }
     } else {
+      startPolling();
       setTransport('polling');
     }
-    schedule();
-    document.addEventListener('visibilitychange', onVisibleOrOnline);
-    window.addEventListener('online', onVisibleOrOnline);
+
     return () => {
       active = false;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibleOrOnline);
-      window.removeEventListener('online', onVisibleOrOnline);
-      window.Echo?.leave(channelName);
+      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener('online', poll);
+      connection?.unbind('state_change', onStateChange);
+      channels.forEach(channel => echo?.leave(channel));
     };
-  }, [orderId, refetch]);
+  }, [orderKey]);
 
   return { transport, lastVersion: lastVersion.current };
 }

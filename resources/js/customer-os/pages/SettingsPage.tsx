@@ -59,7 +59,7 @@ export function SettingsPage() {
   }
 
   async function togglePush() {
-    const push = data.push;
+    const push = data?.push;
     if (!push?.available || !push?.publicKey || !pushSupported()) {
       setMessage(t('settings.pushUnavailable'));
       return;

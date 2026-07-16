@@ -27,11 +27,14 @@ final class CustomerOrderTruthContractTest extends TestCase
     public function test_order_workspace_has_owned_realtime_polling_offline_and_proof_mutation_contracts(): void
     {
         $page = file_get_contents(resource_path('js/customer-os/pages/OrderDetailPage.tsx'));
+        $dashboard = file_get_contents(resource_path('js/customer-os/pages/DashboardPage.tsx'));
         $ordersApi = file_get_contents(resource_path('js/customer-os/api/orders.ts'));
         $realtime = file_get_contents(resource_path('js/customer-os/hooks/useOwnedOrderUpdates.ts'));
         $serviceWorker = file_get_contents(public_path('customer-sw.js'));
 
         $this->assertStringContainsString('useOwnedOrderUpdates', $page);
+        $this->assertStringContainsString('useOwnedOrderUpdates(orderId', $page);
+        $this->assertStringContainsString('useOwnedOrderUpdates(orderIds', $dashboard);
         $this->assertStringContainsString('acceptProof', $page);
         $this->assertStringContainsString('disputeProof', $page);
         $this->assertStringContainsString('navigator.onLine', $page);

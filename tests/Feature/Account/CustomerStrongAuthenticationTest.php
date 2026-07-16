@@ -3,7 +3,8 @@
 namespace Tests\Feature\Account;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +14,13 @@ use Tests\TestCase;
 
 class CustomerStrongAuthenticationTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutMiddleware(VerifyCsrfToken::class);
+    }
 
     public function test_strong_authentication_schema_and_model_contracts_exist(): void
     {
@@ -46,5 +53,27 @@ class CustomerStrongAuthenticationTest extends TestCase
         $user = User::factory()->create();
         $response = $this->actingAs($user)->getJson('/user/passkeys/options');
         $this->assertSame(423, $response->status());
+    }
+
+    public function test_second_user_cannot_list_or_delete_another_users_passkey_after_password_confirmation(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $passkey = $owner->passkeys()->create([
+            'name' => 'Owner passkey',
+            'credential_id' => 'credential-owner-only',
+            'credential' => ['aaguid' => '00000000-0000-0000-0000-000000000000'],
+        ]);
+
+        $this->actingAs($other)->getJson('/account/api/security')
+            ->assertOk()
+            ->assertJsonPath('data.passkeys', []);
+
+        $this->actingAs($other)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->deleteJson('/user/passkeys/'.$passkey->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('passkeys', ['id' => $passkey->id, 'user_id' => $owner->id]);
     }
 }

@@ -6,7 +6,6 @@ use App\Contracts\Payments\PaymentProviderInterface;
 use App\Http\Responses\CustomerPasskeyLoginResponse;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
 use App\Listeners\AttachReferralOnRegistration;
-use App\Listeners\LogNotificationDelivery;
 use App\Services\Finance\DisabledPaymentProvider;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
@@ -41,7 +40,5 @@ class AppServiceProvider extends ServiceProvider
             fn (SupportMessage $message) => app(DispatchCustomerTransactionalMessage::class)->supportReply($message),
         );
 
-        Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, [LogNotificationDelivery::class, 'sending']);
-        Event::listen(\Illuminate\Notifications\Events\NotificationSent::class, [LogNotificationDelivery::class, 'sent']);
     }
 }

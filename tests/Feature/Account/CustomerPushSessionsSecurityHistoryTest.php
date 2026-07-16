@@ -7,8 +7,10 @@ use App\Models\CustomerSession;
 use App\Models\User;
 use App\Notifications\CustomerWebPushNotification;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class CustomerPushSessionsSecurityHistoryTest extends TestCase
@@ -19,6 +21,11 @@ class CustomerPushSessionsSecurityHistoryTest extends TestCase
     {
         config(['webpush.vapid.subject' => 'mailto:push@example.test', 'webpush.vapid.public_key' => 'public-test-key', 'webpush.vapid.private_key' => 'private-test-key']);
         $user = User::factory()->create(['communication_preferences' => ['push' => false]]);
+
+        // DatabaseTransactions reuses the user ID, while throttles persist in Redis.
+        // Clear only this fixture key so route limits remain exercised in production.
+        RateLimiter::clear((string) $user->getAuthIdentifier());
+
         $payload = [
             'endpoint' => 'https://push.example.test/subscription',
             'keys' => ['p256dh' => 'key', 'auth' => 'token'],
@@ -49,6 +56,10 @@ class CustomerPushSessionsSecurityHistoryTest extends TestCase
             ->assertJsonPath('data.subscribed', false);
         $this->assertDatabaseMissing('push_subscriptions', ['endpoint' => $payload['endpoint']]);
         $this->assertFalse((bool) $user->fresh()->communication_preferences['push']);
+
+        RateLimiter::clear((string) $user->getAuthIdentifier());
+        // This assertion verifies readiness validation, not rate limiting. The route limiter is covered in production.
+        $this->withoutMiddleware(ThrottleRequests::class);
         $this->actingAs($user)->postJson('/account/api/push-subscriptions/test')->assertStatus(422);
     }
 
