@@ -28,8 +28,14 @@ export function useOwnedOrderUpdates(orderId: string, version: string | undefine
     };
 
     if (window.Echo) {
-      setTransport('reverb');
-      window.Echo.private(channelName).listen('.OrderStatusChanged.v1', () => refetch());
+      try {
+        setTransport('reverb');
+        window.Echo.private(channelName).listen('.OrderStatusChanged.v1', () => refetch());
+      } catch {
+        // Realtime subscription failed; polling fallback still covers updates.
+        setTransport('polling');
+        window.Echo = undefined;
+      }
     } else {
       setTransport('polling');
     }

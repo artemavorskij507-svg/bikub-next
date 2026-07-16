@@ -27,15 +27,6 @@
 @endphp
 
 <div class="fade-up" style="display:grid;gap:1rem">
-    <header class="bkb-card" style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap">
-        <div>
-            <div class="bkb-section-title">{{ __('account_dashboard_ui.command_center') }}</div>
-            <h1 style="margin:.35rem 0;font-size:clamp(1.5rem,4vw,2.25rem)">{{ __('account_dashboard_ui.greeting', ['name' => $firstName]) }}</h1>
-            <p style="margin:0;color:var(--muted)">{{ __('account_dashboard_ui.intro') }}</p>
-        </div>
-        <a href="/" class="btn-primary">{{ __('account_dashboard_ui.new_order') }}</a>
-    </header>
-
     @if($attention === 'order')
     <section class="bkb-order-hero" aria-labelledby="attention-title">
         <img class="bkb-order-hero__bg" src="{{ asset('images/account/order-hero-bg.webp') }}" alt="" aria-hidden="true">

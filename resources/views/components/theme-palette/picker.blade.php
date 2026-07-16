@@ -1,7 +1,7 @@
 @props(['surface' => 'account'])
 <div class="bkb-palette" data-bkb-palette data-surface="{{ $surface }}">
     <button type="button" class="bkb-palette__toggle" data-palette-toggle aria-expanded="false" aria-label="Open theme palette" title="Theme palette">
-        <span aria-hidden="true">◉</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.25-3.1 1.8 1.8 0 0 1 1.25-3.1H18a3 3 0 0 0 3-3c0-4.8-4-8.7-9-8.7Z"/><circle cx="7.5" cy="11" r=".8" fill="currentColor"/><circle cx="10.4" cy="7.8" r=".8" fill="currentColor"/><circle cx="14.5" cy="8.2" r=".8" fill="currentColor"/></svg>
     </button>
     <section class="bkb-palette__panel" data-palette-panel hidden aria-label="Theme palette">
         <header><strong>Operational accent</strong><small>Saved to your account</small></header>

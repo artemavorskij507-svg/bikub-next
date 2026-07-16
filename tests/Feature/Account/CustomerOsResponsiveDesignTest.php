@@ -41,7 +41,8 @@ final class CustomerOsResponsiveDesignTest extends TestCase
         $settings = file_get_contents(resource_path('js/customer-os/pages/SettingsPage.tsx'));
 
         $this->assertStringContainsString('SegmentedControl', $orders);
-        $this->assertStringContainsString('SearchField', $orders);
+        $this->assertStringContainsString('GlowField', $orders);
+        $this->assertStringContainsString('type="search"', $orders);
         $this->assertStringContainsString("tracking.data?.available", $detail);
         $this->assertStringContainsString('data.proof ?', $detail);
         $this->assertStringContainsString('CompactListRow', $notifications);
