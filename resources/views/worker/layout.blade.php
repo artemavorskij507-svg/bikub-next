@@ -8,6 +8,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="{{ asset('worker-manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/app/account-icon-192.png') }}">
     <title>@yield('title', 'Worker Cockpit') — BiKuBe</title>
     <link rel="stylesheet" href="{{ asset('css/theme-palette.css') }}">
     <link rel="stylesheet" href="{{ asset('css/locale-switcher.css') }}">
@@ -117,6 +119,9 @@
         @if(session('status'))<div class="worker-alert" role="status">{{ session('status') }}</div>@endif
         @php($__workerErrors = $errors ?? null)
         @if($__workerErrors && $__workerErrors->any())<div class="worker-alert worker-error" role="alert">{{ collect($__workerErrors->all())->join(' ') }}</div>@endif
+        <div id="worker-offline-banner" class="worker-alert worker-error" role="status" hidden>You are offline. GPS pings and page refreshes won't work, but your next action will be queued and sent automatically once you're back online.</div>
+        <div id="worker-offline-queued-banner" class="worker-alert" role="status" hidden>Saved offline — it will be sent automatically as soon as you're back online. Do not repeat the action.</div>
+        <div id="worker-offline-badge" class="worker-alert" role="status" hidden></div>
         <main class="worker-content" id="worker-content">@yield('content')</main>
     </section>
 </div>
@@ -158,7 +163,11 @@ document.addEventListener('click', (event) => {
     document.body.classList.add('worker-is-leaving');
 }, { capture: true });
 window.addEventListener('pageshow', () => document.body.classList.remove('worker-is-leaving'));
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('{{ asset('worker-sw.js') }}', { scope: '/worker/' }).catch(() => {});
+}
 </script>
+<script src="{{ asset('js/worker-offline-queue.js') }}" defer></script>
 @stack('scripts')
 @include('components.cookie-consent')
 </body>

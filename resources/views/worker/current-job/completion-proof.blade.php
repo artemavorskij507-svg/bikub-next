@@ -5,13 +5,13 @@
 @if($completionProof)
 <div class="kv"><span>Status</span><strong>{{ str($completionProof->status)->replace('_',' ')->title() }}</strong></div><p class="muted">{{ $completionProof->worker_note }}</p>
 @elseif($proofEligibility['allowed'] ?? false)
-<form method="post" action="{{ route('worker.orders.completion-proof.submit', $order) }}">@csrf<label>Completion note<textarea name="worker_note" required maxlength="5000" rows="4" placeholder="Describe the real completed work and handover.">{{ old('worker_note') }}</textarea></label><button class="worker-btn is-primary" type="submit">Submit completion proof</button></form>
+<form method="post" action="{{ route('worker.orders.completion-proof.submit', $order) }}" data-offline-queueable data-offline-label="Completion proof">@csrf<label>Completion note<textarea name="worker_note" required maxlength="5000" rows="4" placeholder="Describe the real completed work and handover.">{{ old('worker_note') }}</textarea></label><button class="worker-btn is-primary" type="submit">Submit completion proof</button></form>
 @else<p class="muted">{{ $proofEligibility['reason'] ?? 'Completion proof is not available yet.' }}</p>@endif
 
 @if(!empty($photoProofTypes ?? []))
 <div class="cj-photo-evidence" style="margin-top:.75rem;border-top:1px solid rgba(255,255,255,.1);padding-top:.75rem">
     <p class="muted" style="margin-bottom:.4rem">Add photo evidence (pickup, receipt, substitution, delivery, damage, or dispute) — separate from the completion note above, admin-reviewed, can be submitted any time during the job.</p>
-    <form method="post" action="{{ route('worker.orders.completion-proof.submit', $order) }}" enctype="multipart/form-data">
+    <form method="post" action="{{ route('worker.orders.completion-proof.submit', $order) }}" enctype="multipart/form-data" data-offline-queueable data-offline-label="Photo evidence upload">
         @csrf
         <label class="sr-only" for="photo-proof-type">Evidence type</label>
         <select id="photo-proof-type" name="proof_type" required>

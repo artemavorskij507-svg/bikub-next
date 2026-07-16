@@ -1,0 +1,16 @@
+{
+    "name": "BiKuBe Worker Cockpit",
+    "short_name": "BiKuBe Worker",
+    "description": "Assignments, delivery steps, GPS status and payout visibility for BiKuBe workers.",
+    "start_url": "/worker/dashboard",
+    "scope": "/worker/",
+    "display": "standalone",
+    "background_color": "#071120",
+    "theme_color": "#071120",
+    "orientation": "portrait-primary",
+    "icons": [
+        { "src": "/images/app/account-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/images/app/account-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/images/app/account-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

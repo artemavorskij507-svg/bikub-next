@@ -101,6 +101,42 @@ class WorkerCockpitCompletionProofTest extends TestCase
         $this->assertCount(1, $proof->getMedia('completion_proof_evidence'));
     }
 
+    public function test_worker_layout_registers_pwa_manifest_and_service_worker(): void
+    {
+        $worker = $this->approvedWorker();
+
+        $response = $this->actingAs($worker)->get(route('worker.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('rel="manifest" href="'.asset('worker-manifest.json').'"', false);
+        $response->assertSee("navigator.serviceWorker.register('".asset('worker-sw.js')."'", false);
+        $response->assertSee('src="'.asset('js/worker-offline-queue.js').'"', false);
+    }
+
+    public function test_worker_manifest_is_valid_and_scoped_to_worker_routes(): void
+    {
+        // public/*.json is served directly by the webserver in production
+        // (confirmed via a real HTTP request), not through Laravel's router,
+        // so it is read from disk here rather than via a test HTTP request.
+        $this->assertFileExists(public_path('worker-manifest.json'));
+        $manifest = json_decode(file_get_contents(public_path('worker-manifest.json')), true);
+
+        $this->assertSame('/worker/', $manifest['scope']);
+        $this->assertSame('/worker/dashboard', $manifest['start_url']);
+        $this->assertNotEmpty($manifest['icons']);
+    }
+
+    public function test_lifecycle_action_forms_are_marked_offline_queueable(): void
+    {
+        $worker = $this->approvedWorker();
+        $order = $this->inProgressGroceryOrderFor($worker);
+
+        $response = $this->actingAs($worker)->get(route('worker.orders.show', $order));
+
+        $response->assertOk();
+        $response->assertSee('data-offline-queueable', false);
+    }
+
     public function test_final_completion_proof_form_accepts_an_optional_photo(): void
     {
         $worker = $this->approvedWorker();
