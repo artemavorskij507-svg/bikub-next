@@ -34,6 +34,7 @@ final class CustomerOsController extends Controller
 
         return $this->data([
             'viewer' => [
+                'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),

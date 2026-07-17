@@ -1,7 +1,6 @@
 <?php
 
-use App\Models\Order;
-use App\Models\User;
+use App\Models\{Order, User};
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -42,4 +41,19 @@ Broadcast::channel('order.{orderId}', function (User $user, int $orderId) {
     }
 
     return $user->can('view', $order);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Private per-customer channel.
+|--------------------------------------------------------------------------
+|
+| Used by the Customer OS realtime layer (support reply notifications, etc.).
+| A user may only subscribe to their own private channel. This prevents one
+| customer from receiving another customer's support replies or notifications.
+|
+*/
+
+Broadcast::channel('private-user.{userId}', function (User $user, int $userId) {
+    return (int) $user->id === $userId;
 });

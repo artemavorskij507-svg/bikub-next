@@ -294,3 +294,26 @@ a { color: inherit; }
 .cos-order-trek .cos-trek-grid>section>span{order:1;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cos-muted)}
 .cos-order-trek .cos-trek-grid>section>strong{order:2;font-size:.95rem;font-weight:700;color:var(--cos-text);line-height:1.3;word-break:break-word}
 @media(max-width:700px){.cos-order-trek .cos-trek-grid{grid-template-columns:1fr}}
+
+/* ---- Realtime support notification toast (global, shared across Customer OS) ---- */
+.cos-toast-host{position:fixed;top:1rem;right:1rem;z-index:60;display:flex;flex-direction:column;gap:.6rem;max-width:min(92vw,360px);pointer-events:none}
+.cos-toast{pointer-events:auto;display:grid;grid-template-columns:auto 1fr auto;gap:.6rem;align-items:start;padding:.8rem .9rem;border:1px solid var(--cos-border-strong);border-radius:var(--cos-radius-md);background:var(--cos-panel);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:cos-toast-in .22s ease-out}
+.cos-toast-icon{font-size:1.25rem;line-height:1.4}
+.cos-toast-body strong{display:block;color:var(--cos-text);font-size:.9rem}
+.cos-toast-body p{margin:.15rem 0 0;color:var(--cos-muted);font-size:.82rem;line-height:1.3}
+.cos-toast-body small{display:block;margin-top:.2rem;color:var(--cos-lime);font-size:.7rem;letter-spacing:.03em}
+.cos-toast-actions{display:flex;flex-direction:column;gap:.35rem;align-items:stretch}
+.cos-toast-open{border:1px solid var(--cos-accent);border-radius:.6rem;background:transparent;color:var(--cos-accent);padding:.3rem .6rem;font-size:.78rem;cursor:pointer}
+.cos-toast-dismiss{border:0;background:transparent;color:var(--cos-muted);font-size:1.1rem;line-height:1;cursor:pointer;padding:.1rem .35rem}
+.cos-toast-dismiss:hover{color:var(--cos-text)}
+@keyframes cos-toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ---- Support thread live-status indicator (replaces 3-sec poll label) ---- */
+.cos-support-tools{display:flex;align-items:center;gap:.5rem;color:var(--cos-muted);font-size:.8rem;margin-bottom:.6rem}
+.cos-live-dot{width:.6rem;height:.6rem;border-radius:50%;background:var(--cos-muted)}
+.cos-live-live{background:var(--cos-success);box-shadow:0 0 0 3px rgba(46,204,113,.18)}
+.cos-live-reconnecting{background:var(--cos-warning)}
+.cos-live-offline{background:var(--cos-danger)}
+.cos-notif-icon{margin-left:auto;font-size:1rem}
+
+@media(prefers-reduced-motion:reduce){.cos-toast{animation:none}.cos-live-dot{transition:none}}
