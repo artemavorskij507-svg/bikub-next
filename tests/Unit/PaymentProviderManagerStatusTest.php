@@ -15,7 +15,7 @@ class PaymentProviderManagerStatusTest extends TestCase
 {
     public function test_disabled_provider_status_has_the_complete_fail_closed_page_contract(): void
     {
-        $settings = new OperationsSettings;
+        $settings = (new \ReflectionClass(OperationsSettings::class))->newInstanceWithoutConstructor();
         $settings->payment_provider_key = 'disabled';
         $settings->vipps_mobilepay_environment = 'sandbox';
         app()->instance(OperationsSettings::class, $settings);
