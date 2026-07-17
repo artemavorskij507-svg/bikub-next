@@ -36,48 +36,49 @@ class PublicOrderRequestController extends Controller
             }
         }
 
-        // E1: Load real Narvik stores + grocery products from Kassal.app
-        // Cache 1 hour; graceful fallback to [] if unavailable
-        $kassalStores = Cache::remember('kassal:narvik_stores_delivery', 3600, function () use ($catalog) {
-            try {
-                return $catalog->storesNear(68.43, 17.43, 25);
-            } catch (\Throwable $e) {
-                return [];
-            }
-        });
+        // Kassal remains read-only. Do not claim or render provider-backed data when the
+        // runtime integration is not configured.
+        $catalogAvailable = filled(config('services.kassal.api_key'));
 
-        // Load initial grocery products for 8 key categories
-        $kassalGroceries = Cache::remember('kassal:delivery_initial_products', 1800, function () use ($catalog) {
-            // These terms return products with actual current_price from Kassal.app (verified)
-            $searches = ['rislunsj', 'skyr', 'egg', 'ost', 'pasta', 'yoghurt',
-                         'juice', 'chips', 'sjokolade', 'is', 'brød', 'pølse'];
-            $products  = [];
-            foreach ($searches as $term) {
+        $kassalStores = $catalogAvailable
+            ? Cache::remember('kassal:narvik_stores_delivery', 3600, function () use ($catalog) {
                 try {
-                    $res = $catalog->searchProducts($term, null, 1, 6, true);
-                    foreach (($res['data'] ?? []) as $p) {
-                        if (!isset($p['current_price'])) continue;
-                        $products[] = [
-                            'id'         => $p['id'] ?? null,
-                            'ean'        => $p['ean'] ?? null,
-                            'title'      => $p['name'] ?? $term,
-                            'subtitle'   => $p['brand'] ?? ($p['vendor'] ?? ''),
-                            'price'      => number_format((float)$p['current_price'], 2) . ' NOK',
-                            'price_raw'  => (float)$p['current_price'],
-                            'old_price'  => null,
-                            'badge'      => $p['store']['name'] ?? 'Kassal',
-                            'image'      => $p['image'] ?? null,
-                            'store_name' => $p['store']['name'] ?? null,
-                            'store_code' => $p['store']['code'] ?? null,
-                            'source'     => 'kassal',
-                        ];
-                    }
+                    return $catalog->storesNear(68.43, 17.43, 25);
                 } catch (\Throwable $e) {
-                    // silent fallback
+                    return [];
                 }
-            }
-            return array_slice($products, 0, 18);
-        });
+            })
+            : [];
+
+        $kassalGroceries = $catalogAvailable
+            ? Cache::remember('kassal:delivery_initial_products', 1800, function () use ($catalog) {
+                $searches = ['rislunsj', 'skyr', 'egg', 'ost', 'pasta', 'yoghurt',
+                             'juice', 'chips', 'sjokolade', 'is', 'brød', 'pølse'];
+                $products = [];
+                foreach ($searches as $term) {
+                    try {
+                        $res = $catalog->searchProducts($term, null, 1, 6, true);
+                        foreach (($res['data'] ?? []) as $p) {
+                            if (! isset($p['current_price'])) continue;
+                            $products[] = [
+                                'id' => $p['id'] ?? null, 'ean' => $p['ean'] ?? null,
+                                'title' => $p['name'] ?? $term,
+                                'subtitle' => $p['brand'] ?? ($p['vendor'] ?? ''),
+                                'price' => number_format((float) $p['current_price'], 2).' NOK',
+                                'price_raw' => (float) $p['current_price'], 'old_price' => null,
+                                'badge' => $p['store']['name'] ?? 'Kassal',
+                                'image' => $p['image'] ?? null,
+                                'store_name' => $p['store']['name'] ?? null,
+                                'store_code' => $p['store']['code'] ?? null, 'source' => 'kassal',
+                            ];
+                        }
+                    } catch (\Throwable $e) {
+                        // Graceful empty state: never substitute invented catalogue data.
+                    }
+                }
+                return array_slice($products, 0, 18);
+            })
+            : [];
 
         // Normalize stores for the view (name, logo, address, hours)
         $storeCards = collect($kassalStores)->map(fn($s) => [
@@ -93,7 +94,7 @@ class PublicOrderRequestController extends Controller
         ])->filter(fn($s) => filled($s['name']))->values()->all();
 
         return view('public.categories.delivery', compact(
-            'scenario', 'builderPageData', 'kassalGroceries', 'storeCards'
+            'scenario', 'builderPageData', 'kassalGroceries', 'storeCards', 'catalogAvailable'
         ));
     }
 

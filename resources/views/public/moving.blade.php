@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
     <title>Переезд под ключ — BiKuBe Narvik</title>
-    <meta name="description" content="Переезд под ключ в Narvik и Ballangen: упаковка, разборка мебели, транспорт, разгрузка, сборка и фиксированная смета." />
+    <meta name="description" content="Small moving help in Narvik/Ballangen by manual quote. Scope, capacity and price are confirmed before any order." />
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
@@ -12,13 +12,13 @@
 </head>
 <body>
 @php
-$checkoutUrl = '/services/moving/request';
+$checkoutUrl = '/services/moving-home/request';
 $benefits = [
-    ['title' => 'Проверенные исполнители', 'text' => 'Бригады с рейтингом, чеклистами и ответственным координатором.'],
-    ['title' => 'Фиксированная цена',      'text' => 'Смета до начала работ, без скрытых выездов и сюрпризов.'],
+    ['title' => 'Ручная проверка', 'text' => 'Объём, доступность и ограничения проверяются перед подтверждением.'],
+    ['title' => 'Индивидуальная смета', 'text' => 'Цена определяется вручную после уточнения объёма, лестниц и транспорта.'],
     ['title' => 'Аккуратность и забота',   'text' => 'Упаковка, маркировка, защита мебели и техники.'],
     ['title' => 'Точно в срок',            'text' => 'Планируем окна, подъезд, лифт и маршрут заранее.'],
-    ['title' => 'Страхование груза',       'text' => 'Фотофиксация, контроль состояния и акт завершения.'],
+    ['title' => 'Ограниченный пилот', 'text' => 'Страхование и специальные грузовые работы не заявлены без отдельной проверки.'],
 ];
 $steps = [
     ['n' => '01', 'title' => 'Заявка и расчёт',     'text' => 'Вы оставляете заявку, мы уточняем детали и рассчитываем стоимость.'],
@@ -28,29 +28,11 @@ $steps = [
     ['n' => '05', 'title' => 'Разгрузка и сборка',  'text' => 'Распакуем, соберём мебель и расставим всё по местам.'],
     ['n' => '06', 'title' => 'Вы счастливы 😊',     'text' => 'Вы принимаете работу — мы убеждаемся, что всё идеально.'],
 ];
-$packages = [
-    ['key' => 'basic',    'title' => 'Базовый',  'note' => 'Только транспорт и грузчики', 'price' => 3900, 'popular' => false,
-     'items' => ['Погрузка и разгрузка', 'Транспорт', 'Фиксированная цена']],
-    ['key' => 'standard', 'title' => 'Стандарт', 'note' => 'Оптимальное решение',         'price' => 6900, 'popular' => true,
-     'items' => ['Погрузка и разгрузка', 'Транспорт', 'Упаковочные материалы', 'Разборка и сборка мебели']],
-    ['key' => 'premium',  'title' => 'Премиум',  'note' => 'Переезд без забот',            'price' => 9900, 'popular' => false,
-     'items' => ['Всё из пакета «Стандарт»', 'Упаковка всех вещей', 'Расстановка вещей', 'Вывоз упаковки и мусора']],
-];
-$extras = ['Хранение вещей', 'Утилизация ненужного', 'Подключение техники', 'Клининг после переезда'];
+;
+;
 @endphp
 
-<div class="mv-page" x-data="{
-    packageKey: 'standard',
-    base: 6900,
-    form: { from: 'Narvik, Norway', to: '', date: '', type: 'Квартира', size: 55, extra: 'none' },
-    get estimate() {
-        const sizeFee = this.form.size > 85 ? 2600 : (this.form.size > 55 ? 1600 : (this.form.size > 35 ? 700 : 0));
-        const extraFee = this.form.extra === 'full' ? 2200 : (this.form.extra === 'pack' ? 900 : 0);
-        const typeFee = this.form.type === 'Офис' ? 1400 : (this.form.type === 'Дом' ? 1800 : 0);
-        return this.base + sizeFee + extraFee + typeFee;
-    },
-    goCheckout() { window.location.href = '{{ $checkoutUrl }}'; }
-}">
+<div class="mv-page" x-data="{ goCheckout() { window.location.href = '{{ $checkoutUrl }}'; } }">
 
     <header class="mv-nav">
         <a class="mv-brand" href="/" aria-label="BiKuBe">
@@ -77,9 +59,9 @@ $extras = ['Хранение вещей', 'Утилизация ненужног
     <section class="mv-hero">
         <div class="mv-wrap mv-hero-grid">
             <div class="mv-hero-copy">
-                <p class="mv-crumbs"><a href="/">Главная</a> &rsaquo; <a href="/services/moving">Переезд</a> &rsaquo; Переезд под ключ</p>
-                <h1>Переезд под ключ <span>Без стресса. Всё мы берём на себя</span></h1>
-                <p class="mv-lead">Организуем ваш переезд от и до: упаковка, разборка мебели, погрузка, транспорт, разгрузка, сборка и расстановка вещей. Вы отдыхаете — мы делаем.</p>
+                <p class="mv-crumbs"><a href="/">Главная</a> &rsaquo; <a href="/services/moving">Переезд</a> &rsaquo; Помощь с небольшим переездом</p>
+                <h1>Помощь с небольшим переездом <span>Только после ручной оценки</span></h1>
+                <p class="mv-lead">Опишите небольшую перевозку или помощь с вещами. Мы вручную проверим объём, маршрут, лестницы, доступность исполнителя и цену до подтверждения.</p>
 
                 <form class="mv-estimator" @submit.prevent="goCheckout">
                     <h2>Рассчитайте стоимость переезда</h2>
@@ -167,40 +149,20 @@ $extras = ['Хранение вещей', 'Утилизация ненужног
         </div>
     </section>
 
-    <section id="prices" class="mv-wrap mv-price-layout">
+    <section id="quote" class="mv-wrap mv-price-layout">
         <div class="mv-panel mv-packages">
-            <h2>Выберите подходящий пакет</h2>
+            <h2>Что проверяется перед подтверждением</h2>
             <div class="mv-package-grid">
-                @foreach($packages as $package)
-                    <article
-                        :class="packageKey === '{{ $package['key'] }}' ? 'is-active' : ''"
-                        @click="packageKey='{{ $package['key'] }}'; base={{ $package['price'] }}">
-                        @if($package['popular'])
-                            <mark>Популярный</mark>
-                        @endif
-                        <h3>{{ $package['title'] }}</h3>
-                        <p>{{ $package['note'] }}</p>
-                        <strong>от {{ number_format($package['price'], 0, ',', ' ') }} NOK</strong>
-                        <ul>
-                            @foreach($package['items'] as $item)
-                                <li>{{ $item }}</li>
-                            @endforeach
-                        </ul>
-                        <button class="mv-btn" :class="packageKey === '{{ $package['key'] }}' ? 'mv-btn-primary' : 'mv-btn-soft'">Выбрать пакет</button>
-                    </article>
-                @endforeach
+                <article><h3>Объём и предметы</h3><p>Уточняем размер, вес и безопасную переноску.</p><strong>Ручная оценка</strong></article>
+                <article><h3>Маршрут и доступ</h3><p>Проверяем этажи, лифт, парковку и транспорт.</p><strong>Ручная оценка</strong></article>
+                <article><h3>Цена и время</h3><p>Смета и время предлагаются до подтверждения.</p><strong>Без автоматической оплаты</strong></article>
             </div>
         </div>
-
         <aside class="mv-panel mv-extra">
-            <img src="{{ asset('images/bikube/home/v2/category-moving.jpg') }}" alt="Дополнительные услуги">
-            <h2>Дополнительные услуги</h2>
-            <ul>
-                @foreach($extras as $extra)
-                    <li>{{ $extra }}</li>
-                @endforeach
-            </ul>
-            <a href="{{ $checkoutUrl }}">Смотреть все услуги →</a>
+            <img src="{{ asset('images/bikube/home/v2/category-moving.jpg') }}" alt="Small moving help">
+            <h2>Границы V1</h2>
+            <ul><li>Нет опасных грузов</li><li>Нет заявлений о страховке</li><li>Нет фиксированных пакетов</li><li>Нет автоматической оплаты</li></ul>
+            <a href="{{ $checkoutUrl }}">Запросить ручную смету →</a>
         </aside>
     </section>
 
@@ -211,40 +173,25 @@ $extras = ['Хранение вещей', 'Утилизация ненужног
             </span>
             <div>
                 <h2>Нужна помощь с переездом?</h2>
-                <p>Наши специалисты готовы ответить на все ваши вопросы и помочь организовать идеальный переезд.</p>
+                <p>Опишите задачу в форме. BiKuBe ответит только после проверки доступности и безопасного объёма работ.</p>
             </div>
         </div>
         <a class="mv-btn mv-btn-soft" href="tel:+4773245678">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6 6l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.27z"/></svg>
-            Позвонить
+            Написать support
         </a>
         <a class="mv-btn mv-btn-primary" href="{{ $checkoutUrl }}">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            Написать в чат
+            Запросить смету
         </a>
     </section>
 
     <section class="mv-wrap mv-stats">
-        <article>
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#b9f21d" stroke-width="1.5"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-            <div><strong>500+</strong><span>успешных переездов</span></div>
-        </article>
-        <article>
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#b9f21d" stroke-width="1.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-            <div><strong>4.9 / 5</strong><span>средний рейтинг</span></div>
-        </article>
-        <article>
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#b9f21d" stroke-width="1.5"><circle cx="9" cy="8" r="4"/><path d="M2 21c1.5-4 4-6 7-6s5.5 2 7 6"/><path d="m16 11 2 2 4-4"/></svg>
-            <div><strong>100%</strong><span>довольных клиентов</span></div>
-        </article>
-        <article>
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#b9f21d" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-            <div><strong>7 дней</strong><span>Работаем в неделю</span></div>
-        </article>
-        <article>
-            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#b9f21d" stroke-width="1.5"><path d="M12 21s-8-5.3-8-12a8 8 0 0 1 16 0c0 6.7-8 12-8 12z"/><circle cx="12" cy="9" r="3"/></svg>
-            <div><strong>Narvik</strong><span>Ballangen и окрестности</span></div>
-        </article>
+        <article><div><strong>V1</strong><span>контролируемый пилот</span></div></article>
+        <article><div><strong>Ручная смета</strong><span>до подтверждения</span></div></article>
+        <article><div><strong>Нет оплаты из формы</strong><span>без автоматического резервирования</span></div></article>
+        <article><div><strong>По доступности</strong><span>без обещания срока</span></div></article>
+        <article><div><strong>Narvik</strong><span>Ballangen и окрестности</span></div></article>
     </section>
 
 </div>

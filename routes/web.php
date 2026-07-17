@@ -51,9 +51,11 @@ Route::get('/', function () {
     return view('public.home');
 });
 
-Route::get('/services/delivery', [PublicCmsController::class, 'deliveryCategory'])->name('public.categories.delivery');
-Route::get('/services/personal-task', [PublicCmsController::class, 'personalTaskCategory'])->name('public.personal-task');
+Route::get('/services', [PublicCmsController::class, 'servicesIndex'])->name('public.services.index');
+Route::get('/services/delivery', [PublicOrderRequestController::class, 'deliveryCategory'])->name('public.categories.delivery');
+Route::view('/services/personal-task', 'public.personal-task')->name('public.personal-task');
 Route::get('/services/moving', [PublicCmsController::class, 'movingCategory'])->name('public.moving');
+Route::get('/services/social-help', [PublicCmsController::class, 'unavailableCategory'])->name('public.social-help');
 Route::get('/services/food', [PublicCmsController::class, 'unavailableCategory'])->name('public.food');
 Route::get('/services/tow', [PublicCmsController::class, 'unavailableCategory'])->name('public.tow');
 Route::get('/services/eco', [PublicCmsController::class, 'unavailableCategory'])->name('public.eco');

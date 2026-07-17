@@ -4,39 +4,39 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
     <title>Personlig assistent i Narvik | BiKuBe</title>
-    <meta name="description" content="Bestill personlig assistent for innkjøp, henting, levering, nøkler, apotek, post og praktiske oppgaver i Narvik og Ballangen." />
+    <meta name="description" content="Be om manuell vurdering for trygge lokale ærender, henting, levering, nøkler, post, retur og praktiske oppgaver i Narvik og Ballangen." />
     <link rel="preload" as="image" href="{{ asset('images/bikube/personal-task/hero-assistant.png') }}">
 </head>
 <body>
 @php
 $checkoutUrl = '/services/personal-task-errand/request';
 $services = [
-    ['title'=>'Innkjøp og levering',  'text'=>'Matvarer, apotek, klær og andre butikkvarer levert hjem.',   'price'=>129, 'image'=>asset('images/bikube/delivery/segments/groceries/1.png'),      'icon'=>'basket'],
-    ['title'=>'Henting og levering',  'text'=>'Pakker, dokumenter, nøkler og små ting som må frem.',         'price'=>99,  'image'=>asset('images/bikube/delivery/products-real/home-boxes.png'),   'icon'=>'box'],
-    ['title'=>'Hjelp på stedet',      'text'=>'Mindre oppgaver hjemme, på kontoret eller i byen.',            'price'=>149, 'image'=>asset('images/bikube/home/v2/category-assistant.png'),          'icon'=>'key'],
-    ['title'=>'Praktiske ærender',    'text'=>'Post, retur, bank, apotek, rensing og enkel koordinering.',    'price'=>119, 'image'=>asset('images/bikube/home/v2/category-it.png'),                 'icon'=>'list'],
-    ['title'=>'Støtte i hverdagen',   'text'=>'Hjelp til eldre, familier og travle hverdager.',               'price'=>169, 'image'=>asset('images/bikube/home/v2/category-social.png'),             'icon'=>'care'],
-    ['title'=>'Concierge-oppgaver',   'text'=>'Reservasjoner, gaver, overraskelser og planlegging.',           'price'=>199, 'image'=>asset('images/bikube/home/v2/category-food.png'),               'icon'=>'concierge'],
+    ['title'=>'Innkjøp og levering', 'text'=>'Vanlige butikkvarer og handleliste etter manuell vurdering.', 'image'=>asset('images/bikube/delivery/segments/groceries/1.png'), 'icon'=>'basket'],
+    ['title'=>'Henting og levering', 'text'=>'Pakker, dokumenter, nøkler og små ting som kan leveres trygt.', 'image'=>asset('images/bikube/delivery/products-real/home-boxes.png'), 'icon'=>'box'],
+    ['title'=>'Hjelp på stedet', 'text'=>'Små praktiske oppgaver hjemme, på kontoret eller i byen.', 'image'=>asset('images/bikube/home/v2/category-assistant.png'), 'icon'=>'key'],
+    ['title'=>'Praktiske ærender', 'text'=>'Post, retur, henting og enkel koordinering.', 'image'=>asset('images/bikube/home/v2/category-it.png'), 'icon'=>'list'],
+    ['title'=>'Praktisk hverdagsstøtte', 'text'=>'Ikke-medisinske småoppgaver for travle hverdager.', 'image'=>asset('images/bikube/home/v2/category-social.png'), 'icon'=>'care'],
+    ['title'=>'Planlegging og koordinering', 'text'=>'Gaver, reservasjoner og planlegging etter vurdering.', 'image'=>asset('images/bikube/home/v2/category-food.png'), 'icon'=>'concierge'],
 ];
 $steps = [
     ['title'=>'Beskriv oppdraget', 'text'=>'Fortell hva du trenger hjelp med, hvor og når.'],
     ['title'=>'Få prisestimat',    'text'=>'Du får et tydelig estimat før du bekrefter.'],
-    ['title'=>'Vi tildeler hjelper','text'=>'En verifisert lokal hjelper får oppdraget.'],
-    ['title'=>'Følg fremdrift',    'text'=>'Se status, ETA og meldinger underveis.'],
-    ['title'=>'Motta bevis',       'text'=>'Du får foto eller notat når oppdraget er utført.'],
+    ['title'=>'Vi vurderer oppdraget','text'=>'En lokal hjelper kan foreslås etter manuell vurdering.'],
+    ['title'=>'Følg status','text'=>'Status oppdateres etter bekreftede operative hendelser.'],
+    ['title'=>'Avslutning','text'=>'Fullføring og eventuell dokumentasjon avtales for oppdraget.'],
 ];
 $popular = [
-    ['title'=>'Handle mat og levere', 'subtitle'=>'Fra butikk til døren.',     'price'=>129, 'image'=>asset('images/bikube/delivery/products-real/bananas.png')],
-    ['title'=>'Hente pakke',          'subtitle'=>'Hentested, post eller nabo.','price'=>99,  'image'=>asset('images/bikube/delivery/products-real/home-boxes.png')],
-    ['title'=>'Apotek / resept',      'subtitle'=>'Hente medisiner og levere.', 'price'=>129, 'image'=>asset('images/bikube/delivery/products-real/milk.png')],
-    ['title'=>'Levering av nøkler',   'subtitle'=>'Trygg overlevering.',        'price'=>89,  'image'=>asset('images/bikube/home/v2/category-assistant.png')],
-    ['title'=>'Retur / post / bank',  'subtitle'=>'Ærender i byen på dine vegne.','price'=>99,'image'=>asset('images/bikube/home/v2/category-it.png')],
+    ['title'=>'Handleliste og levering', 'subtitle'=>'Vanlige butikkvarer etter vurdering.', 'image'=>asset('images/bikube/delivery/products-real/bananas.png')],
+    ['title'=>'Hente pakke', 'subtitle'=>'Hentested eller post.', 'image'=>asset('images/bikube/delivery/products-real/home-boxes.png')],
+    ['title'=>'Hente dokumenter', 'subtitle'=>'Trygge, ikke-regulerte dokumenter.', 'image'=>asset('images/bikube/delivery/products-real/milk.png')],
+    ['title'=>'Levering av nøkler', 'subtitle'=>'Etter tydelige instrukser og vurdering.', 'image'=>asset('images/bikube/home/v2/category-assistant.png')],
+    ['title'=>'Retur og post', 'subtitle'=>'Praktiske ærender uten kontanthåndtering.', 'image'=>asset('images/bikube/home/v2/category-it.png')],
 ];
 $trust = [
-    ['title'=>'Verifiserte hjelpere', 'text'=>'Profiler kontrolleres før de får lokale oppdrag.'],
-    ['title'=>'Full oversikt',        'text'=>'Oppdrag, pris, status og bevis samlet på ett sted.'],
-    ['title'=>'Fotobevis',            'text'=>'Dokumentasjon når oppdraget er fullført.'],
-    ['title'=>'Sikker betaling',      'text'=>'Tydelige priser før du bekrefter bestillingen.'],
+    ['title'=>'Manuell vurdering', 'text'=>'Tilgjengelighet og oppdrag vurderes før bekreftelse.'],
+    ['title'=>'Tydelig oppdrag', 'text'=>'Oppdrag og pris avklares før du bekrefter.'],
+    ['title'=>'Avslutning', 'text'=>'Eventuell dokumentasjon avtales for oppdraget.'],
+    ['title'=>'Ingen betaling fra skjemaet', 'text'=>'Ingen betaling eller kortreservasjon startes fra denne forespørselen.'],
     ['title'=>'Kundeservice',         'text'=>'Vi hjelper før, under og etter oppdraget.'],
 ];
 $audiences = [
@@ -47,10 +47,10 @@ $audiences = [
     ['title'=>'Deg uten bil',     'text'=>'Få hjelp når transport er vanskelig.'],
 ];
 $faq = [
-    ['q'=>'Hvor raskt kan dere hjelpe?',           'a'=>'Mange oppdrag i Narvik og Ballangen kan løses samme dag når kapasitet finnes. Akutte oppdrag prioriteres etter tilgjengelige hjelpere.'],
-    ['q'=>'Hvordan betaler jeg?',                  'a'=>'Du bekrefter oppdraget etter prisestimat. Betalingsflyten holdes i BiKuBe slik at pris, status og kvittering henger sammen.'],
-    ['q'=>'Hva hvis jeg ikke er fornøyd?',         'a'=>'Kontakt support fra oppdraget. Vi ser på dokumentasjon, meldinger og status før saken lukkes.'],
-    ['q'=>'Hvilke typer oppdrag tar dere?',        'a'=>'Små hverdagsoppdrag, innkjøp, henting, levering, nøkkeloverlevering, apotek, post, retur og praktisk koordinering.'],
+    ['q'=>'Når kan dere hjelpe?', 'a'=>'Tid avtales først etter at oppdrag, område og tilgjengelig kapasitet er vurdert.'],
+    ['q'=>'Hvordan fungerer pris?', 'a'=>'Du får manuell vurdering og prisavklaring før du kan bekrefte. Ingen betaling startes fra dette skjemaet.'],
+    ['q'=>'Hva hvis noe er uklart?', 'a'=>'Kontakt BiKuBe før du bekrefter oppdraget.'],
+    ['q'=>'Hvilke typer oppdrag tar dere?', 'a'=>'Trygge hverdagsoppdrag: innkjøp av vanlige varer, henting, levering, nøkler, post, retur og praktisk koordinering.'],
     ['q'=>'Er det trygt å dele nøkkel eller kode?','a'=>'Bruk klare instrukser, engangskoder der det er mulig, og del bare nødvendig informasjon etter at oppdraget er bekreftet.'],
 ];
 @endphp
@@ -86,29 +86,30 @@ $faq = [
                 <span class="pt-kicker">En del av BiKuBe — ditt lokale tjenestesystem</span>
                 <h1>Personlig assistent</h1>
                 <p class="pt-lead">Få hjelp med ærender, henting, levering og praktiske oppgaver.</p>
-                <p class="pt-copy">Fortell oss hva du trenger hjelp med, så finner og organiserer BiKuBe den rette hjelperen. Du får full oversikt underveis, og fotobevis når oppdraget er utført.</p>
+                <p class="pt-copy">Beskriv oppdraget, så vurderer BiKuBe om det passer for den kontrollerte V1-tjenesten. Pris, kapasitet og neste steg bekreftes manuelt.</p>
+                <p class="pt-copy" style="font-size:13px;color:#d7e8f3">Ikke tilgjengelig: alkohol, tobakk, medisiner/resepter, kontanthåndtering, passasjertransport, medisinsk/personlig omsorg eller lisensiert arbeid.</p>
                 <div class="pt-hero-actions">
                     <a class="pt-btn pt-btn-primary" href="#order">Bestill assistent</a>
                     <a class="pt-btn pt-btn-ghost" href="#services">Se eksempler</a>
                 </div>
                 <div class="pt-chips" aria-label="Fordeler">
-                    <span>Verifiserte hjelpere</span>
-                    <span>Live sporing</span>
-                    <span>Fotobevis</span>
+                    <span>Manuell vurdering</span>
+                    <span>Status etter bekreftede hendelser</span>
+                    <span>Ingen betaling fra skjemaet</span>
                     <span>Narvik / Ballangen</span>
                 </div>
             </div>
 
             <div class="pt-hero-visual" aria-label="BiKuBe personlig assistent i Narvik">
                 <div class="pt-visual-card pt-visual-card-top">
-                    <small>Underveis</small>
-                    <strong>15 min</strong>
-                    <span>Narvik sentrum</span>
+                    <small>Status</small>
+                    <strong>Vurderes manuelt</strong>
+                    <span>Narvik / Ballangen</span>
                 </div>
                 <div class="pt-visual-card pt-visual-card-bottom">
                     <small>Status</small>
-                    <strong>Tildelt hjelper</strong>
-                    <span>Foto legges ved etter levering</span>
+                    <strong>Ingen hjelper tildelt</strong>
+                    <span>Avtales etter vurdering</span>
                 </div>
             </div>
 
@@ -120,7 +121,7 @@ $faq = [
                         <select id="order-task" name="task">
                             <option value="">Velg oppdragstype</option>
                             @foreach($services as $service)
-                                <option value="{{ $service['title'] }}" data-price="{{ $service['price'] }}">{{ $service['title'] }}</option>
+                                <option value="{{ $service['title'] }}" >{{ $service['title'] }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -137,8 +138,8 @@ $faq = [
                         <textarea id="order-details" name="details" rows="3" placeholder="Handleliste, hentested, kontaktperson eller andre detaljer"></textarea>
                     </label>
                     <div class="pt-estimate">
-                        <span>Starter fra</span>
-                        <strong><span id="order-price" aria-live="polite">129</span> kr</strong>
+                        <span>Pris</span>
+                        <strong>Manuell vurdering</strong>
                     </div>
                     <button class="pt-btn pt-btn-primary" type="submit">Fortsett</button>
                     <small>Lave priser. Ingen skjulte gebyrer.</small>
@@ -151,12 +152,12 @@ $faq = [
         <div class="pt-section-title"><h2>Hva kan vi hjelpe med?</h2></div>
         <div class="pt-service-grid">
             @foreach($services as $service)
-                <button class="pt-service-card" type="button" data-task-title="{{ $service['title'] }}" data-task-price="{{ $service['price'] }}">
+                <button class="pt-service-card" type="button" data-task-title="{{ $service['title'] }}" >
                     <img src="{{ $service['image'] }}" alt="" loading="lazy" decoding="async">
                     <span class="pt-service-icon pt-icon-{{ $service['icon'] }}"></span>
                     <strong>{{ $service['title'] }}</strong>
                     <span>{{ $service['text'] }}</span>
-                    <em>Fra {{ $service['price'] }} kr</em>
+                    <em>Manuell vurdering</em>
                 </button>
             @endforeach
         </div>
@@ -180,12 +181,12 @@ $faq = [
         <div class="pt-section-title"><h2>Populære oppdrag</h2></div>
         <div class="pt-popular-grid">
             @foreach($popular as $task)
-                <button type="button" class="pt-task-card" data-task-title="{{ $task['title'] }}" data-task-price="{{ $task['price'] }}">
+                <button type="button" class="pt-task-card" data-task-title="{{ $task['title'] }}" >
                     <img src="{{ $task['image'] }}" alt="" loading="lazy" decoding="async">
                     <strong>{{ $task['title'] }}</strong>
                     <span>{{ $task['subtitle'] }}</span>
-                    <small>Starter fra</small>
-                    <em>{{ $task['price'] }} kr</em>
+                    <small>Pris</small>
+                    <em>Manuell vurdering</em>
                 </button>
             @endforeach
             <article class="pt-custom-task">
@@ -311,18 +312,10 @@ document.addEventListener('DOMContentLoaded', function() {
     var place = document.getElementById('order-place');
     var time = document.getElementById('order-time');
     var details = document.getElementById('order-details');
-    var price = document.getElementById('order-price');
-
-    function setTask(title, nextPrice) {
+    function setTask(title) {
         if (task) task.value = title || '';
-        if (price) price.textContent = String(nextPrice || 129);
         document.getElementById('order')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-
-    if (task) task.addEventListener('change', function(e) {
-        var sel = e.target.selectedOptions[0];
-        if (price) price.textContent = sel?.dataset?.price || '129';
-    });
 
     document.querySelectorAll('[data-task-title]').forEach(function(btn) {
         btn.addEventListener('click', function() {

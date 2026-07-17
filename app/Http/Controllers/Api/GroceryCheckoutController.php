@@ -23,6 +23,12 @@ class GroceryCheckoutController
         KassalCatalogService $kassal,
         PaymentProviderManager $paymentMgr
     ): JsonResponse {
+        if (! config('services.grocery_checkout_enabled', false)) {
+            return response()->json([
+                'error' => 'Grocery checkout is not available yet. No order or payment has been created.',
+            ], 503);
+        }
+
         try {
             return DB::transaction(function () use ($req, $kassal, $paymentMgr) {
                 $cart = $req->input('cart', []);

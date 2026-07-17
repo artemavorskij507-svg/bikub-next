@@ -1,14 +1,59 @@
 <!DOCTYPE html>
+@php
+    $deliveryFallback = [
+        'cart_clear' => 'Tøm kurv',
+        'cart_empty' => 'Handlekurven er tom.',
+        'cart_note' => 'Bestilling med betaling åpnes først etter egen godkjenning.',
+        'cart_remove' => 'Fjern',
+        'cart_title' => 'Handlekurv',
+        'cta_browse' => 'Se leveringsvalg',
+        'cta_order' => 'Se produktkatalog',
+        'footer_apply' => 'Bli partner',
+        'footer_become_driver' => 'Bli sjåfør',
+        'footer_copyright' => 'BiKuBe Delivery · Narvik / Ballangen',
+        'footer_customers' => 'Kunder',
+        'footer_my_account' => 'Min konto',
+        'footer_my_orders' => 'Mine bestillinger',
+        'footer_services' => 'Tjenester',
+        'footer_support_desc' => 'Kontakt BiKuBe før bekreftelse hvis noe er uklart.',
+        'footer_support_link' => 'Support',
+        'footer_support_title' => 'Manuell support',
+        'footer_worker_portal' => 'Worker portal',
+        'hero_title_line1' => 'Alt du trenger,',
+        'hero_title_line2' => 'levert lokalt',
+        'locale_label' => 'Velg språk',
+        'nav_account' => 'Min konto',
+        'nav_become_driver' => 'Bli sjåfør',
+        'nav_bulky' => 'Store leveranser',
+        'nav_login' => 'Logg inn',
+        'nav_products' => 'Produkter',
+        'nav_support' => 'Support',
+        'page_title' => 'BiKuBe Delivery — Narvik',
+        'section_popular_bulky' => 'Store leveranser',
+        'section_popular_products' => 'Populære produkter',
+        'section_stores' => 'Butikker og partnere',
+        'stores_desc_bulky' => 'Store varer vurderes manuelt før pris og oppdrag bekreftes.',
+        'stores_desc_products' => 'Butikker vises bare når katalogdata er tilgjengelig.',
+        'stores_open_btn' => 'Åpne valg',
+    ];
+    $deliveryT = function (string $key) use ($deliveryFallback): string {
+        $fullKey = 'bikube.delivery.'.$key;
+        $translated = __($fullKey);
+
+        return $translated === $fullKey ? ($deliveryFallback[$key] ?? $key) : $translated;
+    };
+@endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>{{ __('bikube.delivery.page_title') }}</title>
+<title>{{ $deliveryT('page_title') }}</title>
 <script>
 window.deliveryCommercePage = function(page) {
     return {
         page: page || {},
+        catalogAvailable: @json($catalogAvailable ?? false),
         activeSegment: page.default_segment || 'products',
         activeSlide: 0,
         timer: null,
@@ -78,6 +123,11 @@ window.deliveryCommercePage = function(page) {
             window.location.href = '{{ url("services") }}/' + scenario + '/request';
         },
         addToCart(product) {
+            if (!this.catalogAvailable) {
+                this.checkoutError = 'Produktkatalogen er midlertidig utilgjengelig. Ingen bestilling eller betaling er startet.';
+                this.isCartDrawerOpen = true;
+                return;
+            }
             const key = (product.ean || product.id || product.title || '') + ':' + this.activeSegment;
             const existing = this.cart.find(i => i.cartKey === key);
             if (existing) {
@@ -97,6 +147,11 @@ window.deliveryCommercePage = function(page) {
             document.body.style.overflow = 'hidden';
         },
         async searchProducts() {
+            if (!this.catalogAvailable) {
+                this.searchResults = [];
+                this.searchError = 'Produktkatalogen er midlertidig utilgjengelig.';
+                return;
+            }
             if (!this.searchQuery || this.searchQuery.length < 2) {
                 this.searchResults = []; this.searchError = null; return;
             }
@@ -143,43 +198,8 @@ window.deliveryCommercePage = function(page) {
             };
         },
         async submitCheckout() {
-            if (!this.cart.length) {
-                this.checkoutError = 'Handlekurven er tom.'; return;
-            }
-            this.isCheckoutLoading = true;
-            this.checkoutError = null;
-            try {
-                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-                const csrf = csrfMeta ? csrfMeta.content : '';
-                const res = await fetch('/api/delivery/grocery/checkout', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        cart: this.cart.map(item => this.normalizeCartItem(item))
-                    })
-                });
-                const data = await res.json().catch(() => ({}));
-                if (res.ok && data.success) {
-                    const secret = data.payment && data.payment.client_secret
-                        ? '?cs=' + encodeURIComponent(data.payment.client_secret) : '';
-                    const num = data.order && data.order.number ? data.order.number : '';
-                    window.location.href = '/orders/' + num + '/payment' + secret;
-                } else if (res.status === 422 && data.errors) {
-                    const firstField = Object.keys(data.errors)[0];
-                    const firstMessage = firstField ? data.errors[firstField][0] : null;
-                    this.checkoutError = firstMessage || data.message || 'Valideringsfeil i handlekurven.';
-                } else {
-                    this.checkoutError = data.error || data.message || 'Checkout feilet. Prøv igjen.';
-                }
-            } catch(e) {
-                this.checkoutError = 'Nettverk feil: ' + e.message;
-            } finally {
-                this.isCheckoutLoading = false;
-            }
+            this.checkoutError = 'Bestilling med betaling er ikke åpnet ennå. Ingen ordre, kortreservasjon eller betaling er opprettet.';
+            this.isCheckoutLoading = false;
         },
         removeItem(cartKey) { this.cart = this.cart.filter(i => i.cartKey !== cartKey); },
         clearCart() { this.cart = []; },
@@ -521,12 +541,12 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
                 <a class="active" href="#" style="display:inline-flex;align-items:center;gap:6px;color:#84cc16">
                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2C8.7 2 6 4.7 6 8c0 5 6 13 6 13s6-8 6-13c0-3.3-2.7-6-6-6Z"/><circle cx="12" cy="8" r="2"/></svg> Narvik
                 </a>
-                <a href="#popular-products" @click.prevent="setSegment('products')">{{ __('bikube.delivery.nav_products') }}</a>
-                <a href="#popular-products" @click.prevent="setSegment('bulky')">{{ __('bikube.delivery.nav_bulky') }}</a>
-                <a href="#delivery-support">{{ __('bikube.delivery.nav_support') }}</a>
+                <a href="#popular-products" @click.prevent="setSegment('products')">{{ $deliveryT('nav_products') }}</a>
+                <a href="#popular-products" @click.prevent="setSegment('bulky')">{{ $deliveryT('nav_bulky') }}</a>
+                <a href="#delivery-support">{{ $deliveryT('nav_support') }}</a>
             </nav>
             <div class="delivery-nav__actions">
-                <form method="POST" action="{{ route('locale.update') }}" class="delivery-locale" aria-label="{{ __('bikube.delivery.locale_label') }}">
+                <form method="POST" action="{{ route('locale.update') }}" class="delivery-locale" aria-label="{{ $deliveryT('locale_label') }}">
                     @csrf
                     @foreach(['nb' => 'NO', 'en' => 'EN', 'uk' => 'UA', 'ru' => 'RU'] as $loc => $lbl)
                         <button type="submit" name="locale" value="{{ $loc }}"
@@ -535,17 +555,17 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
                     @endforeach
                 </form>
                 @auth
-                    <a class="delivery-btn delivery-btn--ghost" href="{{ route('account.dashboard') }}">{{ __('bikube.delivery.nav_account') }}</a>
+                    <a class="delivery-btn delivery-btn--ghost" href="{{ route('account.dashboard') }}">{{ $deliveryT('nav_account') }}</a>
                 @else
-                    <a class="delivery-btn delivery-btn--ghost" href="{{ route('login') }}">{{ __('bikube.delivery.nav_login') }}</a>
+                    <a class="delivery-btn delivery-btn--ghost" href="{{ route('login') }}">{{ $deliveryT('nav_login') }}</a>
                 @endauth
-                <a class="delivery-btn delivery-btn--primary" href="{{ route('public.workers.apply') }}">{{ __('bikube.delivery.nav_become_driver') }}</a>
+                <a class="delivery-btn delivery-btn--primary" href="{{ route('public.workers.apply') }}">{{ $deliveryT('nav_become_driver') }}</a>
             </div>
         </header>
 
         <div class="delivery-hero__copy">
             <p class="delivery-eyebrow" x-text="currentSlide.eyebrow || activeSegmentData.eyebrow"></p>
-            <h1>{{ __('bikube.delivery.hero_title_line1') }}<br>{{ __('bikube.delivery.hero_title_line2') }}</h1>
+            <h1>{{ $deliveryT('hero_title_line1') }}<br>{{ $deliveryT('hero_title_line2') }}</h1>
             <p class="delivery-lead">Groceries from local stores and bulky delivery requests for Narvik/Ballangen. Restaurant meals are not open in BiKuBe V1.</p>
             <ul class="delivery-hero-benefits">
                 <li>Real grocery catalog</li>
@@ -554,9 +574,9 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
             </ul>
             <div class="delivery-cta-row">
                 <button type="button" class="delivery-btn delivery-btn--primary delivery-btn--large"
-                    @click="goToOrder('delivery-groceries')">{{ __('bikube.delivery.cta_order') }}</button>
+                    @click="goToOrder('delivery-groceries')">{{ $deliveryT('cta_order') }}</button>
                 <a class="delivery-btn delivery-btn--soft delivery-btn--large"
-                    href="#popular-products">{{ __('bikube.delivery.cta_browse') }}</a>
+                    href="#popular-products">{{ $deliveryT('cta_browse') }}</a>
             </div>
         </div>
 
@@ -612,7 +632,7 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
         <section id="popular-products" class="delivery-section reveal is-visible">
             <div class="delivery-heading">
                 <div>
-                    <h2 x-text="activeSegment === 'bulky' ? '{{ __('bikube.delivery.section_popular_bulky') }}' : '{{ __('bikube.delivery.section_popular_products') }}'"></h2>
+                    <h2 x-text="activeSegment === 'bulky' ? '{{ $deliveryT('section_popular_bulky') }}' : '{{ $deliveryT('section_popular_products') }}'"></h2>
                     <p x-text="activeSegmentData.description"></p>
                 </div>
                 <div class="delivery-tabs">
@@ -783,11 +803,11 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
         <section id="stores-and-partners" class="delivery-section reveal is-visible">
             <div class="delivery-heading">
                 <div>
-                    <h2>{{ __('bikube.delivery.section_stores') }}</h2>
-                    <p x-text="activeSegment === 'bulky' ? '{{ __('bikube.delivery.stores_desc_bulky') }}' : '{{ __('bikube.delivery.stores_desc_products') }}'"></p>
+                    <h2>{{ $deliveryT('section_stores') }}</h2>
+                    <p x-text="activeSegment === 'bulky' ? '{{ $deliveryT('stores_desc_bulky') }}' : '{{ $deliveryT('stores_desc_products') }}'"></p>
                 </div>
                 <button type="button" class="delivery-btn delivery-btn--soft"
-                    @click="goToOrder(resolveScenario(activeSegment))">{{ __('bikube.delivery.stores_open_btn') }}</button>
+                    @click="goToOrder(resolveScenario(activeSegment))">{{ $deliveryT('stores_open_btn') }}</button>
             </div>
             <div class="delivery-stores-marquee">
                 <div class="delivery-stores-track">
@@ -837,36 +857,36 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
 
             </div>
             <div>
-                <h4>{{ __('bikube.delivery.footer_services') }}</h4>
-                <a href="#" @click.prevent="setSegment('products')">{{ __('bikube.delivery.nav_products') }}</a>
-                <a href="#" @click.prevent="setSegment('bulky')">{{ __('bikube.delivery.nav_bulky') }}</a>
+                <h4>{{ $deliveryT('footer_services') }}</h4>
+                <a href="#" @click.prevent="setSegment('products')">{{ $deliveryT('nav_products') }}</a>
+                <a href="#" @click.prevent="setSegment('bulky')">{{ $deliveryT('nav_bulky') }}</a>
             </div>
             <div>
-                <h4>{{ __('bikube.delivery.footer_customers') }}</h4>
-                <a href="{{ route('account.dashboard') }}">{{ __('bikube.delivery.footer_my_account') }}</a>
-                <a href="{{ route('account.orders.index') }}">{{ __('bikube.delivery.footer_my_orders') }}</a>
-                <a href="{{ route('account.support.index') }}">{{ __('bikube.delivery.footer_support_link') }}</a>
+                <h4>{{ $deliveryT('footer_customers') }}</h4>
+                <a href="{{ route('account.dashboard') }}">{{ $deliveryT('footer_my_account') }}</a>
+                <a href="{{ url('/account/orders') }}">{{ $deliveryT('footer_my_orders') }}</a>
+                <a href="{{ url('/account/support') }}">{{ $deliveryT('footer_support_link') }}</a>
             </div>
             <div>
-                <h4>{{ __('bikube.delivery.footer_become_driver') }}</h4>
-                <a href="{{ route('public.workers.apply') }}">{{ __('bikube.delivery.footer_apply') }}</a>
-                <a href="{{ route('worker.dashboard') }}">{{ __('bikube.delivery.footer_worker_portal') }}</a>
+                <h4>{{ $deliveryT('footer_become_driver') }}</h4>
+                <a href="{{ route('public.workers.apply') }}">{{ $deliveryT('footer_apply') }}</a>
+                <a href="{{ route('worker.dashboard') }}">{{ $deliveryT('footer_worker_portal') }}</a>
             </div>
             <div>
-                <h4>{{ __('bikube.delivery.footer_support_title') }}</h4>
-                <p>{{ __('bikube.delivery.footer_support_desc') }}</p>
+                <h4>{{ $deliveryT('footer_support_title') }}</h4>
+                <p>{{ $deliveryT('footer_support_desc') }}</p>
                 <a href="mailto:support@bikube.no">support@bikube.no</a>
             </div>
             <div class="delivery-footer__bottom">
-                <span>© {{ date('Y') }} {{ __('bikube.delivery.footer_copyright') }}</span>
+                <span>© {{ date('Y') }} {{ $deliveryT('footer_copyright') }}</span>
                 <span>Vilkår · Personvern · Driftstatus</span>
             </div>
         </footer>
     </main>
 
     {{-- ── FAB CART ── --}}
-    <button type="button" class="delivery-fab-cart" @click="openCartDrawer()" aria-label="{{ __('bikube.delivery.cart_title') }}">
-        <span>{{ __('bikube.delivery.cart_title') }}</span>
+    <button type="button" class="delivery-fab-cart" @click="openCartDrawer()" aria-label="{{ $deliveryT('cart_title') }}">
+        <span>{{ $deliveryT('cart_title') }}</span>
         <span x-text="cartCount"></span>
     </button>
 
@@ -876,12 +896,12 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
     </template>
     <aside class="delivery-drawer" x-show="isCartDrawerOpen" x-transition.opacity.duration.180ms>
         <header class="delivery-drawer__head">
-            <h3>{{ __('bikube.delivery.cart_title') }} <span x-text="`(${cartCount})`"></span></h3>
+            <h3>{{ $deliveryT('cart_title') }} <span x-text="`(${cartCount})`"></span></h3>
             <button type="button" class="delivery-drawer__close" @click="closeCartDrawer()">×</button>
         </header>
         <div class="delivery-drawer__body">
             <template x-if="cart.length === 0">
-                <div class="delivery-drawer__empty">{{ __('bikube.delivery.cart_empty') }}</div>
+                <div class="delivery-drawer__empty">{{ $deliveryT('cart_empty') }}</div>
             </template>
             <div class="delivery-cart-list" x-show="cart.length > 0">
                 <template x-for="item in cart" :key="item.cartKey">
@@ -896,7 +916,7 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
                                 <button type="button" @click="changeQty(item.cartKey, 1)">+</button>
                             </div>
                         </div>
-                        <button type="button" class="remove-btn" @click="removeItem(item.cartKey)">{{ __('bikube.delivery.cart_remove') }}</button>
+                        <button type="button" class="remove-btn" @click="removeItem(item.cartKey)">{{ $deliveryT('cart_remove') }}</button>
                     </article>
                 </template>
             </div>
@@ -909,10 +929,10 @@ $page['default_segment'] = array_key_exists($page['default_segment'] ?? '', $pag
                     <div style="display:flex;justify-content:space-between;color:#94a3b8"><span>Levering</span><span x-text="formatNok(cartDeliveryFee)"></span></div>
                     <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(148,163,184,.2);padding-top:8px;font-size:15px"><span>Total reservasjon</span><strong style="color:#bef264" x-text="formatNok(cartTotal)"></strong></div>
                 </div>
-                <p style="font-size:13px;color:#94a3b8;margin:0 0 8px">{{ __('bikube.delivery.cart_note') }}</p>
+                <p style="font-size:13px;color:#94a3b8;margin:0 0 8px">{{ $deliveryT('cart_note') }}</p>
                 <p x-show="checkoutError" x-text="checkoutError" style="font-size:13px;color:#f87171;font-weight:700;margin:0 0 8px"></p>
                 <div class="delivery-cart-actions">
-                    <button type="button" class="clear-btn" @click="clearCart()">{{ __('bikube.delivery.cart_clear') }}</button>
+                    <button type="button" class="clear-btn" @click="clearCart()">{{ $deliveryT('cart_clear') }}</button>
                     <button type="button" class="checkout-btn"
                             @click="submitCheckout()"
                             x-bind:disabled="isCheckoutLoading"
