@@ -26,9 +26,13 @@ class ApiKey extends Model
         'revoked_at',
         // Provider-managed credential fields
         'provider',
+        'credential_type',
         'environment',
         'encrypted_secret',
         'secret_masked',
+        'public_id',
+        'purpose',
+        'metadata',
         'base_url',
         'cache_ttl',
         'rotated_at',
@@ -54,6 +58,7 @@ class ApiKey extends Model
             'rotated_at' => 'datetime',
             'last_health_at' => 'datetime',
             'cache_ttl' => 'integer',
+            'metadata' => 'array',
         ];
     }
 

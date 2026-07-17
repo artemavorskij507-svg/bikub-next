@@ -86,7 +86,8 @@ class ManualQuotePaymentService
         $payment = $order->paymentRecords()->where('provider', 'stripe')->where('provider_reference', $paymentIntentId)->latest('id')->first();
         if (! $payment) throw ValidationException::withMessages(['payment' => 'Card reservation record was not found for this order.']);
         if (! $this->stripeIsTestMode()) throw ValidationException::withMessages(['payment' => 'Stripe verification is blocked because Stripe keys are not test-mode keys.']);
-        $response = Http::withBasicAuth((string) config('services.stripe.secret'), '')->get('https://api.stripe.com/v1/payment_intents/'.$paymentIntentId);
+        $stripeSecret = (app(\App\Services\Providers\ProviderCredentialResolver::class)->resolveSecret('stripe', 'services.stripe.secret', 'stripe_secret') ?? config('services.stripe.secret'));
+        $response = Http::withBasicAuth((string) $stripeSecret, '')->get('https://api.stripe.com/v1/payment_intents/'.$paymentIntentId);
         $body = $response->json();
         if (! $response->successful()) throw ValidationException::withMessages(['payment' => data_get($body, 'error.message', 'Card reservation verification failed.')]);
         $status = (string) data_get($body, 'status'); $captureMethod = (string) data_get($body, 'capture_method'); $amountCapturable = (int) data_get($body, 'amount_capturable', 0);
@@ -104,7 +105,8 @@ class ManualQuotePaymentService
 
     public function stripeIsTestMode(): bool
     {
-        $secret = (string) config('services.stripe.secret'); $key = (string) config('services.stripe.key');
+        $resolver = app(\App\Services\Providers\ProviderCredentialResolver::class);
+        $secret = (string) ($resolver->resolveSecret('stripe', 'services.stripe.secret', 'stripe_secret') ?? config('services.stripe.secret')); $key = (string) ($resolver->resolvePublic('stripe', 'services.stripe.key', 'stripe_secret') ?? config('services.stripe.key'));
         return (str_starts_with($secret, 'sk_test_') || str_starts_with($secret, 'rk_test_')) && str_starts_with($key, 'pk_test_');
     }
 }

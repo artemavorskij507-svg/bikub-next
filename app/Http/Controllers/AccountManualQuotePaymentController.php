@@ -26,7 +26,7 @@ class AccountManualQuotePaymentController extends Controller
             'latestPayment' => $order->paymentRecords()->where('provider', 'stripe')->latest('id')->first(),
             'stripeIsTestMode' => $isTestMode,
             'isUatOrder' => $isUatOrder,
-            'stripePublishableKey' => config('services.stripe.key'),
+            'stripePublishableKey' => app(\App\Services\Providers\ProviderCredentialResolver::class)->resolvePublic('stripe', 'services.stripe.key', 'stripe_secret') ?? config('services.stripe.key'),
         ]);
     }
 

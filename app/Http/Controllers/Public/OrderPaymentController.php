@@ -32,7 +32,7 @@ class OrderPaymentController
         }
 
         $clientSecret = $request->query('cs') ?: ($payment->metadata['stripe_client_secret'] ?? null);
-        $stripePublishableKey = config('services.stripe.key');
+        $stripePublishableKey = app(\App\Services\Providers\ProviderCredentialResolver::class)->resolvePublic('stripe', 'services.stripe.key', 'stripe_secret') ?? config('services.stripe.key');
 
         $meta = $order->metadata ?? [];
         $summary = [
@@ -205,7 +205,7 @@ class OrderPaymentController
         $stripeCaptureMethod = null;
 
         try {
-            $secret = config('services.stripe.secret') ?: env('STRIPE_SECRET');
+            $secret = app(\App\Services\Providers\ProviderCredentialResolver::class)->resolveSecret('stripe', 'services.stripe.secret', 'stripe_secret') ?? config('services.stripe.secret') ?: env('STRIPE_SECRET');
             if ($secret) {
                 $ch = curl_init('https://api.stripe.com/v1/payment_intents/' . rawurlencode($intentId));
                 curl_setopt_array($ch, [

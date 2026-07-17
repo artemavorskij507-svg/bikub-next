@@ -82,8 +82,12 @@ class StripePaymentProvider implements PaymentProviderInterface
 
     public function parseWebhook(array $payload, array $headers = []): PaymentWebhookResult
     {
-        // Signature verification: requires STRIPE_WEBHOOK_SECRET in .env
-        $secret = config('services.stripe.webhook_secret');
+        // Signature verification: Stripe webhook secret from Admin module, then env fallback.
+        $resolver = app(\App\Services\Providers\ProviderCredentialResolver::class);
+        $bundle = $resolver->resolveSecrets('stripe', 'services.stripe.secret', 'stripe_secret');
+        $secret = (is_array($bundle) ? ($bundle['webhook_secret'] ?? null) : null)
+            ?? config('services.stripe.webhook_secret')
+            ?? env('STRIPE_WEBHOOK_SECRET');
         $sigHeader = $headers['stripe-signature'] ?? $headers['Stripe-Signature'] ?? null;
 
         if ($secret && $sigHeader) {

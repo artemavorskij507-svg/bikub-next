@@ -13,7 +13,8 @@ use Throwable;
  * Resolves a provider credential from the most authoritative source available:
  *
  *   1. Active encrypted provider credential stored in the Admin API Keys module.
- *   2. Environment fallback (e.g. KASSAL_API_KEY) when no active admin credential.
+ *   2. Environment fallback (e.g. KASSAL_API_KEY, STRIPE_SECRET, MAIL_PASSWORD)
+ *      when no active admin credential exists for that provider/type.
  *   3. Unavailable state when neither is present.
  *
  * Safety guarantees:
@@ -21,6 +22,9 @@ use Throwable;
  *   - The plaintext secret is NEVER logged and NEVER cached in the public cache.
  *   - Database unavailability degrades gracefully to the env fallback / unavailable.
  *   - Only readiness metadata is ever exposed (via ProviderCredential).
+ *   - Supports multiple credential types per provider (e.g. Stripe secret bundle
+ *     + publishable key). Multi-secret values are stored as an encrypted JSON
+ *     bundle inside `encrypted_secret`.
  */
 class ProviderCredentialResolver
 {
@@ -29,100 +33,150 @@ class ProviderCredentialResolver
     }
 
     /**
-     * Resolve a provider credential without throwing on DB errors.
-     *
-     * @param  string  $provider    Stable provider identifier, e.g. 'kassal'.
-     * @param  string  $envKey      Config key holding the env fallback, e.g. 'services.kassal.api_key'.
-     * @param  string|null  $envBaseUrl  Config key for optional base URL fallback.
-     * @param  int|null  $envCacheTtl     Config key for optional cache TTL fallback.
+     * @param  string  $provider        Stable provider identifier, e.g. 'kassal'.
+     * @param  string  $envSecretKey    Config key for the env secret fallback.
+     * @param  string|null  $envBaseUrl     Optional base-URL fallback config key.
+     * @param  string|null  $envCacheTtl    Optional cache-TTL fallback config key.
+     * @param  string|null  $envPublicKey   Optional public-id fallback config key.
+     * @param  string|null  $credentialType Optional type filter (e.g. 'stripe_secret').
      */
     public function resolve(
         string $provider,
-        string $envKey,
+        string $envSecretKey,
         ?string $envBaseUrl = null,
-        ?string $envCacheTtl = null
+        ?string $envCacheTtl = null,
+        ?string $envPublicKey = null,
+        ?string $credentialType = null
     ): ProviderCredential {
-        // 1) Active admin-backed credential
-        $admin = $this->resolveFromAdmin($provider);
+        $admin = $this->resolveFromAdmin($provider, $credentialType);
         if ($admin !== null && $admin->available) {
             return $admin;
         }
 
-        // 2) Environment fallback
-        $envSecret = config($envKey);
+        $envSecret = config($envSecretKey);
         if (filled($envSecret)) {
             return new ProviderCredential(
                 available: true,
                 source: 'environment',
                 provider: $provider,
+                credentialType: $credentialType,
                 environment: 'production',
                 baseUrl: $envBaseUrl ? config($envBaseUrl) : null,
                 cacheTtl: $envCacheTtl ? (int) config($envCacheTtl) : null,
                 maskedValue: $this->mask($envSecret),
+                publicId: $envPublicKey ? config($envPublicKey) : null,
             );
         }
 
-        // 3) Unavailable
-        return new ProviderCredential(available: false, provider: $provider);
+        return new ProviderCredential(available: false, provider: $provider, credentialType: $credentialType);
     }
 
     /**
-     * Returns the decrypted secret ONLY for server-side use. Never call this
-     * from a controller/response path. Returns null if not resolvable.
+     * Returns the decrypted secret (string) for server-side use. For multi-secret
+     * bundles use resolveSecrets(). Never call from a response path. Null if absent.
      */
-    public function resolveSecret(
-        string $provider,
-        string $envKey
-    ): ?string {
+    public function resolveSecret(string $provider, string $envSecretKey, ?string $credentialType = null): ?string
+    {
+        $bundle = $this->resolveSecrets($provider, $envSecretKey, $credentialType);
+        if ($bundle === null) {
+            return null;
+        }
+        if (is_string($bundle)) {
+            return $bundle;
+        }
+        // Single-secret bundle: return the 'secret' member if present, else first value.
+        return $bundle['secret'] ?? reset($bundle) ?: null;
+    }
+
+    /**
+     * Returns the resolved secret material: a string for single-secret providers,
+     * or an associative array for multi-secret bundles. Never call from a response path.
+     */
+    public function resolveSecrets(string $provider, string $envSecretKey, ?string $credentialType = null): string|array|null
+    {
         try {
-            $record = ApiKey::query()
-                ->where('provider', $provider)
-                ->where('environment', 'production')
-                ->whereNull('revoked_at')
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->latest('id')
-                ->first();
+            $record = $this->activeRecord($provider, $credentialType);
         } catch (Throwable $e) {
-            // DB unavailable — fall back to env without logging the secret.
             Log::warning('ProviderCredentialResolver: admin store unreachable, using env fallback.', [
                 'provider' => $provider,
                 'error' => $e->getMessage(),
             ]);
-            $env = config($envKey);
-            return filled($env) ? $env : null;
+            return $this->envSecretValue($envSecretKey);
         }
 
         if ($record && filled($record->encrypted_secret)) {
             try {
-                return Crypt::decryptString($record->encrypted_secret);
+                $decrypted = Crypt::decryptString($record->encrypted_secret);
             } catch (DecryptException $e) {
-                Log::warning('ProviderCredentialResolver: stored secret undecryptable.', [
+                Log::warning('ProviderCredentialResolver: stored secret undecryptable, falling back to env.', [
                     'provider' => $provider,
                     'id' => $record->id,
                 ]);
-                return null;
+                return $this->envSecretValue($envSecretKey);
             }
+            // A multi-secret bundle is stored as JSON; single secrets are plain strings.
+            $decoded = json_decode($decrypted, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                return $decoded;
+            }
+            return $decrypted;
         }
 
-        // No active admin credential — fall back to environment (may be empty).
-        $env = config($envKey);
+        return $this->envSecretValue($envSecretKey);
+    }
+
+    /**
+     * Returns the public (non-secret) identifier: publishable key, merchant serial,
+     * sender ID, Twilio SID, etc. Falls back to env config key when no admin record.
+     */
+    public function resolvePublic(string $provider, string $envPublicKey, ?string $credentialType = null): ?string
+    {
+        try {
+            $record = $this->activeRecord($provider, $credentialType);
+        } catch (Throwable $e) {
+            return config($envPublicKey);
+        }
+        if ($record && filled($record->public_id)) {
+            return $record->public_id;
+        }
+        return config($envPublicKey);
+    }
+
+    public function resolveMetadata(string $provider, ?string $credentialType = null): ?array
+    {
+        try {
+            $record = $this->activeRecord($provider, $credentialType);
+        } catch (Throwable $e) {
+            return null;
+        }
+        return $record?->metadata;
+    }
+
+    private function envSecretValue(string $envSecretKey): ?string
+    {
+        $env = config($envSecretKey);
         return filled($env) ? $env : null;
     }
 
-    private function resolveFromAdmin(string $provider): ?ProviderCredential
+    private function activeRecord(string $provider, ?string $credentialType): ?ApiKey
+    {
+        $q = ApiKey::query()
+            ->where('provider', $provider)
+            ->where('environment', 'production')
+            ->whereNull('revoked_at')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            });
+        if ($credentialType) {
+            $q->where('credential_type', $credentialType);
+        }
+        return $q->latest('id')->first();
+    }
+
+    private function resolveFromAdmin(string $provider, ?string $credentialType): ?ProviderCredential
     {
         try {
-            $record = ApiKey::query()
-                ->where('provider', $provider)
-                ->where('environment', 'production')
-                ->whereNull('revoked_at')
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->latest('id')
-                ->first();
+            $record = $this->activeRecord($provider, $credentialType);
         } catch (Throwable $e) {
             Log::warning('ProviderCredentialResolver: admin store unreachable.', [
                 'provider' => $provider,
@@ -135,7 +189,6 @@ class ProviderCredentialResolver
             return null;
         }
 
-        // Validate we can actually decrypt before claiming available.
         try {
             Crypt::decryptString($record->encrypted_secret);
         } catch (DecryptException $e) {
@@ -143,8 +196,11 @@ class ProviderCredentialResolver
                 available: false,
                 source: 'admin',
                 provider: $provider,
+                credentialType: $record->credential_type,
                 environment: $record->environment,
                 maskedValue: $record->secret_masked,
+                publicId: $record->public_id,
+                metadata: $record->metadata,
                 isActive: false,
                 lastHealthStatus: $record->last_health_status,
                 lastHealthAt: $record->last_health_at?->toDateTimeString(),
@@ -156,10 +212,13 @@ class ProviderCredentialResolver
             available: true,
             source: 'admin',
             provider: $provider,
+            credentialType: $record->credential_type,
             environment: $record->environment,
             baseUrl: $record->base_url,
             cacheTtl: $record->cache_ttl,
             maskedValue: $record->secret_masked,
+            publicId: $record->public_id,
+            metadata: $record->metadata,
             isActive: $this->apiKeys->isActive($record),
             lastHealthStatus: $record->last_health_status,
             lastHealthAt: $record->last_health_at?->toDateTimeString(),

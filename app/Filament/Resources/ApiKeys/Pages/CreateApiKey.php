@@ -14,14 +14,36 @@ class CreateApiKey extends CreateRecord
 
     protected function handleRecordCreation(array $data): ApiKey
     {
+        $apiKeys = app(ApiKeyService::class);
+
+        // Provider-managed credential path: store encrypted at rest.
+        if (filled($data['provider'] ?? null) && filled($data['secret_plain'] ?? null)) {
+            $result = $apiKeys->storeProviderCredential(
+                provider: $data['provider'],
+                environment: $data['environment'] ?? 'production',
+                secret: $data['secret_plain'],
+                name: $data['name'],
+                baseUrl: $data['base_url'] ?? null,
+                cacheTtl: isset($data['cache_ttl']) ? (int) $data['cache_ttl'] : null,
+                credentialType: $data['credential_type'] ?? 'secret',
+                publicId: $data['public_id'] ?? null,
+                purpose: $data['purpose'] ?? null,
+            );
+
+            $this->plaintextKey = $result['masked'];
+
+            return ApiKey::findOrFail($result['id']);
+        }
+
+        // Standard API key path.
         $expiresAt = $data['expires_at'] ?? null;
         $expiresInDays = $expiresAt
-            ? now()->diffInDays($expiresAt, false) > 0
+            ? (now()->diffInDays($expiresAt, false) > 0
                 ? (int) ceil(now()->diffInDays($expiresAt, false))
-                : null
+                : null)
             : null;
 
-        $result = app(ApiKeyService::class)->generate(
+        $result = $apiKeys->generate(
             $data['owner_type'],
             $data['owner_id'] !== null && $data['owner_id'] !== '' ? (int) $data['owner_id'] : null,
             $data['name'],

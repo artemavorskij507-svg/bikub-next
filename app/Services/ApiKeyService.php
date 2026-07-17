@@ -13,25 +13,36 @@ class ApiKeyService
      * Store a managed provider credential (e.g. Kassal) encrypted at rest.
      * The plaintext $secret is returned once (masked on screen) and never stored.
      *
+     * @param string|array $secret
      * @return array{id: int, masked: string, credential: ApiKey}
      */
     public function storeProviderCredential(
         string $provider,
         string $environment,
-        string $secret,
+        string|array $secret,
         ?string $name = null,
         ?string $baseUrl = null,
         ?int $cacheTtl = null,
+        ?string $credentialType = null,
+        ?string $publicId = null,
+        ?string $purpose = null,
+        ?array $metadata = null,
     ): array {
-        $masked = $this->maskSecret($secret);
+        $plaintext = is_array($secret) ? json_encode($secret, JSON_UNESCAPED_UNICODE) : $secret;
+        $display = is_array($secret) ? ($secret['secret'] ?? reset($secret) ?: '') : $secret;
+        $masked = $this->maskSecret((string) $display);
 
         $credential = ApiKey::create([
             'owner_type' => 'service',
             'owner_id' => null,
             'name' => $name ?: ucfirst($provider).' credential',
             'provider' => $provider,
+            'credential_type' => $credentialType ?: 'secret',
+            'public_id' => $publicId,
+            'purpose' => $purpose,
+            'metadata' => $metadata,
             'environment' => $environment,
-            'encrypted_secret' => Crypt::encryptString($secret),
+            'encrypted_secret' => Crypt::encryptString($plaintext),
             'secret_masked' => $masked,
             'base_url' => $baseUrl,
             'cache_ttl' => $cacheTtl,
@@ -134,6 +145,10 @@ class ApiKeyService
                 'owner_id' => $oldKey->owner_id,
                 'name' => $oldKey->name.' (rotated)',
                 'provider' => $provider,
+                'credential_type' => $oldKey->credential_type,
+                'public_id' => $oldKey->public_id,
+                'purpose' => $oldKey->purpose,
+                'metadata' => $oldKey->metadata,
                 'environment' => $environment,
                 'encrypted_secret' => $encryptedSecret,
                 'secret_masked' => $secretMasked,

@@ -96,10 +96,26 @@ class ApiKeyResource extends Resource
                         ->label('Provider')
                         ->options([
                             '' => '— (API key)',
-                            'kassal' => 'Kassal',
+                            'kassal' => 'Kassal (catalog)',
+                            'email' => 'Email (SMTP)',
+                            'twilio' => 'Twilio (SMS)',
+                            'stripe' => 'Stripe (payments)',
                         ])
                         ->helperText('Leave empty for a standard API key. Choose a provider to store an encrypted provider secret.')
                         ->disabled(fn (?ApiKey $record) => $record !== null),
+
+                    Select::make('credential_type')
+                        ->label('Credential type')
+                        ->options([
+                            'secret' => 'Secret',
+                            'kassal' => 'Kassal key',
+                            'email_smtp' => 'SMTP password',
+                            'sms_twilio' => 'Twilio token',
+                            'stripe_secret' => 'Stripe secret bundle',
+                        ])
+                        ->default('secret')
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider')))
+                        ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
 
                     Select::make('environment')
                         ->label('Provider environment')
@@ -115,7 +131,7 @@ class ApiKeyResource extends Resource
                         ->label('Provider secret (entered once)')
                         ->password()
                         ->revealable(false)
-                        ->helperText('Stored encrypted at rest. Never shown again after save.')
+                        ->helperText('Stored encrypted at rest. Never shown again after save. Leave blank to keep existing value when editing.')
                         ->visible(fn (?ApiKey $record) => $record === null)
                         ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
 
@@ -124,6 +140,14 @@ class ApiKeyResource extends Resource
                         ->disabled()
                         ->visible(fn (?ApiKey $record) => $record !== null)
                         ->dehydrate(false),
+
+                    TextInput::make('public_id')
+                        ->label('Public ID / Sender ID / SID (non-secret)')
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
+
+                    TextInput::make('purpose')
+                        ->label('Purpose')
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
 
                     TextInput::make('base_url')
                         ->label('Base URL')
@@ -140,6 +164,10 @@ class ApiKeyResource extends Resource
                     TextInput::make('source_display')
                         ->label('Credential source')
                         ->disabled()
+                        ->getStateUsing(fn (?ApiKey $record) => $record && $record->provider
+                            ? (app(\App\Services\Providers\ProviderCredentialResolver::class)
+                                ->resolve($record->provider, 'services.kassal.api_key', null, null, null, $record->credential_type)->source ?? 'admin')
+                            : '—')
                         ->visible(fn (?ApiKey $record) => $record !== null)
                         ->dehydrate(false),
                 ])
@@ -201,12 +229,32 @@ class ApiKeyResource extends Resource
                     })
                     ->sortable(),
 
+                TextColumn::make('credential_type')
+                    ->label('Type')
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('public_id')
+                    ->label('Public ID')
+                    ->fontFamily('mono')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('provider_source')
                     ->label('Source')
-                    ->getStateUsing(fn (ApiKey $record) => $record->provider
-                        ? (app(\App\Services\Providers\ProviderCredentialResolver::class)
-                            ->resolve($record->provider, 'services.kassal.api_key')->source ?? 'admin')
-                        : '—')
+                    ->getStateUsing(function (ApiKey $record) {
+                        if (!$record->provider) {
+                            return '—';
+                        }
+                        $envKey = match ($record->provider) {
+                            'kassal' => 'services.kassal.api_key',
+                            'email' => 'mail.mailers.smtp.password',
+                            'twilio' => 'services.twilio.token',
+                            'stripe' => 'services.stripe.secret',
+                            default => 'services.kassal.api_key',
+                        };
+                        return app(\App\Services\Providers\ProviderCredentialResolver::class)
+                            ->resolve($record->provider, $envKey, null, null, null, $record->credential_type)->source ?? 'admin';
+                    })
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
                         'admin' => 'info',

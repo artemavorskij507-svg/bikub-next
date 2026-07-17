@@ -9,6 +9,7 @@ use App\Listeners\AttachReferralOnRegistration;
 use App\Listeners\LogNotificationDelivery;
 use App\Services\Finance\DisabledPaymentProvider;
 use App\Services\Providers\ProviderCredentialResolver;
+use App\Services\Messaging\MailCredentialBootstrapper;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PaymentProviderInterface::class, DisabledPaymentProvider::class);
         $this->app->singleton(PasskeyLoginResponse::class, CustomerPasskeyLoginResponse::class);
         $this->app->singleton(ProviderCredentialResolver::class, ProviderCredentialResolver::class);
+        $this->app->singleton(MailCredentialBootstrapper::class, MailCredentialBootstrapper::class);
     }
 
     /**
@@ -48,5 +50,12 @@ class AppServiceProvider extends ServiceProvider
             fn (SupportMessage $message) => app(DispatchCustomerTransactionalMessage::class)->supportReply($message),
         );
 
+        // Wire the SMTP credential from the Admin module (env fallback preserved).
+        // Guarded: resolution failure must never break application boot.
+        try {
+            app(MailCredentialBootstrapper::class)->bootstrap();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

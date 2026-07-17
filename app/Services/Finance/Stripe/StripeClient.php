@@ -2,6 +2,7 @@
 namespace App\Services\Finance\Stripe;
 
 use App\Data\Payments\PaymentProviderResult;
+use App\Services\Providers\ProviderCredentialResolver;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -9,9 +10,18 @@ class StripeClient
 {
     private string $baseUrl = 'https://api.stripe.com/v1';
 
+    public function __construct(private readonly ProviderCredentialResolver $resolver)
+    {
+    }
+
+    /**
+     * Secret API key, resolved from Admin module then env fallback.
+     * Never logged; never returned to a response path.
+     */
     private function secret(): ?string
     {
-        return config('services.stripe.secret');
+        return $this->resolver->resolveSecret('stripe', 'services.stripe.secret', 'stripe_secret')
+            ?? config('services.stripe.secret');
     }
 
     public function isReady(): bool
