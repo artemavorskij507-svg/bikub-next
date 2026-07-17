@@ -46,9 +46,10 @@ class ProviderCredentialResolver
         ?string $envBaseUrl = null,
         ?string $envCacheTtl = null,
         ?string $envPublicKey = null,
-        ?string $credentialType = null
+        ?string $credentialType = null,
+        ?string $environment = null
     ): ProviderCredential {
-        $admin = $this->resolveFromAdmin($provider, $credentialType);
+        $admin = $this->resolveFromAdmin($provider, $credentialType, $environment);
         if ($admin !== null && $admin->available) {
             return $admin;
         }
@@ -92,10 +93,10 @@ class ProviderCredentialResolver
      * Returns the resolved secret material: a string for single-secret providers,
      * or an associative array for multi-secret bundles. Never call from a response path.
      */
-    public function resolveSecrets(string $provider, string $envSecretKey, ?string $credentialType = null): string|array|null
+    public function resolveSecrets(string $provider, string $envSecretKey, ?string $credentialType = null, ?string $environment = null): string|array|null
     {
         try {
-            $record = $this->activeRecord($provider, $credentialType);
+            $record = $this->activeRecord($provider, $credentialType, $environment);
         } catch (Throwable $e) {
             Log::warning('ProviderCredentialResolver: admin store unreachable, using env fallback.', [
                 'provider' => $provider,
@@ -129,10 +130,10 @@ class ProviderCredentialResolver
      * Returns the public (non-secret) identifier: publishable key, merchant serial,
      * sender ID, Twilio SID, etc. Falls back to env config key when no admin record.
      */
-    public function resolvePublic(string $provider, string $envPublicKey, ?string $credentialType = null): ?string
+    public function resolvePublic(string $provider, string $envPublicKey, ?string $credentialType = null, ?string $environment = null): ?string
     {
         try {
-            $record = $this->activeRecord($provider, $credentialType);
+            $record = $this->activeRecord($provider, $credentialType, $environment);
         } catch (Throwable $e) {
             return config($envPublicKey);
         }
@@ -142,10 +143,10 @@ class ProviderCredentialResolver
         return config($envPublicKey);
     }
 
-    public function resolveMetadata(string $provider, ?string $credentialType = null): ?array
+    public function resolveMetadata(string $provider, ?string $credentialType = null, ?string $environment = null): ?array
     {
         try {
-            $record = $this->activeRecord($provider, $credentialType);
+            $record = $this->activeRecord($provider, $credentialType, $environment);
         } catch (Throwable $e) {
             return null;
         }
@@ -158,11 +159,10 @@ class ProviderCredentialResolver
         return filled($env) ? $env : null;
     }
 
-    private function activeRecord(string $provider, ?string $credentialType): ?ApiKey
+    private function activeRecord(string $provider, ?string $credentialType, ?string $environment = null): ?ApiKey
     {
         $q = ApiKey::query()
             ->where('provider', $provider)
-            ->where('environment', 'production')
             ->whereNull('revoked_at')
             ->where(function ($q) {
                 $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
@@ -170,13 +170,16 @@ class ProviderCredentialResolver
         if ($credentialType) {
             $q->where('credential_type', $credentialType);
         }
+        if ($environment !== null) {
+            $q->where('environment', $environment);
+        }
         return $q->latest('id')->first();
     }
 
-    private function resolveFromAdmin(string $provider, ?string $credentialType): ?ProviderCredential
+    private function resolveFromAdmin(string $provider, ?string $credentialType, ?string $environment = null): ?ProviderCredential
     {
         try {
-            $record = $this->activeRecord($provider, $credentialType);
+            $record = $this->activeRecord($provider, $credentialType, $environment);
         } catch (Throwable $e) {
             Log::warning('ProviderCredentialResolver: admin store unreachable.', [
                 'provider' => $provider,

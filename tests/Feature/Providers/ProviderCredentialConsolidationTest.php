@@ -298,15 +298,19 @@ class ProviderCredentialConsolidationTest extends TestCase
 
     public function test_env_separation(): void
     {
+        // A 'test' credential must resolve only for environment=test, not production.
         $this->makeCredential([
             'provider' => 'kassal',
             'environment' => 'test',
             'encrypted_secret' => Crypt::encryptString('test-env-secret'),
         ]);
         $r = app(ProviderCredentialResolver::class);
-        $meta = $r->resolve('kassal', 'services.kassal.api_key');
-        $this->assertEquals('environment', $meta->source);
-        $this->assertEquals('kassal-test-key-1234567890', $r->resolveSecret('kassal', 'services.kassal.api_key'));
+        $test = $r->resolve('kassal', 'services.kassal.api_key', null, null, null, null, 'test');
+        $prod = $r->resolve('kassal', 'services.kassal.api_key', null, null, null, null, 'production');
+        $this->assertNotNull($test, 'test credential resolves for environment=test');
+        $this->assertSame('admin', $test->source);
+        $this->assertNotSame('admin', $prod?->source, 'test credential must NOT resolve for environment=production');
+        $this->assertSame('test-env-secret', $r->resolveSecret('kassal', 'services.kassal.api_key', null, 'test'));
     }
 
     public function test_importer_dry_run_writes_zero_rows(): void
