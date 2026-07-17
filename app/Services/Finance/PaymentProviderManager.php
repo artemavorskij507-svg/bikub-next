@@ -26,8 +26,16 @@ class PaymentProviderManager
     public function status(): array
     {
         $s = $this->settings();
+        $provider = $this->provider();
+        $configured = $provider->isConfigured();
+
         return [
             'key'         => $s->payment_provider_key,
+            'environment' => $s->vipps_mobilepay_environment,
+            'configured'  => $configured,
+            'reason'      => $s->payment_provider_key === 'disabled'
+                ? 'Payment provider disabled by configuration.'
+                : ($configured ? 'Payment provider configured.' : 'Payment provider configuration is incomplete.'),
             'stripe'      => ['configured' => $this->stripe->isConfigured()],
             'vipps'       => ['configured' => $this->vipps->isConfigured()],
         ];
