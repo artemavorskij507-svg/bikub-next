@@ -8,6 +8,7 @@ use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
 use App\Listeners\AttachReferralOnRegistration;
 use App\Listeners\LogNotificationDelivery;
 use App\Services\Finance\DisabledPaymentProvider;
+use App\Services\Providers\ProviderCredentialResolver;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PaymentProviderInterface::class, DisabledPaymentProvider::class);
         $this->app->singleton(PasskeyLoginResponse::class, CustomerPasskeyLoginResponse::class);
+        $this->app->singleton(ProviderCredentialResolver::class, ProviderCredentialResolver::class);
     }
 
     /**

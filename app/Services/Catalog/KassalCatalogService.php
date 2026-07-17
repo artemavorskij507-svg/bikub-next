@@ -12,11 +12,32 @@ class KassalCatalogService
     private string $apiKey;
     private int    $cacheTtl;
 
-    public function __construct()
+    /**
+     * @param  \App\Services\Providers\ProviderCredentialResolver|null  $resolver
+     *   Optional for backward compatibility with `new KassalCatalogService()`.
+     *   When null it is resolved from the container. The resolver supplies the
+     *   active Admin-managed Kassal credential, falling back to the environment
+     *   KASSAL_API_KEY. The plaintext secret is used only here, server-side.
+     */
+    public function __construct(?\App\Services\Providers\ProviderCredentialResolver $resolver = null)
     {
-        $this->baseUrl  = config('services.kassal.base_url', 'https://kassal.app/api/v1');
-        $this->apiKey   = config('services.kassal.api_key', '');
-        $this->cacheTtl = (int) config('services.kassal.cache_ttl', 3600);
+        try {
+            $resolver = $resolver ?? app(\App\Services\Providers\ProviderCredentialResolver::class);
+            $secret = $resolver->resolveSecret('kassal', 'services.kassal.api_key');
+            $meta = $resolver->resolve('kassal', 'services.kassal.api_key', 'services.kassal.base_url', 'services.kassal.cache_ttl');
+
+            $this->apiKey   = $secret ?? config('services.kassal.api_key', '');
+            $this->baseUrl  = $meta->baseUrl ?? config('services.kassal.base_url', 'https://kassal.app/api/v1');
+            $this->cacheTtl = $meta->cacheTtl ?? (int) config('services.kassal.cache_ttl', 3600);
+        } catch (\Throwable $e) {
+            // Resolver / DB unavailable — degrade to env config only.
+            Log::warning('KassalCatalogService: credential resolver unavailable, using env config.', [
+                'error' => $e->getMessage(),
+            ]);
+            $this->baseUrl  = config('services.kassal.base_url', 'https://kassal.app/api/v1');
+            $this->apiKey   = config('services.kassal.api_key', '');
+            $this->cacheTtl = (int) config('services.kassal.cache_ttl', 3600);
+        }
     }
 
     public function isConfigured(): bool

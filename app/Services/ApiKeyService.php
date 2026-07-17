@@ -4,10 +4,60 @@ namespace App\Services;
 
 use App\Models\ApiKey;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 class ApiKeyService
 {
+    /**
+     * Store a managed provider credential (e.g. Kassal) encrypted at rest.
+     * The plaintext $secret is returned once (masked on screen) and never stored.
+     *
+     * @return array{id: int, masked: string, credential: ApiKey}
+     */
+    public function storeProviderCredential(
+        string $provider,
+        string $environment,
+        string $secret,
+        ?string $name = null,
+        ?string $baseUrl = null,
+        ?int $cacheTtl = null,
+    ): array {
+        $masked = $this->maskSecret($secret);
+
+        $credential = ApiKey::create([
+            'owner_type' => 'service',
+            'owner_id' => null,
+            'name' => $name ?: ucfirst($provider).' credential',
+            'provider' => $provider,
+            'environment' => $environment,
+            'encrypted_secret' => Crypt::encryptString($secret),
+            'secret_masked' => $masked,
+            'base_url' => $baseUrl,
+            'cache_ttl' => $cacheTtl,
+            'is_live' => $environment === 'production',
+            'scopes' => ['provider:' . $provider],
+        ]);
+
+        return [
+            'id' => $credential->id,
+            'masked' => $masked,
+            'credential' => $credential,
+        ];
+    }
+
+    /**
+     * Record a provider health-check result. Never stores the secret or any
+     * provider body — only status, timestamp and an optional short error.
+     */
+    public function recordHealth(ApiKey $credential, bool $ok, ?string $error = null): void
+    {
+        $credential->update([
+            'last_health_status' => $ok ? 'healthy' : 'unhealthy',
+            'last_health_at' => Carbon::now(),
+            'last_health_error' => $ok ? null : Str::limit((string) $error, 500),
+        ]);
+    }
     /**
      * Generate a new API key. Returns the plaintext key once — it is never
      * stored and cannot be retrieved again after this call returns.
@@ -64,7 +114,43 @@ class ApiKeyService
             ? (int) ceil(Carbon::now()->diffInDays($oldKey->expires_at, false))
             : null;
 
+        // Preserve provider-credential fields so a managed provider key keeps
+        // its provider/environment/encrypted secret/base url/cache ttl on rotate.
+        $provider = $oldKey->provider;
+        $environment = $oldKey->environment;
+        $encryptedSecret = $oldKey->encrypted_secret;
+        $secretMasked = $oldKey->secret_masked;
+        $baseUrl = $oldKey->base_url;
+        $cacheTtl = $oldKey->cache_ttl;
+
         $this->revoke($oldKey);
+
+        if ($provider && $encryptedSecret) {
+            // Provider credential: rotate in place with same secret material.
+            // (A true re-encryption with a new provider secret is a separate
+            //  replace action performed through the admin UI.)
+            $new = ApiKey::create([
+                'owner_type' => $oldKey->owner_type,
+                'owner_id' => $oldKey->owner_id,
+                'name' => $oldKey->name.' (rotated)',
+                'provider' => $provider,
+                'environment' => $environment,
+                'encrypted_secret' => $encryptedSecret,
+                'secret_masked' => $secretMasked,
+                'base_url' => $baseUrl,
+                'cache_ttl' => $cacheTtl,
+                'is_live' => $oldKey->is_live,
+                'scopes' => $newScopes ?? $oldKey->scopes ?? [],
+                'expires_at' => $remainingDays ? Carbon::now()->addDays($remainingDays) : $oldKey->expires_at,
+                'rotated_at' => Carbon::now(),
+            ]);
+
+            return [
+                'api_key' => $secretMasked, // provider secret is never re-revealed
+                'id' => $new->id,
+                'prefix' => $secretMasked,
+            ];
+        }
 
         return $this->generate(
             $oldKey->owner_type,
@@ -74,6 +160,15 @@ class ApiKeyService
             $remainingDays,
             $oldKey->is_live
         );
+    }
+
+    public function maskSecret(string $value): string
+    {
+        $len = strlen($value);
+        if ($len <= 8) {
+            return str_repeat('*', max(4, $len));
+        }
+        return substr($value, 0, 4).str_repeat('*', $len - 8).substr($value, -4);
     }
 
     public function validateKey(string $provided): ?ApiKey

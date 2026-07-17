@@ -19,6 +19,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -88,7 +89,63 @@ class ApiKeyResource extends Resource
                     DateTimePicker::make('expires_at')
                         ->label('Expires at')
                         ->helperText('Leave empty for no expiration.'),
-                ]),
+                Section::make('Provider credential')
+                ->columns(2)
+                ->schema([
+                    Select::make('provider')
+                        ->label('Provider')
+                        ->options([
+                            '' => '— (API key)',
+                            'kassal' => 'Kassal',
+                        ])
+                        ->helperText('Leave empty for a standard API key. Choose a provider to store an encrypted provider secret.')
+                        ->disabled(fn (?ApiKey $record) => $record !== null),
+
+                    Select::make('environment')
+                        ->label('Provider environment')
+                        ->options([
+                            'production' => 'Production',
+                            'test' => 'Test',
+                        ])
+                        ->default('production')
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider')))
+                        ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
+
+                    TextInput::make('secret_plain')
+                        ->label('Provider secret (entered once)')
+                        ->password()
+                        ->revealable(false)
+                        ->helperText('Stored encrypted at rest. Never shown again after save.')
+                        ->visible(fn (?ApiKey $record) => $record === null)
+                        ->required(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
+
+                    TextInput::make('secret_masked')
+                        ->label('Stored secret (masked)')
+                        ->disabled()
+                        ->visible(fn (?ApiKey $record) => $record !== null)
+                        ->dehydrate(false),
+
+                    TextInput::make('base_url')
+                        ->label('Base URL')
+                        ->url()
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider')))
+                        ->columnSpanFull(),
+
+                    TextInput::make('cache_ttl')
+                        ->label('Cache TTL (seconds)')
+                        ->numeric()
+                        ->default(3600)
+                        ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
+
+                    TextInput::make('source_display')
+                        ->label('Credential source')
+                        ->disabled()
+                        ->visible(fn (?ApiKey $record) => $record !== null)
+                        ->dehydrate(false),
+                ])
+                ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
+
+            ]),
         ]);
     }
 
@@ -107,6 +164,31 @@ class ApiKeyResource extends Resource
                     ->copyable()
                     ->fontFamily('mono'),
 
+                TextColumn::make('provider')
+                    ->label('Provider')
+                    ->badge()
+                    ->toggleable(),
+
+                TextColumn::make('secret_masked')
+                    ->label('Stored secret (masked)')
+                    ->fontFamily('mono')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('last_health_status')
+                    ->label('Health')
+                    ->badge()
+                    ->color(fn (?string $state) => match ($state) {
+                        'healthy' => 'success',
+                        'unhealthy' => 'danger',
+                        default => 'gray',
+                    })
+                    ->toggleable(),
+
+                TextColumn::make('last_health_at')
+                    ->label('Last health check')
+                    ->dateTime('Y-m-d H:i')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('status')
                     ->label('Status')
                     ->getStateUsing(fn (ApiKey $record) => app(ApiKeyService::class)->getStatus($record))
@@ -118,6 +200,20 @@ class ApiKeyResource extends Resource
                         default => 'gray',
                     })
                     ->sortable(),
+
+                TextColumn::make('provider_source')
+                    ->label('Source')
+                    ->getStateUsing(fn (ApiKey $record) => $record->provider
+                        ? (app(\App\Services\Providers\ProviderCredentialResolver::class)
+                            ->resolve($record->provider, 'services.kassal.api_key')->source ?? 'admin')
+                        : '—')
+                    ->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        'admin' => 'info',
+                        'environment' => 'warning',
+                        default => 'gray',
+                    })
+                    ->toggleable(),
 
                 TextColumn::make('owner_type')
                     ->label('Owner type')
