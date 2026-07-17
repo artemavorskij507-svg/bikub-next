@@ -139,7 +139,7 @@ class ApiKeyResource extends Resource
                         ->label('Stored secret (masked)')
                         ->disabled()
                         ->visible(fn (?ApiKey $record) => $record !== null)
-                        ->dehydrate(false),
+                        ->dehydrated(false),
 
                     TextInput::make('public_id')
                         ->label('Public ID / Sender ID / SID (non-secret)')
@@ -164,12 +164,12 @@ class ApiKeyResource extends Resource
                     TextInput::make('source_display')
                         ->label('Credential source')
                         ->disabled()
-                        ->getStateUsing(fn (?ApiKey $record) => $record && $record->provider
+                        ->formatStateUsing(fn (?ApiKey $record) => $record && $record->provider
                             ? (app(\App\Services\Providers\ProviderCredentialResolver::class)
                                 ->resolve($record->provider, 'services.kassal.api_key', null, null, null, $record->credential_type)->source ?? 'admin')
                             : '—')
                         ->visible(fn (?ApiKey $record) => $record !== null)
-                        ->dehydrate(false),
+                        ->dehydrated(false),
                 ])
                 ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => filled($get('provider'))),
 
@@ -219,7 +219,7 @@ class ApiKeyResource extends Resource
 
                 TextColumn::make('status')
                     ->label('Status')
-                    ->getStateUsing(fn (ApiKey $record) => app(ApiKeyService::class)->getStatus($record))
+                    ->formatStateUsing(fn (ApiKey $record) => app(ApiKeyService::class)->getStatus($record))
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
                         'active' => 'success',
@@ -241,7 +241,7 @@ class ApiKeyResource extends Resource
 
                 TextColumn::make('provider_source')
                     ->label('Source')
-                    ->getStateUsing(function (ApiKey $record) {
+                    ->formatStateUsing(function (ApiKey $record) {
                         if (!$record->provider) {
                             return '—';
                         }
