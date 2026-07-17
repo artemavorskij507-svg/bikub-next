@@ -52,6 +52,13 @@ final class ThemePaletteCustomerAccountTest extends TestCase
         $this->assertDatabaseMissing('user_theme_preferences', ['user_id' => $user->id]);
     }
 
+    public function test_profile_palette_loader_is_a_singleton_across_strict_mode_effect_replays(): void
+    {
+        $profile = file_get_contents(resource_path('js/customer-os/pages/ProfilePage.tsx'));
+
+        $this->assertStringNotContainsString('return () => script.remove()', $profile);
+    }
+
     public function test_customer_shell_defers_palette_config_to_the_profile_loader(): void
     {
         $shell = file_get_contents(resource_path('views/account/app.blade.php'));

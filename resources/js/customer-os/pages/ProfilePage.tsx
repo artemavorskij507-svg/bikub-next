@@ -78,8 +78,7 @@ export function ProfilePage() {
   };
 
   useEffect(() => {
-    const script = loadThemePalette();
-    return () => script.remove();
+    loadThemePalette();
   }, []);
 
   useEffect(() => {
