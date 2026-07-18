@@ -64,7 +64,8 @@ final class CustomerOsResponsiveDesignTest extends TestCase
         $this->assertStringContainsString('resendAfter', $profile);
         $this->assertStringContainsString('caught instanceof ApiError', $profile);
         $this->assertStringContainsString('cos-composer-actions', $support);
-        $this->assertStringContainsString("data.state === 'read_only'", $rewards);
+        $this->assertStringContainsString('data.capabilities', $rewards);
+        $this->assertStringContainsString('data.balance', $rewards);
         $this->assertStringNotContainsString('>{data.state}<', $rewards);
     }
 

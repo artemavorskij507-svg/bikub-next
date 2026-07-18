@@ -55,7 +55,8 @@ final class CustomerSupportSurfaceTest extends TestCase
         self::assertStringContainsString('dismissToast(toast.id);', $toast);
 
         $toastCss = file_get_contents(resource_path('css/customer-os.css'));
-        self::assertStringContainsString('.cos-toast-host{position:fixed;top:5.5rem;right:1rem;z-index:100;', $toastCss);
+        self::assertStringContainsString('@media(min-width:901px){.cos-toast-host{position:fixed;top:1.25rem;right:1.25rem;z-index:200;', $toastCss);
+        self::assertStringContainsString('@media(max-width:900px){.cos-toast-host{position:fixed;top:0;left:0;right:0;z-index:200;', $toastCss);
 
         $sound = file_get_contents($soundPath);
         self::assertStringContainsString('useNotificationSound', $sound);

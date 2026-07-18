@@ -1,1 +1,2 @@
 import en from './en';import ru from './ru';import nb from './nb';import uk from './uk';const dictionaries={en,ru,nb,uk};export type Locale=keyof typeof dictionaries;let locale:Locale='nb';export function setLocale(value:string){locale=value in dictionaries?value as Locale:'nb'}export const getLocale=()=>locale;export function t(key:keyof typeof en):string{const current=dictionaries[locale] as Record<string,string>;return current[key]??en[key]??en['status.unknown']}
+export function tr(key:string):string{return t(key as keyof typeof en)}

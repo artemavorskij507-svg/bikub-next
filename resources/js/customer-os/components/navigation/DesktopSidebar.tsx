@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import type { Viewer } from '../../types/api';
 
 const main = [[paths.dashboard, 'nav.home'], [paths.orders, 'nav.orders'], [paths.moneyDocuments, 'nav.moneyDocuments'], [paths.support, 'nav.support']] as const;
-const account = [[paths.profile, 'nav.profile'], [paths.notifications, 'nav.notifications'], [paths.rewards, 'nav.rewards'], [paths.settings, 'nav.settings'], [paths.security, 'nav.security']] as const;
+const account = [[paths.profile, 'nav.profile'], [paths.notifications, 'nav.notifications'], [paths.rewards, 'nav.rewards'], [paths.discountCards, 'nav.discountCards'], [paths.settings, 'nav.settings'], [paths.security, 'nav.security']] as const;
 const moneyAliases = new Set(['/account/finance', '/account/documents', '/account/payment-methods', '/account/billing']);
 
 const isActive = (path: string, target: string) => target === paths.dashboard

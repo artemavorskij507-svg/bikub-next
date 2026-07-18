@@ -278,6 +278,9 @@ a { color: inherit; }
 .cos-mobile-head{display:none}
 .cos-header-notifications{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--cos-border);border-radius:12px;color:var(--cos-text-soft);background:var(--cos-panel)}
 @media(max-width:900px){.cos-mobile-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}}
+.cos-header-notifications{position:relative}
+.cos-bell-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;display:grid;place-items:center;border-radius:999px;background:var(--cos-danger,var(--cos-accent));color:#fff;font-size:.66rem;font-weight:700;line-height:1;border:2px solid var(--cos-panel)}
+@media(min-width:901px){.cos-bell-badge{display:none}}
 
 /* Lifecycle connector stays behind markers; labels sit below it, never crossed. */
 @media(min-width:701px){.cos-timeline li{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;padding:0 .6rem 0 0}.cos-timeline li>b{position:relative;z-index:1;padding-left:1px;background:var(--cos-panel)}.cos-timeline li::before{top:13px;left:28px;width:calc(100% - 28px)}}
@@ -296,7 +299,9 @@ a { color: inherit; }
 @media(max-width:700px){.cos-order-trek .cos-trek-grid{grid-template-columns:1fr}}
 
 /* ---- Realtime support notification toast (global, shared across Customer OS) ---- */
-.cos-toast-host{position:fixed;top:5.5rem;right:1rem;z-index:100;display:flex;flex-direction:column;gap:.6rem;max-width:min(92vw,360px);pointer-events:none}
+@media(min-width:901px){.cos-toast-host{position:fixed;top:1.25rem;right:1.25rem;z-index:200;display:flex;flex-direction:column;gap:.6rem;max-width:min(92vw,360px);pointer-events:none}}
+@media(max-width:900px){.cos-toast-host{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;flex-direction:column;gap:.5rem;padding:calc(env(safe-area-inset-top,0px) + .6rem) .75rem 0;max-width:100%;pointer-events:none}}
+.cos-toast-host{max-width:min(92vw,360px)}
 .cos-toast{pointer-events:auto;display:grid;grid-template-columns:auto 1fr auto;gap:.6rem;align-items:start;padding:.8rem .9rem;border:1px solid var(--cos-border-strong);border-radius:var(--cos-radius-md);background:var(--cos-panel);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:cos-toast-in .22s ease-out}
 .cos-toast-icon{font-size:1.25rem;line-height:1.4}
 .cos-toast-body strong{display:block;color:var(--cos-text);font-size:.9rem}
@@ -317,3 +322,26 @@ a { color: inherit; }
 .cos-notif-icon{margin-left:auto;font-size:1rem}
 
 @media(prefers-reduced-motion:reduce){.cos-toast{animation:none}.cos-live-dot{transition:none}}
+
+
+/* Rewards + discount cards */
+.cos-rewards-balance{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:.4rem 0 1rem}
+.cos-rewards-balance div{background:var(--cos-panel-2,var(--cos-panel));border:1px solid var(--cos-border);border-radius:var(--cos-radius-md);padding:.8rem;text-align:center}
+.cos-rewards-balance strong{display:block;font-size:1.4rem;color:var(--cos-text)}
+.cos-rewards-balance span{font-size:.72rem;color:var(--cos-muted)}
+.cos-reward-link{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.8rem 1rem;border:1px solid var(--cos-border);border-radius:var(--cos-radius-md);color:var(--cos-text);text-decoration:none;background:var(--cos-panel)}
+.cos-reward-link:hover{border-color:var(--cos-accent)}
+.cos-reward-link-title{font-weight:600}
+.cos-code{display:block;background:var(--cos-panel-2,var(--cos-panel));border:1px solid var(--cos-border);border-radius:var(--cos-radius-sm);padding:.5rem .7rem;margin:.3rem 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem;word-break:break-all;color:var(--cos-text)}
+.cos-field{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.8rem}
+.cos-field label{font-size:.82rem;color:var(--cos-muted)}
+.cos-field input{background:var(--cos-panel-2,var(--cos-panel));border:1px solid var(--cos-border);border-radius:var(--cos-radius-sm);padding:.6rem .7rem;color:var(--cos-text);font-size:.9rem}
+.cos-field-error{color:var(--cos-danger,var(--cos-accent));font-size:.82rem;margin:.2rem 0 .6rem}
+.cos-discount-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.8rem;margin-top:.4rem}
+.cos-discount-card{position:relative;display:flex;gap:.7rem;align-items:center;border:1px solid var(--cos-border);border-radius:var(--cos-radius-md);padding:.7rem;background:var(--cos-panel)}
+.cos-discount-img{width:56px;height:56px;border-radius:var(--cos-radius-sm);object-fit:cover;flex:none;background:var(--cos-panel-2,var(--cos-panel));display:grid;place-items:center;color:var(--cos-muted);font-weight:700}
+.cos-discount-body{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.cos-discount-body strong{color:var(--cos-text);font-size:.92rem}
+.cos-discount-body span{color:var(--cos-muted);font-size:.8rem}
+.cos-discount-body code{font-size:.78rem;color:var(--cos-lime)}
+.cos-discount-body small{color:var(--cos-muted);font-size:.7rem}
