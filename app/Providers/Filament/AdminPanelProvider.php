@@ -75,6 +75,7 @@ class AdminPanelProvider extends PanelProvider
     __('bikube.admin.people'),
     __('bikube.admin.services'),
     __('bikube.admin.finance'),
+    'Rewards',
     __('bikube.admin.support'),
     __('bikube.admin.content'),
     __('bikube.admin.system'),
