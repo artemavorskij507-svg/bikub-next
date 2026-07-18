@@ -11,6 +11,7 @@ import {
 import { getBootstrap } from '../api/bootstrap';
 import type { Bootstrap, Viewer } from '../types/api';
 import { useNotificationSound } from '../utilities/notificationSound';
+import { t } from '../i18n';
 
 export type SupportReplyEvent = {
   version: string;
@@ -107,7 +108,7 @@ export function NotificationProvider({ viewer, children }: { viewer: Viewer; chi
 
       const item: ToastItem = {
         id: `toast-${event.message_id}-${Date.now()}`,
-        title: 'Поддержка ответила',
+        title: t('notifications.supportReplyTitle'),
         body: event.preview,
         ticketNumber: event.ticket_number,
         href: event.destination_url,

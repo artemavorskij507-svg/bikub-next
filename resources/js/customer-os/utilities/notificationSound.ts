@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, jsonBody } from '../api/client';
 
 const STORAGE_KEY = 'bikube:notification-sound';
@@ -7,16 +7,47 @@ const AUDIO_SRC = '/audio/support/support-alert.mp3';
 export type SoundStatus = 'unsupported' | 'disabled' | 'enabled' | 'blocked';
 
 /**
- * Global, single notification-sound preference for the Customer OS.
+ * One shared AudioContext + Audio element for the whole Customer OS tab.
  *
- * Rules (per product spec):
- * - The AudioContext is created/unlocked only after a user gesture.
- * - Sound is OFF by default and only plays after the user explicitly enables it.
- * - No audible playback is triggered on initial page load or for historical messages.
- * - Reconnect / refetch never replays already-seen notifications.
- * - If the browser blocks playback, we keep the toast/badge working and surface a
- *   one-time subtle status instead of repeatedly prompting.
+ * Browsers only allow audio playback after a user gesture, so we unlock the
+ * context on the first real interaction (pointer/keydown) anywhere on the page.
+ * This also fixes the previous bug where the "enabled" preference survived a
+ * reload (via localStorage) but the per-instance unlock flag did not, so every
+ * realtime toast played silently until the user re-toggled sound in Settings.
  */
+let sharedAudio: HTMLAudioElement | null = null;
+let sharedContext: AudioContext | null = null;
+let sharedUnlocked = false;
+
+function getSharedAudio(): HTMLAudioElement {
+  if (!sharedAudio) {
+    sharedAudio = new Audio(AUDIO_SRC);
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
+
+function getSharedContext(): AudioContext | null {
+  if (sharedContext) return sharedContext;
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  sharedContext = new Ctx();
+  return sharedContext;
+}
+
+async function unlockShared(): Promise<boolean> {
+  if (sharedUnlocked) return true;
+  const ctx = getSharedContext();
+  if (!ctx) return false;
+  try {
+    await ctx.resume();
+    sharedUnlocked = true;
+  } catch {
+    sharedUnlocked = false;
+  }
+  return sharedUnlocked;
+}
+
 export function useNotificationSound() {
   const [enabled, setEnabled] = useState<boolean>(() => {
     try {
@@ -27,33 +58,20 @@ export function useNotificationSound() {
   });
   const [status, setStatus] = useState<SoundStatus>(enabled ? 'enabled' : 'disabled');
   const [blockedNotice, setBlockedNotice] = useState(false);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const context = useRef<AudioContext | null>(null);
-  const unlocked = useRef(false);
 
+  // Unlock audio on the first user gesture anywhere in the tab. Realtime toasts
+  // are not user gestures, so without this the AudioContext stays suspended and
+  // playback is silently blocked after a page reload.
   useEffect(() => {
-    audio.current = new Audio(AUDIO_SRC);
-    audio.current.preload = 'auto';
-    return () => {
-      audio.current?.pause();
-      void context.current?.close().catch(() => undefined);
+    const unlock = () => {
+      void unlockShared();
     };
-  }, []);
-
-  const unlock = useCallback(async () => {
-    if (unlocked.current) return;
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) {
-      setStatus('unsupported');
-      return;
-    }
-    context.current ??= new Ctx();
-    try {
-      await context.current.resume();
-      unlocked.current = true;
-    } catch {
-      setStatus('blocked');
-    }
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
   }, []);
 
   const persist = useCallback((value: boolean) => {
@@ -70,8 +88,8 @@ export function useNotificationSound() {
   }, []);
 
   const enable = useCallback(async () => {
-    await unlock();
-    if (!unlocked.current) {
+    const ok = await unlockShared();
+    if (!ok) {
       setStatus('blocked');
       setBlockedNotice(true);
       return;
@@ -81,8 +99,8 @@ export function useNotificationSound() {
     setBlockedNotice(false);
     persist(true);
     // Play a single confirmation blip so the user hears the enabled state.
-    void playTone(context.current, 520, 740, 0.12);
-  }, [unlock, persist]);
+    playTone(getSharedContext(), 520, 740, 0.12);
+  }, [persist]);
 
   const disable = useCallback(() => {
     setEnabled(false);
@@ -93,29 +111,25 @@ export function useNotificationSound() {
 
   const play = useCallback(() => {
     if (!enabled) return false;
-    if (!unlocked.current) {
-      // Autoplay may be blocked; do not throw, do not prompt repeatedly.
+    const ctx = getSharedContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    const audio = getSharedAudio();
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
       setBlockedNotice(true);
-      return false;
+    });
+    if (ctx) {
+      playTone(ctx, 560, 820, 0.12);
+      return true;
     }
-    let played = false;
-    if (audio.current) {
-      audio.current.currentTime = 0;
-      void audio.current.play().catch(() => {
-        setBlockedNotice(true);
-      });
-      played = true;
-    }
-    if (context.current) {
-      playTone(context.current, 560, 820, 0.12);
-      played = true;
-    }
-    return played;
+    return true;
   }, [enabled]);
 
   const test = useCallback(async () => {
-    await unlock();
-    if (!unlocked.current) {
+    const ok = await unlockShared();
+    if (!ok) {
       setStatus('blocked');
       setBlockedNotice(true);
       return;
@@ -123,12 +137,11 @@ export function useNotificationSound() {
     setEnabled(true);
     setStatus('enabled');
     persist(true);
-    if (audio.current) {
-      audio.current.currentTime = 0;
-      void audio.current.play().catch(() => setBlockedNotice(true));
-    }
-    playTone(context.current, 560, 820, 0.14);
-  }, [unlock, persist]);
+    const audio = getSharedAudio();
+    audio.currentTime = 0;
+    void audio.play().catch(() => setBlockedNotice(true));
+    playTone(getSharedContext(), 560, 820, 0.14);
+  }, [persist]);
 
   return { enabled, status, blockedNotice, enable, disable, play, test };
 }
