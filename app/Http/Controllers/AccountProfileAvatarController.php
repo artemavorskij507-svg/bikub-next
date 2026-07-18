@@ -29,10 +29,14 @@ class AccountProfileAvatarController extends Controller
         $media = $request->user()->getFirstMedia('customer_avatar');
         abort_unless($media !== null, 404);
 
-        return response()->file($media->getPath(), [
-            'Cache-Control' => 'private, max-age=300',
+        $response = response()->file($media->getPath(), [
+            'Content-Disposition' => 'inline; filename="avatar.'.pathinfo($media->file_name, PATHINFO_EXTENSION).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+
+        $response->headers->set('Cache-Control', 'private, no-cache, max-age=0, must-revalidate');
+
+        return $response;
     }
 
     /** @return array{hasAvatar: bool, avatarUrl: ?string} */

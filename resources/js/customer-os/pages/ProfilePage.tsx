@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { confirmPhoneVerification, getProfile, requestPhoneVerification, updateProfile } from '../api/profile';
+import { AvatarSection } from '../components/profile/AvatarSection';
 import { ApiError } from '../api/client';
 import { navigate, paths } from '../app/routes';
 import { ErrorState } from '../components/feedback/ErrorState';
@@ -47,6 +48,7 @@ export function ProfilePage() {
   const [code, setCode] = useState('');
   const [pendingPhone, setPendingPhone] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [avatarVersion, setAvatarVersion] = useState(0);
 
   useEffect(() => {
     if (!data || phoneInitialized) return;
@@ -129,7 +131,8 @@ export function ProfilePage() {
   return <div className="cos-stack">
     <PageHeader title={t('profile.title')} />
     <div id="customer-os-palette-slot" className="cos-palette-slot" />
-    <IdentityCard initial={data.initial} name={data.name} email={data.email} details={<div className="cos-identity-badges"><StatusBadge tone={data.emailVerified ? 'success' : 'warning'}>{data.emailVerified ? t('profile.verified') : t('security.emailUnverified')}</StatusBadge><StatusBadge tone={data.phoneVerified ? 'success' : awaitingCode ? 'warning' : 'neutral'}>{data.phoneVerified ? t('profile.phoneVerified') : t('profile.phoneUnverified')}</StatusBadge></div>} />
+    <IdentityCard initial={data.initial} avatarUrl={data.avatarUrl ? `${data.avatarUrl}?v=${avatarVersion}` : null} name={data.name} email={data.email} details={<div className="cos-identity-badges"><StatusBadge tone={data.emailVerified ? 'success' : 'warning'}>{data.emailVerified ? t('profile.verified') : t('security.emailUnverified')}</StatusBadge><StatusBadge tone={data.phoneVerified ? 'success' : awaitingCode ? 'warning' : 'neutral'}>{data.phoneVerified ? t('profile.phoneVerified') : t('profile.phoneUnverified')}</StatusBadge></div>} />
+    <AvatarSection avatarUrl={data.avatarUrl ? data.avatarUrl + '?v=' + avatarVersion : null} onUploaded={async () => { setAvatarVersion(Date.now()); await retry(); }} />
     <div className="cos-grid cos-profile-grid">
       <ContentCard><SectionHeader title={t('profile.displayName')} /><form className="cos-form" onSubmit={submit}><label>{t('profile.displayName')}<input value={value} maxLength={120} onChange={event => setName(event.target.value)} /></label><dl className="cos-details"><MetadataRow label={t('profile.emailReadOnly')} value={data.email} /><MetadataRow label={t('settings.locale')} value={data.locale.toUpperCase()} /><MetadataRow label={t('profile.memberSince')} value={data.memberSince ? formatDate(data.memberSince) : '—'} /></dl><ActionButton variant="secondary" busy={busy} disabled={busy}>{t('profile.save')}</ActionButton></form></ContentCard>
       <ContentCard className="cos-phone-flow"><SectionHeader title={t('profile.phone')} description={data.phoneVerified ? t('profile.phoneVerified') : t('profile.phoneHelp')} /><ol className="cos-step-list"><li className={awaitingCode ? 'is-complete' : 'is-active'}><span>1</span><div><div className="cos-phone-fields"><label>{t('profile.phoneCountry')}<select value={callingCode} onChange={event => setCallingCode(event.target.value)}>{countryCodes.map(country => <option key={country.code} value={country.code}>{country.flag} {country.name} ({country.code})</option>)}<option value="custom">{t('profile.phoneOtherCountry')}</option></select></label>{callingCode === 'custom' && <label>{t('profile.phoneCallingCode')}<input inputMode="tel" value={customCallingCode} placeholder="+351" onChange={event => setCustomCallingCode(`+${event.target.value.replace(/\D/g, '').slice(0, 3)}`)} /></label>}<label className="cos-phone-national">{t('profile.phoneNational')}<input type="tel" inputMode="tel" autoComplete="tel-national" value={nationalPhone} placeholder="412 34 567" onChange={event => setNationalPhone(event.target.value)} /></label></div><ActionButton variant="secondary" busy={busy} disabled={busy || cooldown > 0 || !validCallingCode || !nationalPhone.replace(/\D/g, '')} onClick={requestCode}>{cooldown > 0 ? `${t('profile.phoneRequest')} (${cooldown}s)` : t('profile.phoneRequest')}</ActionButton></div></li><li className={awaitingCode ? 'is-active' : ''}><span>2</span><div><label>{t('profile.phoneCode')}<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={!awaitingCode} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} /></label><ActionButton variant="secondary" busy={busy} disabled={busy || !awaitingCode || code.length !== 6} onClick={confirmCode}>{t('profile.phoneConfirm')}</ActionButton></div></li></ol>{message && <p role="status" className="cos-alert">{message}</p>}</ContentCard>

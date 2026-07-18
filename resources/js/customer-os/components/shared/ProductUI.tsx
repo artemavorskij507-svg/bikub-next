@@ -74,8 +74,8 @@ export function ServiceCard({ icon, title, description, meta, state, action }: {
   return <article className="cos-service-card"><div className="cos-service-icon" aria-hidden="true">{icon}</div><div className="cos-service-copy"><h2>{title}</h2><p>{description}</p></div><div className="cos-service-meta">{meta}{state}</div>{action}</article>;
 }
 
-export function IdentityCard({ initial, name, email, details }: { initial: string; name: string; email?: string; details?: ReactNode }) {
-  return <section className="cos-identity-card"><div className="cos-avatar" aria-hidden="true">{initial}</div><div><span className="cos-eyebrow">BiKuBe ID</span><h2>{name}</h2>{email && <p>{email}</p>}{details}</div></section>;
+export function IdentityCard({ initial, avatarUrl, name, email, details }: { initial: string; avatarUrl?: string | null; name: string; email?: string; details?: ReactNode }) {
+  return <section className="cos-identity-card"><div className="cos-avatar" aria-hidden="true">{avatarUrl ? <img src={avatarUrl} alt="" /> : initial}</div><div><span className="cos-eyebrow">BiKuBe ID</span><h2>{name}</h2>{email && <p>{email}</p>}{details}</div></section>;
 }
 
 export function CapabilityCard({ icon, title, description, state, action }: { icon?: ReactNode; title: string; description: string; state?: ReactNode; action?: ReactNode }) {
