@@ -60,6 +60,8 @@ class AccountProfileController extends Controller
             'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
             'memberSince' => optional($user->created_at)->toIso8601String(),
             'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),
+            'hasAvatar' => $user->hasMedia('customer_avatar'),
+            'avatarUrl' => $user->hasMedia('customer_avatar') ? '/account/api/profile/avatar' : null,
             'editable' => ['name' => true, 'email' => false, 'phone' => false],
             'unavailable' => ['avatar_upload', 'phone_verification', 'data_export', 'account_deletion'],
         ];

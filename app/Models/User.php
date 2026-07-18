@@ -19,13 +19,15 @@ use Laravel\Passkeys\PasskeyAuthenticatable;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Spatie\Permission\Traits\HasRoles;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 #[Fillable(['name', 'email', 'password', 'phone', 'communication_preferences'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
-class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVerifyEmail, HasMedia
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, HasPushSubscriptions, HasRewardStorePartners, HasLoyaltyBalance, TwoFactorAuthenticatable, PasskeyAuthenticatable, InteractsWithMedia;
 
     /**
      * Get the attributes that should be cast.
@@ -45,6 +47,11 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVer
     public function sendEmailVerificationNotification(): void
     {
         $this->notify((new \App\Notifications\CustomerVerifyEmail())->locale(in_array($this->preferred_locale, ['ru', 'nb', 'en', 'uk'], true) ? $this->preferred_locale : 'nb'));
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('customer_avatar')->useDisk('local')->singleFile();
     }
 
     public function workerProfile(): HasOne { return $this->hasOne(WorkerProfile::class); }

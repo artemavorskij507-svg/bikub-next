@@ -38,6 +38,8 @@ final class CustomerOsController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),
+            'hasAvatar' => $user->hasMedia('customer_avatar'),
+            'avatarUrl' => $user->hasMedia('customer_avatar') ? '/account/api/profile/avatar' : null,
                 'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
                 'unreadNotifications' => $user->unreadNotifications()->count(),
             ],
@@ -220,6 +222,8 @@ final class CustomerOsController extends Controller
             'locale' => $request->session()->get('bikube_locale', app()->getLocale()),
             'memberSince' => optional($user->created_at)->toIso8601String(),
             'initial' => mb_strtoupper(mb_substr($user->name ?: 'B', 0, 1)),
+            'hasAvatar' => $user->hasMedia('customer_avatar'),
+            'avatarUrl' => $user->hasMedia('customer_avatar') ? '/account/api/profile/avatar' : null,
             'editable' => ['name' => true, 'email' => false, 'phone' => true],
             'unavailable' => ['avatar_upload', 'data_export', 'account_deletion'],
         ]);

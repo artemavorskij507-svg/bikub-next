@@ -188,6 +188,8 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
         Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
         Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->whereNumber('ticket')->name('support.reply');
         Route::patch('/profile', [AccountProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
+        Route::post('/profile/avatar', [\App\Http\Controllers\AccountProfileAvatarController::class, 'store'])->middleware('throttle:5,1')->name('profile.avatar.store');
+        Route::get('/profile/avatar', [\App\Http\Controllers\AccountProfileAvatarController::class, 'show'])->middleware('throttle:30,1')->name('profile.avatar.show');
         Route::post('/profile/phone/request', [CustomerPhoneVerificationController::class, 'request'])->middleware('throttle:3,10')->name('profile.phone.request');
         Route::post('/profile/phone/confirm', [CustomerPhoneVerificationController::class, 'confirm'])->middleware('throttle:5,10')->name('profile.phone.confirm');
         Route::put('/security/password', [AccountSecurityController::class, 'updatePassword'])->middleware('throttle:5,1')->name('security.password.update');
