@@ -185,6 +185,15 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
         Route::delete('/security/sessions/{session}', [AccountSessionController::class, 'destroy'])->middleware('throttle:5,1')->name('security.sessions.destroy');
         Route::delete('/security/sessions', [AccountSessionController::class, 'destroyOthers'])->middleware('throttle:5,1')->name('security.sessions.destroy-others');
         Route::get('/rewards', [CustomerOsController::class, 'rewards'])->name('rewards.show');
+        Route::get('/rewards/api', [\App\Http\Controllers\AccountRewardsApiController::class, 'index'])->name('rewards.api');
+        Route::get('/referrals/api', [\App\Http\Controllers\AccountRewardsApiController::class, 'index'])->name('referrals.api');
+        Route::get('/coupons/api', [\App\Http\Controllers\AccountRewardsApiController::class, 'index'])->name('coupons.api');
+        Route::get('/benefits/api', [\App\Http\Controllers\AccountRewardsApiController::class, 'index'])->name('benefits.api');
+        Route::get('/loyalty/api', [\App\Http\Controllers\AccountRewardsApiController::class, 'index'])->name('loyalty.api');
+        Route::get('/discount-cards', [\App\Http\Controllers\AccountDiscountCardController::class, 'index'])->name('discount-cards.index');
+        Route::post('/discount-cards', [\App\Http\Controllers\AccountDiscountCardController::class, 'store'])->middleware('throttle:10,1')->name('discount-cards.store');
+        Route::delete('/discount-cards/{card}', [\App\Http\Controllers\AccountDiscountCardController::class, 'destroy'])->middleware('throttle:10,1')->name('discount-cards.destroy');
+        Route::get('/discount-cards/{card}/image', [\App\Http\Controllers\AccountDiscountCardController::class, 'image'])->name('discount-cards.image');
         Route::post('/support', [AccountSupportController::class, 'store'])->name('support.store');
         Route::post('/support/{ticket}/reply', [AccountSupportController::class, 'reply'])->whereNumber('ticket')->name('support.reply');
         Route::patch('/profile', [AccountProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
