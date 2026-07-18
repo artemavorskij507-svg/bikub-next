@@ -40,6 +40,8 @@ class CustomerNotificationContractTest extends TestCase
 
     public function test_significant_status_events_create_one_localized_database_notification(): void
     {
+        config(['broadcasting.default' => 'null']);
+
         foreach (['en', 'nb', 'ru', 'uk'] as $locale) {
             $user = User::factory()->create(['preferred_locale' => $locale]);
             $order = $this->order($user);
