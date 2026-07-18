@@ -39,8 +39,11 @@ return new class extends Migration
             $table->index(['user_id', 'status']);
         });
 
-        DB::statement("ALTER TABLE reward_point_redemptions ADD CONSTRAINT reward_point_redemptions_status_check CHECK (status IN ('reserved','applied','spent','released','reversed'))");
-        DB::statement('ALTER TABLE reward_point_redemptions ADD CONSTRAINT reward_point_redemptions_points_check CHECK (points_cost > 0)');
+        // SQLite cannot add named CHECK constraints after CREATE TABLE. PostgreSQL remains authoritative.
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement("ALTER TABLE reward_point_redemptions ADD CONSTRAINT reward_point_redemptions_status_check CHECK (status IN ('reserved','applied','spent','released','reversed'))");
+            DB::statement('ALTER TABLE reward_point_redemptions ADD CONSTRAINT reward_point_redemptions_points_check CHECK (points_cost > 0)');
+        }
     }
 
     public function down(): void

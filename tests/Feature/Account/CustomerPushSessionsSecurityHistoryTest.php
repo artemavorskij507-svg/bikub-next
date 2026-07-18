@@ -6,7 +6,7 @@ use App\Models\CustomerSecurityEvent;
 use App\Models\CustomerSession;
 use App\Models\User;
 use App\Notifications\CustomerWebPushNotification;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -15,7 +15,7 @@ use Tests\TestCase;
 
 class CustomerPushSessionsSecurityHistoryTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_push_subscription_lifecycle_persists_preference_and_never_exposes_private_vapid_key(): void
     {

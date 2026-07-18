@@ -38,10 +38,13 @@ return new class extends Migration
             $table->index(['order_id', 'status']);
         });
 
-        DB::statement("ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_status_check CHECK (status IN ('available','reserved','applied','released','consumed','expired'))");
-        DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_percentage_check CHECK (percentage_bps > 0 AND percentage_bps <= 10000)');
-        DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_cap_check CHECK (cap_ore > 0)');
-        DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_discount_check CHECK (discount_ore IS NULL OR discount_ore <= cap_ore)');
+        // SQLite cannot add named CHECK constraints after CREATE TABLE. PostgreSQL remains authoritative.
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement("ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_status_check CHECK (status IN ('available','reserved','applied','released','consumed','expired'))");
+            DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_percentage_check CHECK (percentage_bps > 0 AND percentage_bps <= 10000)');
+            DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_cap_check CHECK (cap_ore > 0)');
+            DB::statement('ALTER TABLE reward_benefit_entitlements ADD CONSTRAINT reward_benefit_entitlements_discount_check CHECK (discount_ore IS NULL OR discount_ore <= cap_ore)');
+        }
     }
 
     public function down(): void
