@@ -19,10 +19,10 @@ export function ToastHost() {
 
   if (toasts.length === 0) return null;
 
-  const open = (ticketId: number, href: string, notificationId: string | null) => {
-    if (notificationId) void markNotificationRead(notificationId);
-    dismissToast(`toast-${ticketId}`);
-    navigate(href);
+  const open = (toast: (typeof toasts)[number]) => {
+    if (toast.notificationId) void markNotificationRead(toast.notificationId);
+    dismissToast(toast.id);
+    navigate(toast.href);
   };
 
   return (
@@ -39,7 +39,7 @@ export function ToastHost() {
             <button
               type="button"
               className="cos-toast-open"
-              onClick={() => open(toast.ticketId, toast.href, toast.notificationId)}
+              onClick={() => open(toast)}
             >
               {t('support.open')}
             </button>

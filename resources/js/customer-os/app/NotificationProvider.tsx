@@ -50,7 +50,9 @@ type NotificationContextValue = {
 
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
-const SUPPORT_REPLY_EVENT = 'SupportReplyCreated.v1';
+// A leading dot tells Laravel Echo this is the exact broadcastAs() event name,
+// without its default App\\Events namespace prefix.
+const SUPPORT_REPLY_EVENT = '.SupportReplyCreated.v1';
 const TOAST_TTL_MS = 9000;
 const MAX_TOASTS = 4;
 

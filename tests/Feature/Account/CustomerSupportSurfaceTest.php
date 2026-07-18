@@ -41,11 +41,15 @@ final class CustomerSupportSurfaceTest extends TestCase
         self::assertFileExists($soundPath);
 
         $provider = file_get_contents($providerPath);
-        self::assertStringContainsString('SupportReplyCreated.v1', $provider);
+        self::assertStringContainsString("const SUPPORT_REPLY_EVENT = '.SupportReplyCreated.v1';", $provider);
         self::assertStringContainsString('customer:notifications', $provider);
 
         $toast = file_get_contents($toastPath);
         self::assertStringContainsString('cos-toast', $toast);
+        self::assertStringContainsString('dismissToast(toast.id);', $toast);
+
+        $toastCss = file_get_contents(resource_path('css/customer-os.css'));
+        self::assertStringContainsString('.cos-toast-host{position:fixed;top:5.5rem;right:1rem;z-index:100;', $toastCss);
 
         $sound = file_get_contents($soundPath);
         self::assertStringContainsString('useNotificationSound', $sound);
@@ -55,6 +59,7 @@ final class CustomerSupportSurfaceTest extends TestCase
         $settings = file_get_contents(resource_path('js/customer-os/pages/SettingsPage.tsx'));
         self::assertStringContainsString('settings.capability.sound', $settings);
         self::assertStringContainsString('settings.soundTest', $settings);
+        self::assertStringNotContainsString('sound.disable()', $settings);
 
         // Admin support center keeps its own 5-second polling and never force-reloads.
         $admin = file_get_contents(resource_path('views/filament/pages/support-center.blade.php'));

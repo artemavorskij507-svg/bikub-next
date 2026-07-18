@@ -296,7 +296,7 @@ a { color: inherit; }
 @media(max-width:700px){.cos-order-trek .cos-trek-grid{grid-template-columns:1fr}}
 
 /* ---- Realtime support notification toast (global, shared across Customer OS) ---- */
-.cos-toast-host{position:fixed;top:1rem;right:1rem;z-index:60;display:flex;flex-direction:column;gap:.6rem;max-width:min(92vw,360px);pointer-events:none}
+.cos-toast-host{position:fixed;top:5.5rem;right:1rem;z-index:100;display:flex;flex-direction:column;gap:.6rem;max-width:min(92vw,360px);pointer-events:none}
 .cos-toast{pointer-events:auto;display:grid;grid-template-columns:auto 1fr auto;gap:.6rem;align-items:start;padding:.8rem .9rem;border:1px solid var(--cos-border-strong);border-radius:var(--cos-radius-md);background:var(--cos-panel);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:cos-toast-in .22s ease-out}
 .cos-toast-icon{font-size:1.25rem;line-height:1.4}
 .cos-toast-body strong{display:block;color:var(--cos-text);font-size:.9rem}
