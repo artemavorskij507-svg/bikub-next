@@ -54,6 +54,6 @@ Broadcast::channel('order.{orderId}', function (User $user, int $orderId) {
 |
 */
 
-Broadcast::channel('private-user.{userId}', function (User $user, int $userId) {
+Broadcast::channel('user.{userId}', function (User $user, int $userId) {
     return (int) $user->id === $userId;
 });
