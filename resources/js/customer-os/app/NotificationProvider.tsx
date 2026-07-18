@@ -60,6 +60,8 @@ export function NotificationProvider({ viewer, children }: { viewer: Viewer; chi
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const sound = useNotificationSound();
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
   const seenMessageIds = useRef<Set<number>>(new Set());
   const echoRef = useRef<typeof window.Echo | undefined>(undefined);
 
@@ -117,12 +119,12 @@ export function NotificationProvider({ viewer, children }: { viewer: Viewer; chi
       setToasts(current => [item, ...current].slice(0, MAX_TOASTS));
 
       // Sound only after the user explicitly enabled it (no autoplay on load).
-      sound.play();
+      soundRef.current.play();
 
       // Keep the sidebar badge truthful without a full refetch storm.
       void refetchUnread();
     },
-    [sound, refetchUnread],
+    [refetchUnread],
   );
 
   const dismissToast = useCallback((id: string) => {

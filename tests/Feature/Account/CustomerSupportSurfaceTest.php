@@ -42,6 +42,12 @@ final class CustomerSupportSurfaceTest extends TestCase
 
         $provider = file_get_contents($providerPath);
         self::assertStringContainsString("const SUPPORT_REPLY_EVENT = '.SupportReplyCreated.v1';", $provider);
+        self::assertStringContainsString('const soundRef = useRef(sound);', $provider);
+        self::assertStringContainsString('soundRef.current = sound;', $provider);
+        self::assertStringContainsString('soundRef.current.play();', $provider);
+        self::assertStringContainsString('    [refetchUnread],', $provider);
+        self::assertStringContainsString('}, [viewer.id, pushToast]);', $provider);
+        self::assertStringContainsString('echo.leave(`user.${viewer.id}`);', $provider);
         self::assertStringContainsString('customer:notifications', $provider);
 
         $toast = file_get_contents($toastPath);
