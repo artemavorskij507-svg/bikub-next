@@ -60,6 +60,7 @@ final class CustomerSupportSurfaceTest extends TestCase
         self::assertStringContainsString('settings.capability.sound', $settings);
         self::assertStringContainsString('settings.soundTest', $settings);
         self::assertStringNotContainsString('sound.disable()', $settings);
+        self::assertStringNotContainsString('sound.enable()', $settings);
 
         // Admin support center keeps its own 5-second polling and never force-reloads.
         $admin = file_get_contents(resource_path('views/filament/pages/support-center.blade.php'));
