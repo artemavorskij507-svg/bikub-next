@@ -270,4 +270,42 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         $service->activate($approved, $ownerWithoutPermission, 'activate', 'hard-f', 'hard-f');
     }
+
+    public function test_authenticated_filament_role_matrix_renders_pages_and_enforces_lifecycle_authority(): void
+    {
+        $support = $this->user('rewards-support', ['admin.dashboard.view', 'rewards.view']);
+        $manager = $this->user('rewards-manager', ['admin.dashboard.view', 'rewards.view', 'rewards.manage']);
+        $reviewer = $this->user('rewards-reviewer', ['admin.dashboard.view', 'rewards.view', 'rewards.approve']);
+        $owner = $this->user('owner', ['admin.dashboard.view', 'rewards.view', 'rewards.manage', 'rewards.approve']);
+        $panelRole = Role::findOrCreate('support', 'web');
+        $support->assignRole($panelRole);
+        $manager->assignRole($panelRole);
+        $reviewer->assignRole($panelRole);
+        $service = app(RewardProgramPolicyService::class);
+
+        foreach ([$support, $manager, $reviewer, $owner] as $actor) {
+            $this->actingAs($actor)->get('/admin/reward-control-center')->assertOk();
+            $this->actingAs($actor)->get('/admin/reward-admin-audits')->assertOk();
+        }
+
+        $draft = $service->createDraft($manager, $this->completeRules(), 'authenticated manager create', 'auth-matrix-create', 'auth-matrix-create');
+        $this->assertTrue($manager->can('create', RewardProgramPolicyVersion::class));
+        $this->assertFalse($support->can('create', RewardProgramPolicyVersion::class));
+        $this->assertFalse($reviewer->can('create', RewardProgramPolicyVersion::class));
+        $this->assertFalse($manager->can('approve', $draft));
+        $this->assertFalse($reviewer->can('activate', $draft));
+        $this->assertTrue($owner->can('activate', $draft));
+
+        $submitted = $service->submit($draft, $manager, 'authenticated manager submit', 'auth-matrix-submit', 'auth-matrix-submit');
+        $approved = $service->approve($submitted, $reviewer, 'authenticated reviewer approve', 'auth-matrix-approve', 'auth-matrix-approve');
+        $this->assertSame('approved', $approved->state);
+        $this->assertFalse($manager->can('approve', $approved));
+        $this->assertTrue($owner->can('activate', $approved));
+        $this->assertSame(0, RewardProgramPolicyVersion::query()->where('state', 'active')->count());
+        $this->assertSame(['reward_policy.approved', 'reward_policy.created', 'reward_policy.submitted'], RewardAdminAudit::query()->orderBy('action')->pluck('action')->all());
+        $this->assertFalse(\App\Filament\Resources\RewardAdminAudits\RewardAdminAuditResource::canCreate());
+        $this->assertFalse(\App\Filament\Resources\RewardAdminAudits\RewardAdminAuditResource::canEdit($approved));
+        $this->assertFalse(\App\Filament\Resources\RewardAdminAudits\RewardAdminAuditResource::canDelete($approved));
+    }
+
 }
