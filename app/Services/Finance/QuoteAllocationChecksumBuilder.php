@@ -91,7 +91,7 @@ final class QuoteAllocationChecksumBuilder
     }
 
     /** @param mixed $meta */
-    private static function canonicalizeMetadata(mixed $meta): mixed
+    public static function canonicalizeMetadata(mixed $meta): mixed
     {
         if (!is_array($meta)) {
             return $meta;
