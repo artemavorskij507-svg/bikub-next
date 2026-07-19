@@ -44,6 +44,7 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
             'expiry_days' => 365,
             'points_per_nok_redemption' => 1000,
             'maximum_redemption_ore' => 2000,
+            'maximum_redemption_percent' => 20,
             'referral' => ['enabled' => false],
         ];
     }
@@ -69,7 +70,7 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $draft = $service->createDraft($admin, $this->completeRules(), 'initial policy', 'corr-c', 'idem-c');
 
         $service->submit($draft, $admin, 'submitted', 'corr-c-submit', 'idem-c-submit');
-        $this->expectException(ValidationException::class);
+        $this->expectException(\App\Services\Rewards\RewardPolicyLifecycleException::class);
         $service->approve($draft, $admin, 'self approval blocked', 'corr-d', 'idem-d');
     }
 
@@ -89,7 +90,7 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $two = $service->createDraft($author, $this->completeRules(), 'second policy', 'corr-h', 'idem-h');
         $two = $service->submit($two, $author, 'submitted', 'corr-h-submit', 'idem-h-submit');
         $two = $service->approve($two, $approver, 'reviewed', 'corr-i', 'idem-i');
-        $this->expectException(ValidationException::class);
+        $this->expectException(\App\Services\Rewards\RewardPolicyLifecycleException::class);
         $service->activate($two, $owner, 'would replace active', 'corr-j', 'idem-j');
     }
 
@@ -106,7 +107,7 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         try {
             $service->activate($approved, $owner, 'blocked', 'corr-m', 'idem-m');
             $this->fail('Expected incomplete policy rejection.');
-        } catch (ValidationException) {
+        } catch (\App\Services\Rewards\RewardPolicyLifecycleException) {
             $this->assertSame('approved', $approved->fresh()->state);
         }
 
@@ -121,17 +122,23 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
     {
         $actor = $this->user('admin', ['rewards.manage']);
         $audit = app(RewardAdminAuditService::class)->record($actor, 'policy.created', RewardProgramPolicyVersion::class, 1, [], [
+            'version' => 1,
+            'rules' => ['nested_api_token' => 'hidden', 'points_per_nok' => 10],
             'card_number' => 'hidden',
             'barcode' => 'hidden',
             'image_url' => 'hidden',
-            'safe' => 'retained',
-        ], 'policy_create', 'note', 'corr-q', 'idem-q', ['password' => 'hidden', 'route' => '/admin/rewards']);
+            'media_path' => 'hidden',
+        ], 'policy_create', 'note', 'corr-q', 'idem-q', ['password' => 'hidden', 'route' => '/admin/rewards', 'authorization' => 'hidden']);
 
-        $this->assertSame('retained', $audit->after_state['safe']);
+        $this->assertSame(1, $audit->after_state['version']);
+        $this->assertSame(10, $audit->after_state['rules']['points_per_nok']);
+        $this->assertArrayNotHasKey('nested_api_token', $audit->after_state['rules']);
         $this->assertArrayNotHasKey('card_number', $audit->after_state);
         $this->assertArrayNotHasKey('barcode', $audit->after_state);
         $this->assertArrayNotHasKey('image_url', $audit->after_state);
+        $this->assertArrayNotHasKey('media_path', $audit->after_state);
         $this->assertArrayNotHasKey('password', $audit->request_context);
+        $this->assertArrayNotHasKey('authorization', $audit->request_context);
         $this->expectException(\LogicException::class);
         $audit->delete();
     }
@@ -151,5 +158,28 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $this->actingAs($plain)->get('/admin/reward-control-center')->assertForbidden();
         $this->actingAs($support)->get('/admin/reward-control-center')->assertOk();
         $this->actingAs($support)->get('/admin/reward-admin-audits')->assertOk();
+    }
+
+    public function test_approval_requires_submission_permission_and_distinct_reviewer_without_partial_audit(): void
+    {
+        $author = $this->user('author', ['rewards.manage']);
+        $reviewer = $this->user('reviewer', ['rewards.approve']);
+        $noPermission = $this->user('viewer', []);
+        $service = app(RewardProgramPolicyService::class);
+        $draft = $service->createDraft($author, $this->completeRules(), 'create', 'hard-a', 'hard-a');
+        $this->expectException(\App\Services\Rewards\RewardPolicyLifecycleException::class);
+        try { $service->approve($draft, $reviewer, 'review', 'hard-b', 'hard-b'); } finally { $this->assertSame(0, RewardAdminAudit::where('action', 'reward_policy.approved')->count()); $this->assertSame('draft', $draft->fresh()->state); }
+    }
+
+    public function test_owner_without_approval_permission_cannot_activate_or_retire_and_rule_types_are_strict(): void
+    {
+        $author = $this->user('author', ['rewards.manage']);
+        $reviewer = $this->user('reviewer', ['rewards.approve']);
+        $ownerWithoutPermission = $this->user('owner', []);
+        $service = app(RewardProgramPolicyService::class);
+        $draft = $service->submit($service->createDraft($author, $this->completeRules(), 'create', 'hard-c', 'hard-c'), $author, 'submit', 'hard-d', 'hard-d');
+        $approved = $service->approve($draft, $reviewer, 'review', 'hard-e', 'hard-e');
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $service->activate($approved, $ownerWithoutPermission, 'activate', 'hard-f', 'hard-f');
     }
 }
