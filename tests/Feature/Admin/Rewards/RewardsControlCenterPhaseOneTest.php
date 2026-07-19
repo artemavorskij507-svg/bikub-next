@@ -37,15 +37,17 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
     {
         return [
             'program_enabled' => false,
+            'earning_enabled' => true,
+            'redemption_enabled' => true,
+            'referrals_enabled' => false,
             'points_per_nok' => 10,
-            'points_per_order' => 5,
-            'minimum_order_ore' => 1,
+            'points_per_completed_order' => 5,
+            'minimum_order_ore' => 0,
             'pending_days' => 7,
             'expiry_days' => 365,
             'points_per_nok_redemption' => 1000,
-            'maximum_redemption_ore' => 2000,
             'maximum_redemption_percent' => 20,
-            'referral' => ['enabled' => false],
+            'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'reward_delay_days' => 7],
         ];
     }
 
