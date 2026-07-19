@@ -91,3 +91,12 @@ EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> Payout
 EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> GPS
 EDGE Proof Upload --co_mentioned_in [EXTRACTED]--> ETA
 ... (truncated — 0 more nodes cut by ~2000-token budget. Narrow with context_filter=['call'] or use get_node for a specific symbol)
+
+
+[2026-07-19] REWARDS ADMIN PHASE 1 — SUPERSEDING CLOSEOUT
+- PostgreSQL migrations 2026_07_19_150000_create_reward_admin_audits_table and 2026_07_19_150001_create_reward_program_policy_versions_table applied.
+- Current implementation commits: 9e7d4f17944cb3afd977748b8c838bb1557114ff and 33e2720466f51e24c1e6da63a8ac28fc4cd45850.
+- Canonical V1 Admin Control Center form is complete. Authenticated Filament/Livewire role matrix is proven server-side: Support read-only; Manager create/edit/submit; self-approval blocked; Reviewer approves but cannot activate; Owner activation is authorized but deliberately not executed.
+- Audit lifecycle, redaction, append-only behavior, and immutable lifecycle states are covered by Admin Rewards tests.
+- Production active policy count remains zero. Fixtures 439-442 were retired: unknown random passwords, sessions invalidated, and temporary elevated roles/permissions removed.
+- Browser UAT was unavailable; authenticated server-side Filament/Livewire UI proof supersedes it. No points, order, or payment execution is implemented by this phase.
