@@ -24,6 +24,25 @@ final class RewardProgramPolicyService
         }, 3);
     }
 
+    public function updateDraft(RewardProgramPolicyVersion $policy, User $actor, array $rules, string $reason, string $correlationId, ?string $idempotencyKey): RewardProgramPolicyVersion
+    {
+        $this->authorize($actor, 'rewards.manage');
+        $reason = $this->reason($reason);
+
+        return DB::transaction(function () use ($policy, $actor, $rules, $reason, $correlationId, $idempotencyKey) {
+            $policy = RewardProgramPolicyVersion::query()->lockForUpdate()->findOrFail($policy->id);
+            if ($policy->state !== 'draft' || $policy->created_by !== $actor->id || $policy->submitted_at) {
+                throw new RewardPolicyLifecycleException('POLICY_DRAFT_EDIT_NOT_ALLOWED');
+            }
+
+            $before = $policy->auditState();
+            $policy->forceFill(['rules' => $rules])->save();
+            $this->audit->record($actor, 'reward_policy.draft_updated', $policy::class, $policy->id, $before, $policy->auditState(), 'policy_draft_update', $reason, $correlationId, $idempotencyKey);
+
+            return $policy;
+        });
+    }
+
     public function submit(RewardProgramPolicyVersion $policy, User $actor, string $reason, string $correlationId, ?string $idempotencyKey): RewardProgramPolicyVersion
     {
         $this->authorize($actor, 'rewards.manage');

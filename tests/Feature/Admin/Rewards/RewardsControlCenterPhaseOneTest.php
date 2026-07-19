@@ -11,6 +11,7 @@ use App\Services\Rewards\RewardAdminAuditService;
 use App\Services\Rewards\RewardProgramPolicyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -49,6 +50,39 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
             'maximum_redemption_percent' => 20,
             'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'reward_delay_days' => 7],
         ];
+    }
+
+    public function test_control_center_creates_and_edits_only_its_own_unsubmitted_draft_with_the_v1_rule_schema(): void
+    {
+        $author = $this->user('admin', ['rewards.manage', 'rewards.view']);
+        $rules = $this->completeRules();
+
+        Livewire::actingAs($author)
+            ->test(\App\Filament\Pages\RewardControlCenter::class)
+            ->set('reason', 'create the V1 draft')
+            ->set('data', $rules)
+            ->call('createDraft')
+            ->assertHasNoErrors();
+
+        $draft = RewardProgramPolicyVersion::query()->sole();
+        $this->assertSame($rules, $draft->rules);
+        $this->assertArrayNotHasKey('points_per_order', $draft->rules);
+        $this->assertArrayNotHasKey('maximum_redemption_ore', $draft->rules);
+        $this->assertArrayNotHasKey('referral', $draft->rules);
+
+        $editedRules = $rules;
+        $editedRules['points_per_nok'] = 12;
+        $editedRules['referrals']['referrer_points'] = 50;
+
+        Livewire::actingAs($author)
+            ->test(\App\Filament\Pages\RewardControlCenter::class)
+            ->call('editDraft', $draft->id)
+            ->set('reason', 'adjust the V1 draft')
+            ->set('data', $editedRules)
+            ->call('saveDraft')
+            ->assertHasNoErrors();
+
+        $this->assertSame($editedRules, $draft->fresh()->rules);
     }
 
     public function test_admin_can_create_draft_but_support_is_read_only(): void
@@ -118,6 +152,58 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $active = $service->activate($service->approve($complete, $approver, 'reviewed', 'corr-o', 'idem-o'), $owner, 'activate', 'corr-p', 'idem-p');
         $this->expectException(\LogicException::class);
         $active->update(['rules' => ['points_per_nok' => 99]]);
+    }
+
+    public function test_draft_update_requires_a_non_blank_reason_without_rules_or_audit_mutation(): void
+    {
+        $author = $this->user('author', ['rewards.manage']);
+        $service = app(RewardProgramPolicyService::class);
+        $draft = $service->createDraft($author, $this->completeRules(), 'create', 'blank-reason-create', 'blank-reason-create');
+        $beforeRules = $draft->rules;
+        $updatedRules = $beforeRules;
+        $updatedRules['points_per_nok'] = 99;
+
+        $this->expectException(\App\Services\Rewards\RewardPolicyLifecycleException::class);
+        $this->expectExceptionMessage('POLICY_REASON_REQUIRED');
+        try {
+            $service->updateDraft($draft, $author, $updatedRules, '   ', 'blank-reason-update', 'blank-reason-update');
+        } finally {
+            $this->assertSame($beforeRules, $draft->fresh()->rules);
+            $this->assertSame(0, RewardAdminAudit::where('action', 'reward_policy.draft_updated')->count());
+        }
+    }
+
+    public function test_a_different_rewards_manager_cannot_edit_the_author_draft(): void
+    {
+        $author = $this->user('author', ['rewards.manage']);
+        $otherManager = $this->user('other-manager', ['rewards.manage']);
+        $service = app(RewardProgramPolicyService::class);
+        $draft = $service->createDraft($author, $this->completeRules(), 'create', 'other-manager-create', 'other-manager-create');
+
+        $this->expectException(\App\Services\Rewards\RewardPolicyLifecycleException::class);
+        $this->expectExceptionMessage('POLICY_DRAFT_EDIT_NOT_ALLOWED');
+        $service->updateDraft($draft, $otherManager, $this->completeRules(), 'attempt edit', 'other-manager-edit', 'other-manager-edit');
+    }
+
+    public function test_submitted_approved_active_and_retired_versions_cannot_be_edited_as_drafts(): void
+    {
+        $author = $this->user('admin', ['rewards.manage']);
+        $service = app(RewardProgramPolicyService::class);
+
+        foreach (['draft_submitted', 'approved', 'active', 'retired'] as $state) {
+            $policy = $service->createDraft($author, $this->completeRules(), 'create', 'edit-lock-'.$state, 'edit-lock-'.$state);
+            $policy->forceFill([
+                'state' => $state === 'draft_submitted' ? 'draft' : $state,
+                'submitted_at' => $state === 'draft_submitted' ? now() : null,
+            ])->save();
+
+            try {
+                $service->updateDraft($policy, $author, $this->completeRules(), 'attempt edit', 'edit-lock-update-'.$state, 'edit-lock-update-'.$state);
+                $this->fail('Expected non-editable policy version rejection for '.$state.'.');
+            } catch (\App\Services\Rewards\RewardPolicyLifecycleException $exception) {
+                $this->assertSame('POLICY_DRAFT_EDIT_NOT_ALLOWED', $exception->getMessage());
+            }
+        }
     }
 
     public function test_audit_is_append_only_and_redacts_sensitive_values(): void
