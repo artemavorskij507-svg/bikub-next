@@ -1,0 +1,10 @@
+<?php
+namespace Tests\Feature\Admin\Rewards;
+use App\Services\Rewards\RewardProgramPolicyRulesValidator;use App\Services\Rewards\RewardPolicyLifecycleException;use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+final class RewardProgramPolicyRulesValidatorTest extends TestCase {
+ private function valid():array{return ['program_enabled'=>false,'earning_enabled'=>true,'redemption_enabled'=>true,'referrals_enabled'=>false,'points_per_nok'=>10,'points_per_completed_order'=>5,'minimum_order_ore'=>0,'pending_days'=>7,'expiry_days'=>365,'points_per_nok_redemption'=>1000,'maximum_redemption_percent'=>20,'referrals'=>['referrer_points'=>0,'referred_customer_points'=>0,'qualification_order_count'=>1,'reward_delay_days'=>7]];}
+ public function test_owner_v1_and_disabled_referrals_are_valid():void{app(RewardProgramPolicyRulesValidator::class)->validateForActivation($this->valid());$this->assertTrue(true);}
+ #[DataProvider('invalid')] public function test_invalid_values_are_rejected(string $name, callable $mutate):void{$r=$this->valid();$mutate($r);$this->expectException(RewardPolicyLifecycleException::class);app(RewardProgramPolicyRulesValidator::class)->validateForActivation($r);}
+ public static function invalid():array{return [['missing',fn(&$r)=>$r['pending_days']=null],['unknown',fn(&$r)=>$r['x']=1],['refkey',fn(&$r)=>$r['referrals']['x']=1],['string',fn(&$r)=>$r['points_per_nok']='10'],['float',fn(&$r)=>$r['points_per_nok']=1.5],['negative',fn(&$r)=>$r['points_per_nok']=-1],['bool',fn(&$r)=>$r['earning_enabled']=1],['equal',fn(&$r)=>$r['expiry_days']=7],['below',fn(&$r)=>$r['expiry_days']=6],['earning',fn(&$r)=>[$r['earning_enabled']=true,$r['points_per_nok']=0,$r['points_per_completed_order']=0]],['rate',fn(&$r)=>$r['points_per_nok_redemption']=0],['percent',fn(&$r)=>$r['maximum_redemption_percent']=101],['zero-percent',fn(&$r)=>$r['maximum_redemption_percent']=0],['referral',fn(&$r)=>[$r['referrals_enabled']=true,$r['referrals']['referrer_points']=0,$r['referrals']['referred_customer_points']=0]],['malformed',fn(&$r)=>$r['referrals']='bad']];}
+}
