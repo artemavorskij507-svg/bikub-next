@@ -9,12 +9,22 @@ use App\Models\OrderPriceQuote;
 use App\Models\OrderPriceQuoteVersion;
 use App\Models\User;
 use App\Services\Pricing\PriceQuoteNumberGenerator;
+use App\Services\Finance\CanonicalQuoteChargeAllocator;
+use App\Services\Finance\DecimalOreConverter;
+use App\Services\Finance\QuoteTotalReconciler;
+use App\Services\Finance\SnapshotDomainException;
+use App\Services\Rewards\RewardReferralBenefitService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ManualQuoteService
 {
-    public function __construct(private readonly PriceQuoteNumberGenerator $numbers) {}
+    public function __construct(
+        private readonly PriceQuoteNumberGenerator $numbers,
+        private readonly CanonicalQuoteChargeAllocator $allocator,
+        private readonly DecimalOreConverter $decimal,
+        private readonly QuoteTotalReconciler $reconciler,
+    ) {}
 
     public function prepare(Order $order, User $actor, array $data): OrderPriceQuote
     {
@@ -35,53 +45,123 @@ class ManualQuoteService
             throw ValidationException::withMessages(['currency' => 'Manual quote currency must be NOK.']);
         }
 
-        if ($subtotal < 0 || $fees < 0 || $tax < 0 || $total <= 0) {
-            throw ValidationException::withMessages(['total' => 'Manual quote total must be positive.']);
+        // ---- Explicit trusted canonical allocation (supported V1 path) ----
+        // Ownership is NEVER inferred from the free-form subtotal/fees/tax totals
+        // or from arbitrary breakdown labels. A supported quote must carry
+        // explicit, server-validated canonical charge lines.
+        $rawCanonical = $data['canonical_lines'] ?? null;
+        $canonicalAllocation = null;
+        $canonicalVersion = null;
+
+        if ($rawCanonical !== null) {
+            if (! is_array($rawCanonical) || $rawCanonical === []) {
+                throw ValidationException::withMessages(['canonical_lines' => 'Explicit canonical charge lines are required for supported quotes.']);
+            }
+            try {
+                $allocation = $this->allocator->resolve($rawCanonical);
+            } catch (\InvalidArgumentException $e) {
+                throw ValidationException::withMessages(['canonical_lines' => 'Invalid canonical allocation: ' . $e->getMessage()]);
+            }
+            if ($allocation->calculation_version === '') {
+                throw ValidationException::withMessages(['canonical_lines' => 'canonical_lines must carry an explicit calculation_version']);
+            }
+
+            // Derive and reconcile against optionally supplied display totals.
+            $subtotal = round((float) ($data['subtotal'] ?? 0), 2);
+            $fees = round((float) ($data['fees_total'] ?? 0), 2);
+            $tax = round((float) ($data['tax_total'] ?? 0), 2);
+            $total = round((float) ($data['total'] ?? 0), 2);
+
+            $quoteOre = [
+                'subtotal' => $this->decimal->toOre((string) $subtotal),
+                'fees' => $this->decimal->toOre((string) $fees),
+                'discounts' => $this->decimal->toOre('0'),
+                'tax' => $this->decimal->toOre((string) $tax),
+                'total' => $this->decimal->toOre((string) $total),
+            ];
+            try {
+                $this->reconciler->reconcileCanonicalConsistency($quoteOre, $allocation);
+            } catch (\InvalidArgumentException $e) {
+                throw ValidationException::withMessages(['canonical_lines' => 'Canonical allocation does not reconcile with quote totals: ' . $e->getMessage()]);
+            }
+
+            // Net canonical amount must equal the quote total as a positive magnitude.
+            if ($allocation->eligible_bikube_owned_amount_ore < 0) {
+                throw ValidationException::withMessages(['canonical_lines' => 'canonical allocation net total cannot be negative']);
+            }
+
+            $canonicalAllocation = [
+                'lines' => $allocation->canonical_lines,
+                'gross_bikube_eligible_ore' => $allocation->gross_bikube_eligible_ore,
+                'internal_discount_ore' => $allocation->internal_discount_ore,
+                'points_redemption_ore' => $allocation->points_redemption_ore,
+                'eligible_bikube_owned_amount_ore' => $allocation->eligible_bikube_owned_amount_ore,
+                'included_line_codes' => $allocation->included_line_codes,
+                'excluded_line_codes' => $allocation->excluded_line_codes,
+                'calculation_version' => $allocation->calculation_version,
+            ];
+            $canonicalVersion = $allocation->calculation_version;
+
+            // Display breakdown is GENERATED from canonical lines (never the reverse).
+            $breakdown = $this->buildBreakdownFromCanonical($allocation->canonical_lines);
+        } else {
+            // Legacy/unsupported path: keep historical behavior, canonical stays null.
+            // Existing UI passes only subtotal/fees/tax/total — not typed lines — so it
+            // remains untyped and fails closed at acceptance (canonical_allocation_missing).
+            $subtotal = round((float) ($data['subtotal'] ?? 0), 2);
+            $fees = round((float) ($data['fees_total'] ?? 0), 2);
+            $tax = round((float) ($data['tax_total'] ?? 0), 2);
+            $total = round((float) ($data['total'] ?? ($subtotal + $fees + $tax)), 2);
+
+            if ($subtotal < 0 || $fees < 0 || $tax < 0 || $total <= 0) {
+                throw ValidationException::withMessages(['total' => 'Manual quote total must be positive.']);
+            }
+
+            $breakdown = [];
+            if ($subtotal > 0) {
+                $breakdown[] = ['code' => 'manual_service_price', 'label' => 'Manual service price', 'amount' => $subtotal];
+            }
+            if ($fees > 0) {
+                $breakdown[] = ['code' => 'manual_fees', 'label' => 'Manual fees', 'amount' => $fees];
+            }
+            if ($tax > 0) {
+                $breakdown[] = ['code' => 'manual_tax', 'label' => 'Manual tax', 'amount' => $tax];
+            }
         }
 
-        return DB::transaction(function () use ($order, $actor, $subtotal, $fees, $tax, $total, $currency, $customerNote, $internalNote, $changeReason, $data): OrderPriceQuote {
+        $payload = [
+            'mode' => 'manual_quote_preparation',
+            'customer_note' => $customerNote,
+            'internal_note' => $internalNote,
+            'included' => trim((string) ($data['included'] ?? '')) ?: null,
+            'excluded' => trim((string) ($data['excluded'] ?? '')) ?: null,
+            'prepared_by_id' => $actor->id,
+            'prepared_at' => now()->toIso8601String(),
+            'payment_truth' => 'Payment is not reserved. Customer acceptance and payment reservation are separate later steps.',
+        ];
+
+        $attributes = [
+            'status' => 'quote_prepared',
+            'currency' => $currency,
+            'subtotal' => $subtotal,
+            'fees_total' => $fees,
+            'discounts_total' => 0,
+            'tax_total' => $tax,
+            'total' => $total,
+            'breakdown' => $breakdown,
+            'calculation_inputs' => array_filter($payload, fn ($value) => $value !== null && $value !== ''),
+            'canonical_allocation' => $canonicalAllocation,
+            'canonical_allocation_version' => $canonicalVersion,
+            'expires_at' => ($data['expires_at'] ?? null) ?: null,
+            'accepted_at' => null,
+        ];
+
+        return DB::transaction(function () use ($order, $actor, $subtotal, $fees, $tax, $total, $currency, $customerNote, $internalNote, $changeReason, $data, $canonicalAllocation, $canonicalVersion, $breakdown, $attributes): OrderPriceQuote {
             $quote = $order->latestPriceQuote();
 
             if ($quote && in_array($quote->status, ['quote_accepted', 'quote_declined'], true)) {
                 throw ValidationException::withMessages(['quote' => 'Accepted or declined quotes cannot be edited in this slice.']);
             }
-
-            $breakdown = [
-                ['code' => 'manual_service_price', 'label' => 'Manual service price', 'amount' => $subtotal],
-            ];
-
-            if ($fees > 0) {
-                $breakdown[] = ['code' => 'manual_fees', 'label' => 'Manual fees', 'amount' => $fees];
-            }
-
-            if ($tax > 0) {
-                $breakdown[] = ['code' => 'manual_tax', 'label' => 'Manual tax', 'amount' => $tax];
-            }
-
-            $payload = [
-                'mode' => 'manual_quote_preparation',
-                'customer_note' => $customerNote,
-                'internal_note' => $internalNote,
-                'included' => trim((string) ($data['included'] ?? '')) ?: null,
-                'excluded' => trim((string) ($data['excluded'] ?? '')) ?: null,
-                'prepared_by_id' => $actor->id,
-                'prepared_at' => now()->toIso8601String(),
-                'payment_truth' => 'Payment is not reserved. Customer acceptance and payment reservation are separate later steps.',
-            ];
-
-            $attributes = [
-                'status' => 'quote_prepared',
-                'currency' => $currency,
-                'subtotal' => $subtotal,
-                'fees_total' => $fees,
-                'discounts_total' => 0,
-                'tax_total' => $tax,
-                'total' => $total,
-                'breakdown' => $breakdown,
-                'calculation_inputs' => array_filter($payload, fn ($value) => $value !== null && $value !== ''),
-                'expires_at' => ($data['expires_at'] ?? null) ?: null,
-                'accepted_at' => null,
-            ];
 
             $isRevision = $quote && in_array($quote->status, ['manual_review_required', 'quote_prepared', 'quote_sent', 'estimated'], true);
 
@@ -386,5 +466,29 @@ class ManualQuoteService
         if ($order->paymentRecords()->whereIn('status', ['reserved', 'paid', 'captured'])->exists()) {
             throw ValidationException::withMessages(['payment' => 'A reserved or paid payment record already exists. Manual quote preparation is blocked.']);
         }
+    }
+
+    /**
+     * Generate the display breakdown from trusted canonical lines.
+     *
+     * This is a one-way derivation: canonical lines are the source of truth,
+     * the free-form breakdown is only for UI compatibility and is NEVER used
+     * as the reverse-mapping source for canonical allocation.
+     *
+     * @param array<int,array<string,mixed>> $canonicalLines
+     * @return array<int,array<string,mixed>>
+     */
+    private function buildBreakdownFromCanonical(array $canonicalLines): array
+    {
+        $breakdown = [];
+        foreach ($canonicalLines as $line) {
+            $breakdown[] = [
+                'code' => $line['code'],
+                'label' => $line['label'],
+                'amount' => ($line['amount_ore'] ?? 0) / 100,
+                'category' => $line['category'],
+            ];
+        }
+        return $breakdown;
     }
 }

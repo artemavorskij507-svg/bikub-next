@@ -63,7 +63,75 @@ class RewardReferralBenefitService
             $inputs = $quote->calculation_inputs ?? [];
             $inputs['reward_discount_snapshot'] = $snapshot;
             $existingDiscountOre = max(0, (int) round((float) $quote->discounts_total * 100));
-            $quote->update(['discounts_total'=>($existingDiscountOre + $discountOre) / 100,'total'=>max(0, (int) round((float) $quote->total * 100) - $discountOre) / 100,'breakdown'=>$breakdown,'calculation_inputs'=>$inputs]);
+            $newDiscountsTotal = ($existingDiscountOre + $discountOre) / 100;
+            $newTotal = max(0, (int) round((float) $quote->total * 100) - $discountOre) / 100;
+
+            // If the quote carries an explicit trusted canonical allocation, the
+            // referral discount must ALSO be represented as a typed internal_discount
+            // line and the whole allocation re-validated so canonical/discounts/
+            // total/breakdown all reconcile. Legacy (null) quotes keep the old
+            // free-form behaviour and fail closed at acceptance.
+            $canonicalUpdate = [];
+            $canonical = $quote->canonical_allocation;
+            if (is_array($canonical)) {
+                $lines = $canonical['lines'] ?? [];
+                $lines = collect($lines)->reject(fn ($line) => ($line['code'] ?? null) === 'reward_referral_first_order')->values()->all();
+                $lines[] = [
+                    'code' => 'reward_referral_first_order',
+                    'label' => 'Referral first-order benefit',
+                    'category' => 'internal_discount',
+                    'amount_ore' => -$discountOre,
+                    'revenue_owner' => 'bikube',
+                    'rewards_eligible' => false,
+                    'refundable' => false,
+                    'source' => 'reward_referral_first_order',
+                    'calculation_version' => $canonical['calculation_version'] ?? 'v1',
+                    'metadata' => [
+                        'entitlement_id' => $entitlement->id,
+                        'percentage_bps' => $entitlement->percentage_bps,
+                        'cap_ore' => $entitlement->cap_ore,
+                        'quote_basis_hash' => $basisHash,
+                    ],
+                ];
+                $allocator = app(\App\Services\Finance\CanonicalQuoteChargeAllocator::class);
+                $allocation = $allocator->resolve($lines);
+                $reconciler = app(\App\Services\Finance\QuoteTotalReconciler::class);
+                $quoteOre = [
+                    'subtotal' => (int) round((float) $quote->subtotal * 100),
+                    'fees' => (int) round((float) $quote->fees_total * 100),
+                    'discounts' => (int) round($newDiscountsTotal * 100),
+                    'tax' => (int) round((float) $quote->tax_total * 100),
+                    'total' => (int) round($newTotal * 100),
+                ];
+                $reconciler->reconcileCanonicalConsistency($quoteOre, $allocation);
+                $canonicalUpdate['canonical_allocation'] = [
+                    'lines' => $allocation->canonical_lines,
+                    'gross_bikube_eligible_ore' => $allocation->gross_bikube_eligible_ore,
+                    'internal_discount_ore' => $allocation->internal_discount_ore,
+                    'points_redemption_ore' => $allocation->points_redemption_ore,
+                    'eligible_bikube_owned_amount_ore' => $allocation->eligible_bikube_owned_amount_ore,
+                    'included_line_codes' => $allocation->included_line_codes,
+                    'excluded_line_codes' => $allocation->excluded_line_codes,
+                    'calculation_version' => $allocation->calculation_version,
+                ];
+                // Regenerate display breakdown from the updated canonical lines.
+                $breakdown = [];
+                foreach ($allocation->canonical_lines as $line) {
+                    $breakdown[] = [
+                        'code' => $line['code'],
+                        'label' => $line['label'],
+                        'amount' => $line['amount_ore'] / 100,
+                        'category' => $line['category'],
+                    ];
+                }
+            }
+
+            $quote->update(array_filter([
+                'discounts_total' => $newDiscountsTotal,
+                'total' => $newTotal,
+                'breakdown' => $breakdown,
+                'calculation_inputs' => $inputs,
+            ] + $canonicalUpdate, fn ($v) => $v !== null));
             return $entitlement->refresh();
         });
     }

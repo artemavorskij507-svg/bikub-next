@@ -253,9 +253,10 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        // The trigger migration + B1 migration were applied by RefreshDatabase.
-        // Rolling both back must succeed and remove the table.
-        $this->artisan('migrate:rollback', ['--step' => 2, '--force' => true])->assertExitCode(0);
+        // The snapshot table migration (B1), the append-only trigger (B4) and the
+        // canonical allocation column (C1) were applied by RefreshDatabase. Rolling
+        // the last three back must remove both the table and the trigger.
+        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertExitCode(0);
         $exists = DB::selectOne("SELECT to_regclass('public.order_price_quote_allocation_snapshots') AS t");
         $this->assertNull($exists->t);
     }
@@ -265,7 +266,7 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        $this->artisan('migrate:rollback', ['--step' => 2, '--force' => true])->assertExitCode(0);
+        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertExitCode(0);
         $this->artisan('migrate', ['--force' => true])->assertExitCode(0);
 
         $order = $this->makeOrder();
