@@ -253,12 +253,27 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        // The snapshot table migration (B1), the append-only trigger (B4) and the
-        // canonical allocation column (C1) were applied by RefreshDatabase. Rolling
-        // the last three back must remove both the table and the trigger.
-        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertExitCode(0);
+        // The snapshot table (B1) and its append-only trigger (B4) were applied by
+        // RefreshDatabase alongside many unrelated later migrations. Roll them back
+        // by EXACT PATH (dependency order: trigger before table) so the assertion
+        // does not depend on the snapshot migrations being the globally latest.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+
         $exists = DB::selectOne("SELECT to_regclass('public.order_price_quote_allocation_snapshots') AS t");
         $this->assertNull($exists->t);
+
+        $trigger = DB::selectOne("SELECT proname FROM pg_proc WHERE proname = 'deny_allocation_snapshot_write'");
+        $this->assertEmpty($trigger, 'append-only trigger function must be removed on rollback');
+
+        // Unrelated later migrations must remain applied (isolation proof).
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.order_price_quotes') AS t")->t);
     }
 
     public function test_re_migration_restores_protection(): void
@@ -266,8 +281,23 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertExitCode(0);
-        $this->artisan('migrate', ['--force' => true])->assertExitCode(0);
+        // Exact-path rollback (trigger then table), then exact-path re-up.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
+            '--force' => true,
+        ])->assertExitCode(0);
 
         $order = $this->makeOrder();
         $quote = $this->makeQuote($order);

@@ -17,7 +17,7 @@ class AccountManualQuoteController extends Controller
         $quotes->accept($order, $request->user());
 
         return redirect()
-            ->route('account.orders.show', $order)
+            ->back(fallback: route('account.dashboard'))
             ->with('status', 'Manual quote accepted. Payment reservation is the next separate step.');
     }
 
@@ -32,7 +32,7 @@ class AccountManualQuoteController extends Controller
         $quotes->decline($order, $request->user(), $data['reason'] ?? null);
 
         return redirect()
-            ->route('account.orders.show', $order)
+            ->back(fallback: route('account.dashboard'))
             ->with('status', 'Manual quote declined. Dispatcher may contact you or cancel the request manually.');
     }
 }

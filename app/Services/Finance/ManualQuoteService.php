@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderPriceQuote;
+use App\Models\OrderPriceQuoteAllocationSnapshot;
 use App\Models\OrderPriceQuoteVersion;
 use App\Models\User;
 use App\Services\Pricing\PriceQuoteNumberGenerator;
@@ -13,6 +14,7 @@ use App\Services\Finance\CanonicalQuoteChargeAllocator;
 use App\Services\Finance\DecimalOreConverter;
 use App\Services\Finance\QuoteTotalReconciler;
 use App\Services\Finance\SnapshotDomainException;
+use App\Services\Finance\AcceptedQuoteAllocationSnapshotService;
 use App\Services\Rewards\RewardReferralBenefitService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +26,7 @@ class ManualQuoteService
         private readonly CanonicalQuoteChargeAllocator $allocator,
         private readonly DecimalOreConverter $decimal,
         private readonly QuoteTotalReconciler $reconciler,
+        private readonly AcceptedQuoteAllocationSnapshotService $snapshots,
     ) {}
 
     public function prepare(Order $order, User $actor, array $data): OrderPriceQuote
@@ -336,37 +339,168 @@ class ManualQuoteService
     public function accept(Order $order, User $actor): OrderPriceQuote
     {
         $order->loadMissing(['priceQuotes', 'paymentRecords']);
-        $quote = $this->assertCanCustomerDecide($order, accepting: true);
 
-        return DB::transaction(function () use ($order, $actor, $quote): OrderPriceQuote {
+        return DB::transaction(function () use ($order, $actor): OrderPriceQuote {
+            // Lock the order row for the whole acceptance to serialize concurrent calls.
+            $lockedOrder = Order::lockForUpdate()->findOrFail($order->id);
+
+            if (in_array($lockedOrder->status, [OrderStatus::Cancelled, OrderStatus::Completed], true)) {
+                throw ValidationException::withMessages(['order' => 'Cancelled or completed orders cannot change quote decisions.']);
+            }
+
+            $quote = OrderPriceQuote::lockForUpdate()
+                ->where('order_id', $lockedOrder->id)
+                ->orderByDesc('created_at')
+                ->first();
+
+            if (! $quote) {
+                throw ValidationException::withMessages(['quote' => 'No price quote exists for this order.']);
+            }
+            if ((int) $quote->order_id !== (int) $lockedOrder->id) {
+                throw ValidationException::withMessages(['quote' => 'Quote does not belong to this order.']);
+            }
+
+            // Fail-closed: a trusted typed canonical allocation is mandatory before acceptance.
+            $this->assertCanonicalAllocationRequired($quote);
+
+            $canonicalLines = $quote->canonical_allocation['lines'];
+
+            $alreadyAccepted = $quote->status === 'quote_accepted' && $quote->accepted_at !== null;
+
+            if ($alreadyAccepted) {
+                // Idempotent retry: re-validate canonical and ensure exactly one snapshot
+                // exists (returns the existing snapshot when identity + checksum match).
+                // No mutation of accepted_at / accepted_by, no duplicate event. The order
+                // payment gate below is intentionally skipped because the quote is already
+                // accepted; re-acceptance only re-confirms the immutable snapshot.
+                $this->createAcceptedSnapshot($lockedOrder, $quote, $actor, $canonicalLines);
+
+                return $quote->refresh();
+            }
+
+            if ($lockedOrder->payment_status !== PaymentStatus::NotRequired) {
+                throw ValidationException::withMessages(['payment' => 'Quote can only be accepted before payment reservation starts.']);
+            }
+            if ($lockedOrder->paymentRecords()->whereIn('status', ['reserved', 'paid', 'captured'])->exists()) {
+                throw ValidationException::withMessages(['payment' => 'A reserved or paid payment record already exists.']);
+            }
+            if (! in_array($quote->status, ['quote_prepared', 'quote_sent'], true)) {
+                throw ValidationException::withMessages(['quote' => 'Only prepared manual quotes can be accepted.']);
+            }
+            if ((float) $quote->total <= 0) {
+                throw ValidationException::withMessages(['quote' => 'Quote cannot be accepted.']);
+            }
+            if ($quote->accepted_at !== null || $quote->status === 'quote_accepted') {
+                throw ValidationException::withMessages(['quote' => 'Quote has already been accepted.']);
+            }
+            if ($quote->expires_at && $quote->expires_at->isPast()) {
+                throw ValidationException::withMessages(['quote' => 'This manual quote has expired.']);
+            }
+
+            $fromStatus = $lockedOrder->payment_status->value;
+
+            // Persist acceptance state inside the same transaction as the snapshot.
             $quote->update([
                 'status' => 'quote_accepted',
                 'accepted_at' => now(),
+                'accepted_by_user_id' => $actor->id,
             ]);
+            $lockedOrder->update(['payment_status' => PaymentStatus::Pending]);
 
-            $fromStatus = $order->payment_status->value;
-            $order->update(['payment_status' => PaymentStatus::Pending]);
+            // Atomic snapshot creation. If this throws (validation, reconciliation,
+            // persistence or duplicate-content conflict), the whole transaction rolls
+            // back: quote status / accepted_at / accepted_by all revert, and no snapshot
+            // row survives. Side effects below are deferred until after commit.
+            $this->createAcceptedSnapshot($lockedOrder, $quote->refresh(), $actor, $canonicalLines);
 
-            $order->events()->create([
-                'actor_type' => User::class,
-                'actor_id' => $actor->id,
-                'event_type' => 'manual_quote.accepted',
-                'from_status' => $fromStatus,
-                'to_status' => PaymentStatus::Pending->value,
-                'payload' => [
-                    'quote_id' => $quote->id,
-                    'quote_number' => $quote->quote_number,
-                    'total' => (float) $quote->total,
-                    'currency' => $quote->currency,
-                    'payment_mutation' => 'none',
-                    'next_step' => 'awaiting_payment_reservation',
-                ],
-                'note' => 'Customer accepted manual quote. Payment reservation is a separate next step.',
-                'created_at' => now(),
-            ]);
+            DB::afterCommit(function () use ($lockedOrder, $quote, $actor, $fromStatus): void {
+                $lockedOrder->events()->create([
+                    'actor_type' => User::class,
+                    'actor_id' => $actor->id,
+                    'event_type' => 'manual_quote.accepted',
+                    'from_status' => $fromStatus,
+                    'to_status' => PaymentStatus::Pending->value,
+                    'payload' => [
+                        'quote_id' => $quote->id,
+                        'quote_number' => $quote->quote_number,
+                        'total' => (float) $quote->total,
+                        'currency' => $quote->currency,
+                        'payment_mutation' => 'none',
+                        'next_step' => 'awaiting_payment_reservation',
+                        'canonical_snapshot_created' => true,
+                    ],
+                    'note' => 'Customer accepted manual quote. Payment reservation is a separate next step. Accepted allocation snapshot persisted.',
+                    'created_at' => now(),
+                ]);
+            });
 
             return $quote->refresh();
         });
+    }
+
+    /**
+     * Fail-closed canonical requirement: a trusted typed allocation must be present
+     * with a version and reconcile through the allocator. Free-form breakdown or
+     * arbitrary totals are never used. Throws a stable, user-safe validation error
+     * with the reason "canonical_allocation_missing" when unsupported.
+     */
+    private function assertCanonicalAllocationRequired(OrderPriceQuote $quote): void
+    {
+        $allocation = $quote->canonical_allocation;
+
+        if (! is_array($allocation) || empty($allocation)) {
+            throw ValidationException::withMessages(['quote' => 'This quote cannot be accepted because it is missing the trusted canonical allocation.']);
+        }
+        if (empty($allocation['lines']) || ! is_array($allocation['lines'])) {
+            throw ValidationException::withMessages(['quote' => 'This quote cannot be accepted because its canonical allocation has no typed lines.']);
+        }
+        if (empty($allocation['canonical_allocation_version'] ?? $allocation['calculation_version'] ?? $quote->canonical_allocation_version)) {
+            throw ValidationException::withMessages(['quote' => 'This quote cannot be accepted because its canonical allocation version is missing.']);
+        }
+
+        try {
+            $this->allocator->resolve($allocation['lines']);
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['quote' => 'This quote cannot be accepted: its canonical allocation no longer reconciles with the quote totals.']);
+        }
+    }
+
+    /**
+     * Persists the immutable accepted-allocation snapshot for a quote that is
+     * already in the accepted state. Canonical lines are read ONLY from the
+     * trusted persisted quote.canonical_allocation.lines; no caller-supplied
+     * checksum, eligible total or converted totals are accepted.
+     *
+     * Known domain failures are mapped to a single user-safe ValidationException
+     * with a stable error key. Unexpected exceptions are re-thrown so real
+     * defects remain observable.
+     */
+    private function createAcceptedSnapshot(Order $order, OrderPriceQuote $quote, User $actor, array $canonicalLines): OrderPriceQuoteAllocationSnapshot
+    {
+        try {
+            return $this->snapshots->create($order, $quote, $actor, $canonicalLines, 'manual_quote_acceptance');
+        } catch (SnapshotDomainException $e) {
+            throw ValidationException::withMessages(['quote' => $this->snapshotFailureMessage($e->reasonCode)]);
+        } catch (\InvalidArgumentException $e) {
+            // Reconciler / allocator domain failure (e.g. total divergence, malformed line).
+            throw ValidationException::withMessages(['quote' => $this->snapshotFailureMessage('reconciliation_failed')]);
+        }
+    }
+
+    private function snapshotFailureMessage(string $reason): string
+    {
+        return match ($reason) {
+            'canonical_allocation_missing' => 'This quote cannot be accepted because it is missing the trusted canonical allocation.',
+            'quote_order_mismatch' => 'This quote does not belong to the referenced order.',
+            'quote_not_accepted' => 'This quote is not in an accepted state.',
+            'quote_version_mismatch' => 'This quote version does not match the accepted state.',
+            'duplicate_content_conflict' => 'This quote has already been accepted with different allocation content and cannot be re-accepted.',
+            'snapshot_checksum_invalid' => 'The accepted allocation snapshot failed integrity verification.',
+            'reconciliation_failed' => 'This quote cannot be accepted: its allocation no longer reconciles with the quote totals.',
+            'accepted_by_invalid' => 'The accepting user could not be verified.',
+            'snapshot_persist_failed' => 'The accepted allocation snapshot could not be persisted.',
+            default => 'This quote cannot be accepted due to an allocation integrity problem.',
+        };
     }
 
     public function decline(Order $order, User $actor, ?string $reason = null): OrderPriceQuote
