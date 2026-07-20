@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Feature\Finance\SnapshotTriggerControl;
 
 /**
  * Real PostgreSQL concurrency tests for AcceptedQuoteAllocationSnapshotService.
@@ -23,6 +24,7 @@ use Tests\TestCase;
 final class AcceptedQuoteAllocationConcurrencyTest extends TestCase
 {
     use RefreshDatabase;
+    use SnapshotTriggerControl;
 
     private function scenario(): ServiceScenario
     {
@@ -67,10 +69,12 @@ final class AcceptedQuoteAllocationConcurrencyTest extends TestCase
 
     protected function tearDown(): void
     {
-        DB::table('order_price_quote_allocation_snapshots')->delete();
-        DB::table('order_price_quotes')->delete();
-        DB::table('orders')->delete();
-        DB::table('users')->where('email', 'like', '%@example.test')->delete();
+        $this->withSnapshotTriggerDisabled(function (): void {
+            DB::table('order_price_quote_allocation_snapshots')->delete();
+            DB::table('order_price_quotes')->delete();
+            DB::table('orders')->delete();
+            DB::table('users')->where('email', 'like', '%@example.test')->delete();
+        });
         parent::tearDown();
     }
 

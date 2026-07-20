@@ -13,8 +13,8 @@ return new class extends Migration {
         Schema::create('order_price_quote_allocation_snapshots', function (Blueprint $table): void {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->foreignId('order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('order_price_quote_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('order_id')->constrained()->restrictOnDelete();
+            $table->foreignId('order_price_quote_id')->unique()->constrained()->restrictOnDelete();
             $table->foreignId('order_price_quote_version_id')->nullable()->constrained('order_price_quote_versions')->nullOnDelete();
             $table->foreignId('accepted_by_user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('accepted_at');

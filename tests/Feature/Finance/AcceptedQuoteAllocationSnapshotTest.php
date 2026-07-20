@@ -19,10 +19,12 @@ use App\Services\Finance\SnapshotDomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Feature\Finance\SnapshotTriggerControl;
 
 final class AcceptedQuoteAllocationSnapshotTest extends TestCase
 {
     use RefreshDatabase;
+    use SnapshotTriggerControl;
 
     private AcceptedQuoteAllocationSnapshotService $service;
 
@@ -431,7 +433,7 @@ final class AcceptedQuoteAllocationSnapshotTest extends TestCase
         $this->service->create($order, $quote, $user, $this->canonicalLines(), 'test');
         $snap = OrderPriceQuoteAllocationSnapshot::where('order_price_quote_id', $quote->id)->first();
         // tamper stored checksum directly (bypassing immutability guard for test only)
-        DB::table('order_price_quote_allocation_snapshots')->where('id', $snap->id)->update(['checksum' => str_repeat('0', 64)]);
+        $this->withSnapshotTriggerDisabled(fn () => DB::table('order_price_quote_allocation_snapshots')->where('id', $snap->id)->update(['checksum' => str_repeat('0', 64)]));
 
         $result = $this->service->resolveTrustedForAcceptedQuote($order, $quote);
         $this->assertFalse($result['ok']);
@@ -449,7 +451,7 @@ final class AcceptedQuoteAllocationSnapshotTest extends TestCase
         // Tamper persisted order_id to a different existing order row (no FK violation)
         // to simulate identity mismatch detected at resolve time.
         $otherOrder = $this->makeOrder();
-        DB::table('order_price_quote_allocation_snapshots')->where('id', $snap->id)->update(['order_id' => $otherOrder->id]);
+        $this->withSnapshotTriggerDisabled(fn () => DB::table('order_price_quote_allocation_snapshots')->where('id', $snap->id)->update(['order_id' => $otherOrder->id]));
 
         $result = $this->service->resolveTrustedForAcceptedQuote($order, $quote);
         $this->assertFalse($result['ok']);

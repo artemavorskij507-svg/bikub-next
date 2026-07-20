@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\Finance\SnapshotDomainException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,8 +56,8 @@ final class OrderPriceQuoteAllocationSnapshot extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new \LogicException('Accepted quote allocation snapshots are immutable.'));
-        static::deleting(fn () => throw new \LogicException('Accepted quote allocation snapshots are immutable.'));
+        static::updating(fn () => throw new SnapshotDomainException('snapshot_immutable', 'Accepted quote allocation snapshots cannot be updated.'));
+        static::deleting(fn () => throw new SnapshotDomainException('snapshot_immutable', 'Accepted quote allocation snapshots cannot be deleted.'));
     }
 
     public function order(): BelongsTo { return $this->belongsTo(Order::class); }
