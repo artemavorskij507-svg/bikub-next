@@ -80,6 +80,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         'internal_note' => '',
         'expires_at' => '',
         'change_reason' => '',
+        'canonical_lines' => [],
     ];
 
     /** Request-customer-information modal state. */
@@ -194,7 +195,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
 
     // --- Prepare manual quote (delegates to ManualQuoteService) -----------------
 
-    public function getCanPrepareQuoteProperty(): bool
+    public function canPrepareQuote(): bool
     {
         if (! ($this->presenterData()['is_manual_quote'] ?? false)) {
             return false;
@@ -211,11 +212,9 @@ class OrderOperationsWorkspace extends AdminOsModulePage
 
     public function openPrepare(): void
     {
-        if (! $this->canPrepareQuote) {
+        if (! $this->canPrepareQuote()) {
             return;
         }
-
-        // ManualQuoteService::prepare() already updates an existing
         // quote_prepared/quote_sent/manual_review_required/estimated quote in
         // place rather than only creating a new one - this pre-fills the form
         // with those real current values so revising doesn't mean retyping
@@ -245,10 +244,32 @@ class OrderOperationsWorkspace extends AdminOsModulePage
         $this->showPrepare = false;
     }
 
+    public function addCanonicalLine(): void
+    {
+        $this->prepareForm['canonical_lines'][] = [
+            'code' => '',
+            'label' => '',
+            'category' => '',
+            'amount_nok' => '',
+            'revenue_owner' => '',
+            'rewards_eligible' => false,
+            'refundable' => false,
+            'source' => 'manual_quote_preparation',
+            'calculation_version' => 'v1',
+        ];
+    }
+
+    public function removeCanonicalLine(int $index): void
+    {
+        $lines = $this->prepareForm['canonical_lines'] ?? [];
+        unset($lines[$index]);
+        $this->prepareForm['canonical_lines'] = array_values($lines);
+    }
+
     public function submitPrepare(): void
     {
         // Re-assert through the service guard right before mutating.
-        if (! $this->canPrepareQuote) {
+        if (! $this->canPrepareQuote()) {
             Notification::make()
                 ->title('Manual quote preparation is not available for this order.')
                 ->danger()
@@ -258,7 +279,30 @@ class OrderOperationsWorkspace extends AdminOsModulePage
             return;
         }
 
-        app(ManualQuoteService::class)->prepare($this->order, auth()->user(), $this->prepareForm);
+        // Convert UI NOK amounts to integer øre and strip client-only fields
+        // before calling the service. Eligible totals/checksums stay server-derived.
+        $form = $this->prepareForm;
+        try {
+            $form['canonical_lines'] = collect($form['canonical_lines'] ?? [])
+                ->map(function (array $line): array {
+                    $ore = app(\App\Services\Finance\DecimalOreConverter::class)->toOre((string) ($line['amount_nok'] ?? '0'));
+                    unset($line['amount_nok']);
+                    $line['amount_ore'] = $ore;
+
+                    return $line;
+                })
+                ->all();
+        } catch (\InvalidArgumentException $e) {
+            Notification::make()
+                ->title('Invalid amount')
+                ->body('One of the charge lines has a malformed amount. Use a number such as 129.00.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        app(ManualQuoteService::class)->prepare($this->order, auth()->user(), $form);
 
         $this->order->refresh()->load(['priceQuotes', 'events']);
         $this->showPrepare = false;
@@ -579,7 +623,7 @@ class OrderOperationsWorkspace extends AdminOsModulePage
 
             // intake / manual quote
             'presenter' => $presenter,
-            'can_prepare_quote' => $this->canPrepareQuote,
+            'can_prepare_quote' => $this->canPrepareQuote(),
             'can_resend_quote' => $this->canResendQuote,
             'is_quote_revision' => (bool) $latestQuote && in_array($latestQuote->status, ['manual_review_required', 'quote_prepared', 'quote_sent', 'estimated'], true),
             // Real "waiting on customer" state: the most recent relevant

@@ -21,7 +21,7 @@ final class CanonicalQuoteChargeAllocation
 
 final class CanonicalQuoteChargeAllocator
 {
-    private const CATEGORIES = ['service_fee','delivery_fee','platform_fee','retailer_goods','tax','tip','payment_fee','refundable_deposit','third_party_pass_through','internal_discount','points_redemption','other'];
+    private const CATEGORIES = ['service_fee','delivery_fee','platform_fee','worker_compensation','retailer_goods','tax','tip','payment_fee','refundable_deposit','third_party_pass_through','internal_discount','points_redemption','other'];
     private const OWNERS = ['bikube','retailer','worker','tax_authority','payment_provider','third_party','customer'];
     private const ELIGIBLE = ['service_fee','delivery_fee','platform_fee','other'];
     private const DEDUCTIONS = ['internal_discount','points_redemption'];

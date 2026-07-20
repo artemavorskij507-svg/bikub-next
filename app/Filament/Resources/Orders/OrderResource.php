@@ -20,8 +20,10 @@ use Filament\Forms\Components\Select;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -524,6 +526,53 @@ class OrderResource extends Resource
                 TextInput::make('fees_total')->label('Fees')->numeric()->minValue(0)->default(0)->required(),
                 TextInput::make('tax_total')->label('Tax')->numeric()->minValue(0)->default(0)->required(),
                 TextInput::make('total')->label('Total quote amount')->numeric()->minValue(0.01)->required(),
+                Repeater::make('canonical_lines')
+                    ->label('Trusted charge allocation (required for Rewards snapshot)')
+                    ->helperText('Each line is an explicit, server-validated charge. Amounts are entered in NOK and converted to integer øre server-side. Eligible totals, discounts and checksums are derived by the server — never submit them here.')
+                    ->required()
+                    ->minItems(1)
+                    ->addable(true)
+                    ->deletable(true)
+                    ->reorderable(false)
+                    ->schema([
+                        TextInput::make('code')->label('Line code')->required()->maxLength(64),
+                        TextInput::make('label')->label('Display label')->required()->maxLength(120),
+                        Select::make('category')
+                            ->label('Category')
+                            ->required()
+                            ->options([
+                                'service_fee' => 'BiKuBe service fee',
+                                'delivery_fee' => 'BiKuBe delivery fee',
+                                'platform_fee' => 'BiKuBe platform fee',
+                                'worker_compensation' => 'Worker compensation',
+                                'retailer_goods' => 'Retailer goods',
+                                'tax' => 'Tax',
+                                'tip' => 'Tip',
+                                'payment_fee' => 'Payment fee',
+                                'refundable_deposit' => 'Refundable deposit',
+                                'third_party_pass_through' => 'Third-party expense',
+                                'other' => 'Other',
+                                'internal_discount' => 'Internal discount',
+                                'points_redemption' => 'Points redemption',
+                            ]),
+                        TextInput::make('amount_nok')->label('Amount (NOK)')->numeric()->required(),
+                        Select::make('revenue_owner')
+                            ->label('Revenue owner')
+                            ->required()
+                            ->options([
+                                'bikube' => 'BiKuBe',
+                                'worker' => 'Worker',
+                                'retailer' => 'Retailer',
+                                'tax_authority' => 'Tax authority',
+                                'payment_provider' => 'Payment provider',
+                                'third_party' => 'Third party',
+                                'customer' => 'Customer',
+                            ]),
+                        Toggle::make('rewards_eligible')->label('Rewards eligible')->default(false),
+                        Toggle::make('refundable')->label('Refundable')->default(false),
+                        TextInput::make('source')->label('Source')->default('manual_quote_preparation')->required()->maxLength(64),
+                        TextInput::make('calculation_version')->label('Calculation version')->default('v1')->required()->maxLength(32),
+                    ]),
                 Textarea::make('customer_note')->label('Customer-facing quote note')->maxLength(3000)->helperText('Visible in later customer quote review. Payment is not reserved yet.'),
                 Textarea::make('included')->label('Included')->maxLength(2000),
                 Textarea::make('excluded')->label('Excluded / conditions')->maxLength(2000),
@@ -531,6 +580,16 @@ class OrderResource extends Resource
                 DateTimePicker::make('expires_at')->label('Quote expires at')->seconds(false),
             ])
             ->action(function (Order $record, array $data): void {
+                $data['canonical_lines'] = collect($data['canonical_lines'] ?? [])
+                    ->map(function (array $line): array {
+                        $ore = app(\App\Services\Finance\DecimalOreConverter::class)->toOre((string) ($line['amount_nok'] ?? '0'));
+                        unset($line['amount_nok']);
+                        $line['amount_ore'] = $ore;
+
+                        return $line;
+                    })
+                    ->all();
+
                 app(ManualQuoteService::class)->prepare($record, auth()->user(), $data);
 
                 Notification::make()

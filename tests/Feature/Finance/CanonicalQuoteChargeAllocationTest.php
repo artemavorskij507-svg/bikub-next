@@ -70,4 +70,69 @@ final class CanonicalQuoteChargeAllocationTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->allocator->resolve([$a,$a]);
     }
+
+    // ---------------------------------------------------------------------
+    // worker_compensation regression (C1.5)
+    // ---------------------------------------------------------------------
+
+    public function test_worker_compensation_is_accepted_category(): void
+    {
+        $result = $this->allocator->resolve([
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => 5000, 'revenue_owner' => 'worker']),
+        ]);
+        // worker_compensation is excluded from eligible, so owned eligible stays 0.
+        $this->assertSame(0, $result->eligible_bikube_owned_amount_ore);
+        $this->assertContains('wk', $result->excluded_line_codes);
+    }
+
+    public function test_worker_compensation_requires_positive_integer(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->allocator->resolve([
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => -1, 'revenue_owner' => 'worker']),
+        ]);
+    }
+
+    public function test_worker_compensation_zero_amount_rejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->allocator->resolve([
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => 0, 'revenue_owner' => 'worker']),
+        ]);
+    }
+
+    public function test_worker_owner_is_accepted(): void
+    {
+        $result = $this->allocator->resolve([
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => 4000, 'revenue_owner' => 'worker', 'rewards_eligible' => false]),
+            $this->line(['code' => 'svc', 'category' => 'service_fee', 'amount_ore' => 6000, 'revenue_owner' => 'bikube', 'rewards_eligible' => true]),
+        ]);
+        $this->assertSame(6000, $result->eligible_bikube_owned_amount_ore);
+        $this->assertContains('wk', $result->excluded_line_codes);
+        $this->assertNotContains('wk', $result->included_line_codes);
+    }
+
+    public function test_worker_compensation_excluded_even_when_rewards_eligible_true(): void
+    {
+        $result = $this->allocator->resolve([
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => 7000, 'revenue_owner' => 'worker', 'rewards_eligible' => true]),
+            $this->line(['code' => 'svc', 'category' => 'service_fee', 'amount_ore' => 3000, 'revenue_owner' => 'bikube', 'rewards_eligible' => true]),
+        ]);
+        // worker_compensation must NEVER count toward eligible even if caller lies.
+        $this->assertSame(3000, $result->eligible_bikube_owned_amount_ore);
+        $this->assertContains('wk', $result->excluded_line_codes);
+        $this->assertNotContains('wk', $result->included_line_codes);
+    }
+
+    public function test_existing_category_behaviour_unchanged_with_worker_mixed(): void
+    {
+        $result = $this->allocator->resolve([
+            $this->line(['code' => 'svc', 'category' => 'service_fee', 'amount_ore' => 10000, 'revenue_owner' => 'bikube', 'rewards_eligible' => true]),
+            $this->line(['code' => 'wk', 'category' => 'worker_compensation', 'amount_ore' => 8000, 'revenue_owner' => 'worker', 'rewards_eligible' => false]),
+            $this->line(['code' => 'goods', 'category' => 'retailer_goods', 'amount_ore' => 3000, 'revenue_owner' => 'retailer', 'rewards_eligible' => false]),
+        ]);
+        $this->assertSame(10000, $result->eligible_bikube_owned_amount_ore);
+        $this->assertSame(['svc'], $result->included_line_codes);
+        $this->assertSame(['goods', 'wk'], $result->excluded_line_codes);
+    }
 }

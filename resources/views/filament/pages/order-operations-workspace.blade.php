@@ -792,6 +792,50 @@
                     <div class="ows-field"><label>Tax</label><input type="number" step="0.01" min="0" wire:model="prepareForm.tax_total"></div>
                     <div class="ows-field"><label>Quote expires at</label><input type="datetime-local" wire:model="prepareForm.expires_at"></div>
                 </div>
+
+                <div class="ows-canon">
+                    <div class="ows-canon-h">Trusted charge allocation <span class="ows-canon-req">required for Rewards snapshot</span></div>
+                    <div class="ows-canon-d">Each line is an explicit, server-validated charge. Enter amounts in NOK; the server converts to integer øre. Eligible totals and checksums are derived server-side.</div>
+                    @foreach($prepareForm['canonical_lines'] as $ci => $cline)
+                        <div class="ows-canon-row">
+                            <input type="text" maxlength="64" placeholder="Code" wire:model="prepareForm.canonical_lines.{{ $ci }}.code">
+                            <input type="text" maxlength="120" placeholder="Label" wire:model="prepareForm.canonical_lines.{{ $ci }}.label">
+                            <select wire:model="prepareForm.canonical_lines.{{ $ci }}.category">
+                                <option value="">Category…</option>
+                                <option value="service_fee">BiKuBe service fee</option>
+                                <option value="delivery_fee">BiKuBe delivery fee</option>
+                                <option value="platform_fee">BiKuBe platform fee</option>
+                                <option value="worker_compensation">Worker compensation</option>
+                                <option value="retailer_goods">Retailer goods</option>
+                                <option value="tax">Tax</option>
+                                <option value="tip">Tip</option>
+                                <option value="payment_fee">Payment fee</option>
+                                <option value="refundable_deposit">Refundable deposit</option>
+                                <option value="third_party_pass_through">Third-party expense</option>
+                                <option value="other">Other</option>
+                                <option value="internal_discount">Internal discount</option>
+                                <option value="points_redemption">Points redemption</option>
+                            </select>
+                            <input type="number" step="0.01" min="0" placeholder="Amount NOK" wire:model="prepareForm.canonical_lines.{{ $ci }}.amount_nok">
+                            <select wire:model="prepareForm.canonical_lines.{{ $ci }}.revenue_owner">
+                                <option value="">Owner…</option>
+                                <option value="bikube">BiKuBe</option>
+                                <option value="worker">Worker</option>
+                                <option value="retailer">Retailer</option>
+                                <option value="tax_authority">Tax authority</option>
+                                <option value="payment_provider">Payment provider</option>
+                                <option value="third_party">Third party</option>
+                                <option value="customer">Customer</option>
+                            </select>
+                            <label class="ows-canon-chk"><input type="checkbox" wire:model="prepareForm.canonical_lines.{{ $ci }}.rewards_eligible"> Rewards</label>
+                            <label class="ows-canon-chk"><input type="checkbox" wire:model="prepareForm.canonical_lines.{{ $ci }}.refundable"> Refundable</label>
+                            <input type="text" maxlength="64" placeholder="Source" wire:model="prepareForm.canonical_lines.{{ $ci }}.source">
+                            <input type="text" maxlength="32" placeholder="v1" wire:model="prepareForm.canonical_lines.{{ $ci }}.calculation_version">
+                            <button type="button" class="ows-btn" style="--h:#ef4444" wire:click="removeCanonicalLine({{ $ci }})">×</button>
+                        </div>
+                    @endforeach
+                    <button type="button" class="ows-btn" wire:click="addCanonicalLine">+ Add charge line</button>
+                </div>
                 <div class="ows-field"><label>Customer-facing quote note</label><textarea wire:model="prepareForm.customer_note" placeholder="Visible in later customer quote review. Payment is not reserved yet."></textarea></div>
                 <div class="ows-row2">
                     <div class="ows-field"><label>Included</label><textarea wire:model="prepareForm.included"></textarea></div>
