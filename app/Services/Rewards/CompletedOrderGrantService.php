@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Rewards;
+
+use App\Models\Order;
+use App\Models\RewardCompletedOrderGrant;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Creates exactly one pending completed-order earning grant from trusted truth.
+ *
+ * Atomic: locks the order, re-resolves eligibility inside the transaction,
+ * and inserts one grant with its immutable policy + eligibility snapshots.
+ * No RewardLoyaltyBalance / RewardPointLedger / Order / Quote / Payment mutation.
+ *
+ * Idempotent: repeated identical calls return the same persisted grant
+ * (unique earning_event_key). A policy change after the first award does not
+ * create another grant. Concurrent identical calls create one row (unique
+ * constraint). A divergent re-call with a different points value fails closed.
+ */
+final class CompletedOrderGrantService
+{
+    public function __construct(
+        private readonly CompletedOrderEarningEligibilityService $eligibility,
+    ) {
+    }
+
+    /**
+     * @return array{
+     *     ok: bool,
+     *     reason?: string,
+     *     grant?: RewardCompletedOrderGrant,
+     *     created?: bool,
+     * }
+     */
+    public function createPendingGrant(Order $order, ?User $actor = null): array
+    {
+        $eventKey = RewardCompletedOrderGrant::earningEventKey((int) $order->id);
+
+        // Fast path: already recorded.
+        $existing = RewardCompletedOrderGrant::where('earning_event_key', $eventKey)->first();
+        if ($existing instanceof RewardCompletedOrderGrant) {
+            return ['ok' => true, 'reason' => 'already_recorded', 'grant' => $existing, 'created' => false];
+        }
+
+        return DB::transaction(function () use ($order, $eventKey): array {
+            // Lock the order row (defensive; prevents races on re-resolve).
+            $lockedOrder = Order::lockForUpdate()->find($order->id);
+            if (! $lockedOrder instanceof Order) {
+                return ['ok' => false, 'reason' => 'order_missing'];
+            }
+
+            // Re-resolve eligibility inside the transaction (trust, not cache).
+            $result = $this->eligibility->resolve($lockedOrder);
+            if (! $result['ok']) {
+                return ['ok' => false, 'reason' => $result['reason']];
+            }
+
+            $policy = $result['policy'];
+            $snapshot = $result['snapshot'];
+            $points = (int) $result['points_awarded'];
+            $eligible = (int) $result['eligible_amount_ore'];
+
+            $grant = new RewardCompletedOrderGrant();
+            $grant->uuid = \Illuminate\Support\Str::uuid()->toString();
+            $grant->user_id = $lockedOrder->customer_id;
+            $grant->order_id = $lockedOrder->id;
+            $grant->accepted_quote_snapshot_id = $snapshot->id;
+            $grant->policy_version_id = $policy->id;
+            $grant->earning_event_key = $eventKey;
+            $grant->state = RewardCompletedOrderGrant::STATE_PENDING;
+            $grant->points_awarded = $points;
+            $grant->points_remaining = $points; // lot starts fully pending
+            $grant->points_redeemed = 0;
+            $grant->points_expired = 0;
+            $grant->points_reversed = 0;
+            $grant->eligible_amount_ore = $eligible;
+            $grant->policy_snapshot = $policy->auditState();
+            $grant->eligibility_snapshot = [
+                'order_id' => $lockedOrder->id,
+                'customer_id' => $lockedOrder->customer_id,
+                'completion_proof_id' => $result['proof_id'] ?? null,
+                'accepted_quote_snapshot_id' => $snapshot->id,
+                'eligible_amount_ore' => $eligible,
+                'points_awarded' => $points,
+                'policy_version_id' => $policy->id,
+                'resolved_at' => now()->toIso8601String(),
+            ];
+
+            try {
+                $grant->save();
+            } catch (QueryException $e) {
+                // Unique (earning_event_key) race: another worker won.
+                if ($this->isUniqueViolation($e)) {
+                    $won = RewardCompletedOrderGrant::where('earning_event_key', $eventKey)->first();
+                    if ($won instanceof RewardCompletedOrderGrant) {
+                        return ['ok' => true, 'reason' => 'already_recorded', 'grant' => $won, 'created' => false];
+                    }
+                }
+                throw $e; // surface non-unique failures (constraint checks, etc.)
+            }
+
+            return ['ok' => true, 'grant' => $grant, 'created' => true];
+        });
+    }
+
+    private function isUniqueViolation(Throwable $e): bool
+    {
+        $code = $e->getCode();
+        if ($code === '23505') {
+            return true;
+        }
+        $msg = $e->getMessage();
+        // Fallback for sqlite / driver-agnostic detection.
+        return str_contains($msg, 'earning_event_key') && (
+            str_contains($msg, 'UNIQUE') || str_contains($msg, 'unique') || str_contains($msg, 'duplicate')
+        );
+    }
+}

@@ -31,6 +31,15 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
 
     private AcceptedQuoteAllocationSnapshotService $service;
 
+    private function assertPostgresTestEnvironment(): void
+    {
+        $database = DB::connection()->getDatabaseName();
+
+        $this->assertSame('testing', app()->environment());
+        $this->assertSame('bikube_test', $database);
+        $this->assertNotSame('bikube_next', $database);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -253,10 +262,14 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        // The snapshot table (B1) and its append-only trigger (B4) were applied by
-        // RefreshDatabase alongside many unrelated later migrations. Roll them back
-        // by EXACT PATH (dependency order: trigger before table) so the assertion
-        // does not depend on the snapshot migrations being the globally latest.
+
+        $this->assertPostgresTestEnvironment();
+
+        // Exact-path rollback in dependency order: grant, trigger, snapshot table.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
         $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
             '--force' => true,
@@ -266,14 +279,16 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
             '--force' => true,
         ])->assertExitCode(0);
 
-        $exists = DB::selectOne("SELECT to_regclass('public.order_price_quote_allocation_snapshots') AS t");
-        $this->assertNull($exists->t);
+        $grantTable = DB::selectOne("SELECT to_regclass('public.reward_completed_order_grants') AS t");
+        $snapshotTable = DB::selectOne("SELECT to_regclass('public.order_price_quote_allocation_snapshots') AS t");
+        $triggerFunction = DB::selectOne("SELECT proname FROM pg_proc WHERE proname = 'reject_order_price_quote_allocation_snapshot_changes'");
 
-        $trigger = DB::selectOne("SELECT proname FROM pg_proc WHERE proname = 'deny_allocation_snapshot_write'");
-        $this->assertEmpty($trigger, 'append-only trigger function must be removed on rollback');
-
-        // Unrelated later migrations must remain applied (isolation proof).
+        $this->assertNull($grantTable->t);
+        $this->assertNull($snapshotTable->t);
+        $this->assertEmpty($triggerFunction, 'append-only trigger function must be removed on rollback');
         $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.order_price_quotes') AS t")->t);
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.orders') AS t")->t);
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.reward_program_policy_versions') AS t")->t);
     }
 
     public function test_re_migration_restores_protection(): void
@@ -281,7 +296,14 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('PostgreSQL only.');
         }
-        // Exact-path rollback (trigger then table), then exact-path re-up.
+
+        $this->assertPostgresTestEnvironment();
+
+        // Exact-path rollback in dependency order.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
         $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
             '--force' => true,
@@ -290,6 +312,8 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
             '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
             '--force' => true,
         ])->assertExitCode(0);
+
+        // Exact-path re-up in dependency order: table, trigger, grant.
         $this->artisan('migrate', [
             '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
             '--force' => true,
@@ -298,6 +322,33 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
             '--path' => 'database/migrations/2026_07_19_211500_add_append_only_trigger_to_allocation_snapshots.php',
             '--force' => true,
         ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.order_price_quote_allocation_snapshots') AS t")->t);
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.reward_completed_order_grants') AS t")->t);
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.order_price_quotes') AS t")->t);
+        $this->assertNotNull(DB::selectOne("SELECT to_regclass('public.orders') AS t")->t);
+
+        $triggerFunction = DB::selectOne("SELECT proname FROM pg_proc WHERE proname = 'reject_order_price_quote_allocation_snapshot_changes'");
+        $updateTrigger = DB::selectOne("SELECT tgname FROM pg_trigger WHERE tgname = 'trg_reject_snapshot_update' AND NOT tgisinternal");
+        $deleteTrigger = DB::selectOne("SELECT tgname FROM pg_trigger WHERE tgname = 'trg_reject_snapshot_delete' AND NOT tgisinternal");
+        $foreignKey = DB::selectOne(<<<'SQL'
+            SELECT con.conname
+            FROM pg_constraint con
+            JOIN pg_class child ON child.oid = con.conrelid
+            JOIN pg_class parent ON parent.oid = con.confrelid
+            WHERE con.contype = 'f'
+              AND child.relname = 'reward_completed_order_grants'
+              AND parent.relname = 'order_price_quote_allocation_snapshots'
+            SQL);
+
+        $this->assertNotEmpty($triggerFunction, 'append-only trigger function restored');
+        $this->assertNotNull($updateTrigger, 'append-only update trigger restored');
+        $this->assertNotNull($deleteTrigger, 'append-only delete trigger restored');
+        $this->assertNotNull($foreignKey, 'grant-to-snapshot foreign key restored');
 
         $order = $this->makeOrder();
         $quote = $this->makeQuote($order);
