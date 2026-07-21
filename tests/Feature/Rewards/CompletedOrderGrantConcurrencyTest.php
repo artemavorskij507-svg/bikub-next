@@ -107,7 +107,7 @@ final class CompletedOrderGrantConcurrencyTest extends TestCase
         $policy = RewardProgramPolicyVersion::create([
             'version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
             'created_by' => User::factory()->create()->id, 'creation_reason' => 'concurrency',
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0],
+            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 0, 'expiry_days' => 1],
         ]);
         $policy->forceFill(['state' => 'active', 'activated_by' => User::factory()->create()->id, 'activated_at' => now(), 'effective_from' => $policy->effective_from ?? now(), 'activation_reason' => 'concurrency'])->save();
 
@@ -232,4 +232,47 @@ final class CompletedOrderGrantConcurrencyTest extends TestCase
         $this->assertSame($first['grant']->id, $survivor->id);
         $this->assertSame('pending', $survivor->state);
     }
+    private function spawnLifecycleWorker(int $grantId, string $action): array
+    {
+        $cmd = 'php '.escapeshellarg(base_path('tests/Feature/Rewards/grant_lifecycle_concurrency_worker.php')).' '.$grantId.' '.escapeshellarg($action);
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $proc = proc_open($cmd, $descriptors, $pipes);
+        return [$proc, $pipes];
+    }
+
+    public function test_real_concurrent_lifecycle_transitions_credit_and_expire_once(): void
+    {
+        $this->assertWorkerDbIsTest();
+        $past = now()->subDays(2)->startOfSecond();
+        \Illuminate\Support\Facades\Date::setTestNow($past);
+        $order = $this->buildScenario();
+        $grant = $this->grantService->createPendingGrant($order)['grant'];
+        \Illuminate\Support\Facades\Date::setTestNow();
+
+        [$a, $ap] = $this->spawnLifecycleWorker($grant->id, 'mature');
+        [$b, $bp] = $this->spawnLifecycleWorker($grant->id, 'mature');
+        $this->assertSame(0, $this->drain($a, $ap));
+        $this->assertSame(0, $this->drain($b, $bp));
+        $grant->refresh();
+        $balance = RewardLoyaltyBalance::where('user_id', $grant->user_id)->firstOrFail();
+        $this->assertSame('available', $grant->state);
+        $this->assertSame(105, $balance->points_balance);
+        $this->assertSame(105, $balance->points_lifetime_earned);
+        $this->assertSame(0, $balance->points_pending);
+        $this->assertSame(1, RewardPointLedger::where('source_type', 'completed_order_grant')->where('source_id', $grant->id)->where('entry_type', 'earn')->count());
+
+        [$a, $ap] = $this->spawnLifecycleWorker($grant->id, 'expire');
+        [$b, $bp] = $this->spawnLifecycleWorker($grant->id, 'expire');
+        $this->assertSame(0, $this->drain($a, $ap));
+        $this->assertSame(0, $this->drain($b, $bp));
+        $grant->refresh(); $balance->refresh();
+        $this->assertSame('expired', $grant->state);
+        $this->assertSame(0, $grant->points_remaining);
+        $this->assertSame(105, $grant->points_expired);
+        $this->assertSame(0, $balance->points_balance);
+        $this->assertSame(105, $balance->points_expired);
+        $this->assertSame(1, RewardPointLedger::where('source_type', 'completed_order_grant')->where('source_id', $grant->id)->where('entry_type', 'expire')->count());
+        $this->assertSame($grant->points_awarded, $grant->points_remaining + $grant->points_redeemed + $grant->points_expired + $grant->points_reversed);
+    }
+
 }

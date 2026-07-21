@@ -63,5 +63,13 @@ class RewardPointLedger extends Model
                 $model->uuid = (string) \Illuminate\Support\Str::uuid();
             }
         });
+
+        static::updating(static function (): never {
+            throw new \LogicException('Reward point ledger entries are immutable.');
+        });
+
+        static::deleting(static function (): never {
+            throw new \LogicException('Reward point ledger entries are immutable.');
+        });
     }
 }

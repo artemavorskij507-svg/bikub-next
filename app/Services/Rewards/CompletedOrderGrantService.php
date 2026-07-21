@@ -65,6 +65,14 @@ final class CompletedOrderGrantService
             $snapshot = $result['snapshot'];
             $points = (int) $result['points_awarded'];
             $eligible = (int) $result['eligible_amount_ore'];
+            $policySnapshot = $policy->auditState();
+            $rules = $policySnapshot['rules'] ?? null;
+            if (! is_array($rules) || ! array_key_exists('pending_days', $rules) || ! array_key_exists('expiry_days', $rules)
+                || ! is_int($rules['pending_days']) || ! is_int($rules['expiry_days'])
+                || $rules['pending_days'] < 0 || $rules['expiry_days'] <= $rules['pending_days']) {
+                return ['ok' => false, 'reason' => 'invalid_policy_snapshot_rules'];
+            }
+            $createdAt = now();
 
             $grant = new RewardCompletedOrderGrant();
             $grant->uuid = \Illuminate\Support\Str::uuid()->toString();
@@ -80,7 +88,11 @@ final class CompletedOrderGrantService
             $grant->points_expired = 0;
             $grant->points_reversed = 0;
             $grant->eligible_amount_ore = $eligible;
-            $grant->policy_snapshot = $policy->auditState();
+            $grant->matures_at = $createdAt->copy()->addDays($rules['pending_days']);
+            $grant->expires_at = $createdAt->copy()->addDays($rules['expiry_days']);
+            $grant->created_at = $createdAt;
+            $grant->updated_at = $createdAt;
+            $grant->policy_snapshot = $policySnapshot;
             $grant->eligibility_snapshot = [
                 'order_id' => $lockedOrder->id,
                 'customer_id' => $lockedOrder->customer_id,
