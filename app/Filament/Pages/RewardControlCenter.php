@@ -10,6 +10,7 @@ use App\Services\Rewards\RewardProgramPolicyResolver;
 use App\Services\Rewards\RewardProgramPolicyService;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
@@ -58,16 +59,26 @@ final class RewardControlCenter extends Page implements HasForms
                     $this->integer('minimum_order_ore', 'Minimum order (øre)', 0),
                     $this->integer('pending_days', 'Pending days', 0),
                     $this->integer('expiry_days', 'Expiry days', 1),
+                    $this->integer('expiring_window_days', 'Expiring-soon window (days)', 1),
+                    Select::make('earning_reversal_mode')->options(['block' => 'Block reversal after spend', 'debt' => 'Create bounded points debt'])->required(),
+                    $this->integer('max_reward_debt_points', 'Maximum reward debt (points)', 0),
                 ]),
                 Section::make('Redemption')->columns(2)->schema([
                     $this->integer('points_per_nok_redemption', 'Points per NOK redemption', 1),
                     $this->integer('maximum_redemption_percent', 'Maximum redemption percent', 0, 100),
+                    Toggle::make('block_redemption_while_in_debt')->label('Block redemption while in debt'),
                 ]),
                 Section::make('Referrals')->columns(2)->schema([
                     $this->integer('referrals.referrer_points', 'Referrer points', 0),
                     $this->integer('referrals.referred_customer_points', 'Referred customer points', 0),
                     $this->integer('referrals.qualification_order_count', 'Qualification order count', 1),
+                    $this->integer('referrals.minimum_qualifying_order_ore', 'Minimum qualifying order (øre)', 0),
+                    $this->integer('referrals.monthly_referrer_reward_cap_points', 'Monthly per-referrer cap (points)', 0),
                     $this->integer('referrals.reward_delay_days', 'Reward delay days', 0),
+                    Toggle::make('referrals.reverse_rewards_on_refund')->label('Reverse referral rewards on refund'),
+                ]),
+                Section::make('Budget guardrail')->schema([
+                    $this->integer('program_budget_monthly_ore', 'Advisory monthly program budget (øre)', 0),
                 ]),
             ])
             ->statePath('data');
@@ -193,13 +204,21 @@ final class RewardControlCenter extends Page implements HasForms
             'minimum_order_ore' => 0,
             'pending_days' => 7,
             'expiry_days' => 365,
+            'expiring_window_days' => 30,
             'points_per_nok_redemption' => 1,
             'maximum_redemption_percent' => 0,
+            'earning_reversal_mode' => 'block',
+            'max_reward_debt_points' => 0,
+            'block_redemption_while_in_debt' => true,
+            'program_budget_monthly_ore' => 0,
             'referrals' => [
                 'referrer_points' => 0,
                 'referred_customer_points' => 0,
                 'qualification_order_count' => 1,
+                'minimum_qualifying_order_ore' => 0,
+                'monthly_referrer_reward_cap_points' => 0,
                 'reward_delay_days' => 0,
+                'reverse_rewards_on_refund' => true,
             ],
         ];
     }

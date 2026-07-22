@@ -46,9 +46,14 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
             'minimum_order_ore' => 0,
             'pending_days' => 7,
             'expiry_days' => 365,
+            'expiring_window_days' => 30,
+            'earning_reversal_mode' => 'debt',
+            'max_reward_debt_points' => 10000,
             'points_per_nok_redemption' => 1000,
             'maximum_redemption_percent' => 20,
-            'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'reward_delay_days' => 7],
+            'block_redemption_while_in_debt' => true,
+            'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 10000, 'monthly_referrer_reward_cap_points' => 10000, 'reward_delay_days' => 7, 'reverse_rewards_on_refund' => true],
+            'program_budget_monthly_ore' => 1106000,
         ];
     }
 
