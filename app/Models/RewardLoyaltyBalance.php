@@ -34,6 +34,7 @@ class RewardLoyaltyBalance extends Model
         'points_lifetime_earned',
         'points_lifetime_spent',
         'points_expired',
+        'points_debt',
         'status',
         'disclaimer_accepted_at',
         'metadata',
@@ -45,6 +46,7 @@ class RewardLoyaltyBalance extends Model
         'points_lifetime_earned' => 'integer',
         'points_lifetime_spent' => 'integer',
         'points_expired' => 'integer',
+        'points_debt' => 'integer',
         'disclaimer_accepted_at' => 'datetime',
         'metadata' => 'array',
     ];

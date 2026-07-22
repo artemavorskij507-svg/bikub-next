@@ -87,11 +87,27 @@ final class CompletedOrderGrantMigrationTest extends TestCase
             $this->markTestSkipped('Real rollback exercised on PostgreSQL (unrelated SQLite down() limitation).');
         }
 
-        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php'])
-            ->assertExitCode(0);
+        $dependentMigrations = [
+            'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
+            'database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php',
+        ];
+        $grantMigration = 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php';
 
-        $this->assertFalse(Schema::hasTable('reward_completed_order_grants'));
-        $this->assertFalse(DB::table('migrations')->where('migration', $migration)->exists());
+        try {
+            foreach ($dependentMigrations as $path) {
+                $this->artisan('migrate:rollback', ['--path' => $path])->assertExitCode(0);
+            }
+
+            $this->artisan('migrate:rollback', ['--path' => $grantMigration])->assertExitCode(0);
+
+            $this->assertFalse(Schema::hasTable('reward_completed_order_grants'));
+            $this->assertFalse(DB::table('migrations')->where('migration', $migration)->exists());
+        } finally {
+            $this->artisan('migrate', ['--path' => $grantMigration])->assertExitCode(0);
+            foreach (array_reverse($dependentMigrations) as $path) {
+                $this->artisan('migrate', ['--path' => $path])->assertExitCode(0);
+            }
+        }
     }
 
     public function test_unrelated_migrations_remain_untouched(): void

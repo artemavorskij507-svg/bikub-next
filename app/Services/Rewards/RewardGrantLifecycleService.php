@@ -7,7 +7,9 @@ namespace App\Services\Rewards;
 use App\Models\RewardCompletedOrderGrant;
 use App\Models\RewardLoyaltyBalance;
 use App\Models\RewardPointLedger;
+use App\Models\RewardPointRedemptionAllocation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class RewardGrantLifecycleService
 {
@@ -15,6 +17,8 @@ final class RewardGrantLifecycleService
     public function mature(int $grantId): array
     {
         return DB::transaction(function () use ($grantId): array {
+            $userId = (int) RewardCompletedOrderGrant::query()->whereKey($grantId)->valueOrFail('user_id');
+            $balance = $this->lockedBalance($userId);
             $grant = RewardCompletedOrderGrant::query()->lockForUpdate()->findOrFail($grantId);
             if ($grant->state !== RewardCompletedOrderGrant::STATE_PENDING) {
                 return $this->noop($grant, 'not_pending');
@@ -23,16 +27,18 @@ final class RewardGrantLifecycleService
                 return $this->noop($grant, 'not_due');
             }
 
-            $balance = $this->lockedBalance((int) $grant->user_id);
             $points = (int) $grant->points_remaining;
-            $balance->points_balance += $points;
+            $settledDebt = min($points, (int) $balance->points_debt);
+            $credited = $points - $settledDebt;
+            $balance->points_debt -= $settledDebt;
+            $balance->points_balance += $credited;
             $balance->points_lifetime_earned += $points;
             $balance->save();
 
             $ledger = RewardPointLedger::create([
                 'user_id' => $grant->user_id,
                 'entry_type' => 'earn',
-                'points_delta' => $points,
+                'points_delta' => $credited,
                 'balance_after' => $balance->points_balance,
                 'source_type' => 'completed_order_grant',
                 'source_id' => $grant->id,
@@ -53,6 +59,8 @@ final class RewardGrantLifecycleService
     public function expire(int $grantId): array
     {
         return DB::transaction(function () use ($grantId): array {
+            $userId = (int) RewardCompletedOrderGrant::query()->whereKey($grantId)->valueOrFail('user_id');
+            $balance = $this->lockedBalance($userId);
             $grant = RewardCompletedOrderGrant::query()->lockForUpdate()->findOrFail($grantId);
             if ($grant->state !== RewardCompletedOrderGrant::STATE_AVAILABLE) {
                 return $this->noop($grant, 'not_available');
@@ -62,10 +70,20 @@ final class RewardGrantLifecycleService
             }
             $points = (int) $grant->points_remaining;
             if ($points <= 0) {
-                return $this->noop($grant, 'nothing_remaining');
+                $hasActiveReservation = RewardPointRedemptionAllocation::query()
+                    ->where('reward_completed_order_grant_id', $grant->id)
+                    ->whereHas('redemption', fn ($query) => $query->where('status', 'reserved'))
+                    ->exists();
+                if ($hasActiveReservation) {
+                    return $this->noop($grant, 'reservation_pending');
+                }
+                $grant->state = RewardCompletedOrderGrant::STATE_EXPIRED;
+                $grant->expired_at ??= now();
+                $grant->save();
+
+                return ['transitioned' => true, 'reason' => 'expired', 'grant' => $grant];
             }
 
-            $balance = $this->lockedBalance((int) $grant->user_id);
             if ((int) $balance->points_balance < $points) {
                 throw new \DomainException('Grant lot remaining exceeds available loyalty balance.');
             }
@@ -86,8 +104,14 @@ final class RewardGrantLifecycleService
             ]);
             $grant->points_remaining = 0;
             $grant->points_expired += $points;
-            $grant->state = RewardCompletedOrderGrant::STATE_EXPIRED;
-            $grant->expired_at = now();
+            $hasActiveReservation = RewardPointRedemptionAllocation::query()
+                ->where('reward_completed_order_grant_id', $grant->id)
+                ->whereHas('redemption', fn ($query) => $query->where('status', 'reserved'))
+                ->exists();
+            if (! $hasActiveReservation) {
+                $grant->state = RewardCompletedOrderGrant::STATE_EXPIRED;
+                $grant->expired_at = now();
+            }
             $grant->terminal_ledger_id = $ledger->id;
             $grant->save();
 
@@ -98,11 +122,12 @@ final class RewardGrantLifecycleService
     private function lockedBalance(int $userId): RewardLoyaltyBalance
     {
         RewardLoyaltyBalance::query()->insertOrIgnore([
-            'uuid' => (string) \Illuminate\Support\Str::uuid(), 'user_id' => $userId,
+            'uuid' => (string) Str::uuid(), 'user_id' => $userId,
             'points_balance' => 0, 'points_pending' => 0, 'points_lifetime_earned' => 0,
             'points_lifetime_spent' => 0, 'points_expired' => 0, 'status' => 'active',
             'created_at' => now(), 'updated_at' => now(),
         ]);
+
         return RewardLoyaltyBalance::query()->where('user_id', $userId)->lockForUpdate()->firstOrFail();
     }
 
