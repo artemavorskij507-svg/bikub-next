@@ -57,19 +57,13 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         ];
     }
 
-    public function test_control_center_creates_and_edits_only_its_own_unsubmitted_draft_with_the_v1_rule_schema(): void
+    public function test_domain_service_still_creates_and_edits_only_its_own_unsubmitted_draft_with_the_v1_rule_schema(): void
     {
         $author = $this->user('admin', ['rewards.manage', 'rewards.view']);
         $rules = $this->completeRules();
+        $service = app(RewardProgramPolicyService::class);
 
-        Livewire::actingAs($author)
-            ->test(\App\Filament\Pages\RewardControlCenter::class)
-            ->set('reason', 'create the V1 draft')
-            ->set('data', $rules)
-            ->call('createDraft')
-            ->assertHasNoErrors();
-
-        $draft = RewardProgramPolicyVersion::query()->sole();
+        $draft = $service->createDraft($author, $rules, 'create the V1 draft', 'ui-retirement-create', 'ui-retirement-create');
         $this->assertSame($rules, $draft->rules);
         $this->assertArrayNotHasKey('points_per_order', $draft->rules);
         $this->assertArrayNotHasKey('maximum_redemption_ore', $draft->rules);
@@ -79,14 +73,7 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $editedRules['points_per_nok'] = 12;
         $editedRules['referrals']['referrer_points'] = 50;
 
-        Livewire::actingAs($author)
-            ->test(\App\Filament\Pages\RewardControlCenter::class)
-            ->call('editDraft', $draft->id)
-            ->set('reason', 'adjust the V1 draft')
-            ->set('data', $editedRules)
-            ->call('saveDraft')
-            ->assertHasNoErrors();
-
+        $service->updateDraft($draft, $author, $editedRules, 'adjust the V1 draft', 'ui-retirement-update', 'ui-retirement-update');
         $this->assertSame($editedRules, $draft->fresh()->rules);
     }
 

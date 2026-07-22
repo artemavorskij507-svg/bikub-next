@@ -18,6 +18,16 @@ class RewardPointRedemption extends Model
         return ['points_cost' => 'integer', 'eligible_subtotal_ore' => 'integer', 'benefit_ore' => 'integer', 'policy_snapshot' => 'array', 'calculation_snapshot' => 'array', 'quote_basis_hash' => 'string', 'transition_reason' => 'string', 'reserved_at' => 'datetime', 'applied_at' => 'datetime', 'spent_at' => 'datetime', 'released_at' => 'datetime', 'reversed_at' => 'datetime', 'requested_points' => 'integer', 'allocated_points' => 'integer', 'redemption_value_ore' => 'integer', 'points_per_nok_redemption' => 'integer', 'frozen_policy_snapshot' => 'array'];
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
     public function allocations(): HasMany
     {
         return $this->hasMany(RewardPointRedemptionAllocation::class);
