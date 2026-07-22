@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <div class="space-y-6">
-        <a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers" class="text-sm text-emerald-600 hover:underline dark:text-emerald-300">← Back to Customers</a>
+        <a href="/admin/rewards-control-center?activeTab=customers" class="text-sm text-emerald-600 hover:underline dark:text-emerald-300">← Back to Customers</a>
 
         <x-filament::section heading="Customer">
             <div class="text-lg font-semibold">{{ $customer->name ?? 'User #'.$customer->id }}</div>

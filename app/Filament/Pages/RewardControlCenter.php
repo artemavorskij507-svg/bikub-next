@@ -12,6 +12,7 @@ use App\Models\RewardPointLedger;
 use App\Models\RewardPointRedemption;
 use App\Models\RewardProgramPolicyVersion;
 use App\Models\User;
+use App\Services\Rewards\RewardCockpitReadModel;
 use App\Services\Rewards\RewardProgramPolicyResolver;
 use App\Services\Rewards\RewardReconciliationService;
 use App\Services\Rewards\RewardSafetyControlReadModel;
@@ -36,15 +37,12 @@ final class RewardControlCenter extends Page
     #[Url]
     public int $page = 1;
 
-    // Public properties surfaced to the Blade view.
+    /** @var array<string, mixed> */
+    public array $cockpit = [];
     /** @var array<string, mixed> */
     public array $resolved = [];
     /** @var array<string, mixed> */
-    public array $safety = [];
-    /** @var array<string, mixed> */
-    public array $kpis = [];
-    /** @var array<int, mixed> */
-    public array $recent = [];
+    public array $totals = [];
     /** @var \Illuminate\Database\Eloquent\Collection<int, RewardProgramPolicyVersion> */
     public $policies;
     /** @var array<int, string> */
@@ -57,8 +55,6 @@ final class RewardControlCenter extends Page
     public array $balancesItems = [];
     public int $balancesPage = 1;
     public int $balancesLastPage = 1;
-    public string $type = 'all';
-    /** @var array<int, mixed> */
     public array $rowsItems = [];
     public int $rowsPage = 1;
     public int $rowsLastPage = 1;
@@ -76,12 +72,9 @@ final class RewardControlCenter extends Page
     {
         return [
             'overview' => 'Overview',
-            'policies' => 'Policies',
-            'safety' => 'Safety',
             'customers' => 'Customers',
-            'transactions' => 'Transactions',
-            'reconciliation' => 'Reconciliation',
-            'audit' => 'Audit',
+            'operations' => 'Operations',
+            'control' => 'Control & Audit',
         ];
     }
 
@@ -91,52 +84,44 @@ final class RewardControlCenter extends Page
             $this->activeTab = 'overview';
         }
 
+        $this->cockpit = app(RewardCockpitReadModel::class)->snapshot();
+
         match ($this->activeTab) {
-            'policies' => $this->loadPolicies(),
-            'safety' => $this->loadSafety(),
             'customers' => $this->loadCustomers(),
-            'transactions' => $this->loadTransactions(),
-            'reconciliation' => $this->report = app(RewardReconciliationService::class)->reconcile(),
-            'audit' => $this->audits = RewardAdminAudit::query()->latest('created_at')->limit(200)->get(),
+            'operations' => $this->loadOperations(),
+            'control' => $this->loadControl(),
             default => $this->loadOverview(),
         };
     }
 
     private function loadOverview(): void
     {
-        $this->safety = app(RewardSafetyControlReadModel::class)->snapshot();
-        $report = app(RewardReconciliationService::class)->reconcile();
         $this->policies = RewardProgramPolicyVersion::query()->latest('version')->get();
-        $this->resolved = app(RewardProgramPolicyResolver::class)->resolve();
 
-        $this->kpis = [
-            'grants' => RewardCompletedOrderGrant::query()->count(),
-            'active_customers' => RewardLoyaltyBalance::query()->count(),
-            'ledger_entries' => RewardPointLedger::query()->count(),
-            'redemptions' => RewardPointRedemption::query()->count(),
-            'reversals' => RewardGrantReversal::query()->count(),
-            'anomalies' => $report['summary']['anomalies'] ?? 0,
+        $report = app(RewardReconciliationService::class)->reconcile();
+        $this->totals = [
+            'available' => (int) ($report['summary']['points_balance'] ?? 0),
+            'pending' => (int) ($report['summary']['points_pending'] ?? 0),
+            'debt' => (int) ($report['summary']['points_debt'] ?? 0),
+            'anomalies' => (int) ($report['summary']['anomalies'] ?? 0),
+            'users' => (int) ($report['summary']['users'] ?? 0),
         ];
 
-        $this->recent = $this->unifiedTransactions()->take(12)->values()->all();
+        $this->loadRecentEvents();
     }
 
-    private function loadPolicies(): void
+    private function loadControl(): void
     {
         $this->policies = RewardProgramPolicyVersion::query()->latest('version')->get();
         $actorIds = $this->policies->flatMap(fn (RewardProgramPolicyVersion $policy): array => [
             $policy->created_by, $policy->submitted_by, $policy->approved_by,
             $policy->activated_by, $policy->retired_by,
         ])->filter()->unique()->values();
-
-        $this->resolved = app(RewardProgramPolicyResolver::class)->resolve();
         $this->actors = User::query()->whereIn('id', $actorIds)->pluck('name', 'id')->all();
         $this->legacy = config('rewards');
-    }
-
-    private function loadSafety(): void
-    {
         $this->control = app(RewardSafetyControlReadModel::class)->snapshot();
+        $this->report = app(RewardReconciliationService::class)->reconcile();
+        $this->audits = RewardAdminAudit::query()->latest('created_at')->limit(200)->get();
     }
 
     private function loadCustomers(): void
@@ -148,7 +133,7 @@ final class RewardControlCenter extends Page
         $this->balancesItems = $all->forPage($this->balancesPage, $perPage)->values()->all();
     }
 
-    private function loadTransactions(): void
+    private function loadOperations(): void
     {
         if (! in_array($this->txnType, ['all', 'grant', 'ledger', 'redemption', 'reversal'], true)) {
             $this->txnType = 'all';
@@ -158,6 +143,25 @@ final class RewardControlCenter extends Page
         $all = $this->unifiedTransactions($this->txnType === 'all' ? null : $this->txnType);
         $this->rowsLastPage = max(1, (int) ceil($all->count() / $perPage));
         $this->rowsItems = $all->forPage($this->rowsPage, $perPage)->values()->all();
+    }
+
+    private function loadRecentEvents(): void
+    {
+        $this->audits = RewardAdminAudit::query()
+            ->where('action', 'like', 'reward_%')
+            ->with('actor:id,name,email')
+            ->latest('created_at')
+            ->limit(15)
+            ->get()
+            ->map(function (RewardAdminAudit $audit): object {
+                return (object) [
+                    'created_at' => $audit->created_at,
+                    'type' => $audit->action,
+                    'customer' => $audit->actor?->name ?? 'User #'.$audit->actor_id,
+                    'detail' => ($audit->entity_type ? class_basename($audit->entity_type).' #'.$audit->entity_id : '—')
+                        .($audit->reason_code ? ' · '.$audit->reason_code : ''),
+                ];
+            });
     }
 
     /**
@@ -170,44 +174,44 @@ final class RewardControlCenter extends Page
         if ($filter === null || $filter === 'grant') {
             foreach (RewardCompletedOrderGrant::query()->with('user', 'order')->latest()->get() as $g) {
                 $rows->push((object) [
-                    'sort' => $g->created_at?->timestamp ?? 0, 'created_at' => $g->created_at,
-                    'type' => 'grant', 'customer' => $g->user?->name ?? 'User #'.$g->user_id,
+                    'created_at' => $g->created_at, 'type' => 'grant',
+                    'customer' => $g->user?->name ?? 'User #'.$g->user_id,
                     'detail' => 'Order '.($g->order?->order_number ?? '#'.$g->order_id).' · '.$g->points_awarded.' pts',
-                    'state' => $g->state, 'user_id' => $g->user_id,
+                    'state' => $g->state,
                 ]);
             }
         }
         if ($filter === null || $filter === 'ledger') {
             foreach (RewardPointLedger::query()->with('user')->latest()->get() as $l) {
                 $rows->push((object) [
-                    'sort' => $l->created_at?->timestamp ?? 0, 'created_at' => $l->created_at,
-                    'type' => 'ledger', 'customer' => $l->user?->name ?? 'User #'.$l->user_id,
+                    'created_at' => $l->created_at, 'type' => 'ledger',
+                    'customer' => $l->user?->name ?? 'User #'.$l->user_id,
                     'detail' => $l->entry_type.' · '.($l->points_delta > 0 ? '+' : '').$l->points_delta.' pts',
-                    'state' => null, 'user_id' => $l->user_id,
+                    'state' => null,
                 ]);
             }
         }
         if ($filter === null || $filter === 'redemption') {
             foreach (RewardPointRedemption::query()->with('user', 'order')->latest()->get() as $r) {
                 $rows->push((object) [
-                    'sort' => $r->created_at?->timestamp ?? 0, 'created_at' => $r->created_at,
-                    'type' => 'redemption', 'customer' => $r->user?->name ?? 'User #'.$r->user_id,
+                    'created_at' => $r->created_at, 'type' => 'redemption',
+                    'customer' => $r->user?->name ?? 'User #'.$r->user_id,
                     'detail' => 'Order '.($r->order?->order_number ?? '#'.$r->order_id).' · '.$r->requested_points.' pts',
-                    'state' => $r->status, 'user_id' => $r->user_id,
+                    'state' => $r->status,
                 ]);
             }
         }
         if ($filter === null || $filter === 'reversal') {
             foreach (RewardGrantReversal::query()->with('user')->latest()->get() as $v) {
                 $rows->push((object) [
-                    'sort' => $v->created_at?->timestamp ?? 0, 'created_at' => $v->created_at,
-                    'type' => 'reversal', 'customer' => $v->user?->name ?? 'User #'.$v->user_id,
+                    'created_at' => $v->created_at, 'type' => 'reversal',
+                    'customer' => $v->user?->name ?? 'User #'.$v->user_id,
                     'detail' => $v->basis_type.' · '.$v->points_reversed.' pts reversed',
-                    'state' => null, 'user_id' => $v->user_id,
+                    'state' => null,
                 ]);
             }
         }
 
-        return $rows->sortByDesc('sort')->values();
+        return $rows->sortByDesc(fn ($r) => $r->created_at?->timestamp ?? 0)->values();
     }
 }
