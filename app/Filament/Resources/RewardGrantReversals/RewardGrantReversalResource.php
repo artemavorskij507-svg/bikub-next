@@ -80,4 +80,8 @@ final class RewardGrantReversalResource extends Resource
     }
 
     public static function getPages(): array { return ['index'=>ListRewardGrantReversals::route('/'), 'view'=>ViewRewardGrantReversal::route('/{record}')]; }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

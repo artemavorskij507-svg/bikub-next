@@ -75,4 +75,8 @@ final class RewardPointRedemptionResource extends Resource
 
     public static function getRelations(): array { return [AllocationsRelationManager::class]; }
     public static function getPages(): array { return ['index'=>ListRewardPointRedemptions::route('/'), 'view'=>ViewRewardPointRedemption::route('/{record}')]; }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

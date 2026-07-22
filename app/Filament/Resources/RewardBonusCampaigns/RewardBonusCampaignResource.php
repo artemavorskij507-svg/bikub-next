@@ -91,4 +91,8 @@ class RewardBonusCampaignResource extends Resource
             'index' => ListRewardBonusCampaigns::route('/'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

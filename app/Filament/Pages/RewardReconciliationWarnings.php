@@ -24,4 +24,8 @@ final class RewardReconciliationWarnings extends Page
     {
         return ['report' => app(RewardReconciliationService::class)->reconcile()];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

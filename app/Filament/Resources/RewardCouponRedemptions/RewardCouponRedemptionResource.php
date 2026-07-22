@@ -56,4 +56,8 @@ class RewardCouponRedemptionResource extends Resource
             'index' => ListRewardCouponRedemptions::route('/'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

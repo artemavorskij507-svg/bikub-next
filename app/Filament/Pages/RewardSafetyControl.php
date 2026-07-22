@@ -24,4 +24,8 @@ final class RewardSafetyControl extends Page
     {
         return ['control' => app(RewardSafetyControlReadModel::class)->snapshot()];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

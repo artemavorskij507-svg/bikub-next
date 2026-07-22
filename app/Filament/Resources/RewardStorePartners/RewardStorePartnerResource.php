@@ -64,4 +64,8 @@ class RewardStorePartnerResource extends Resource
             'view' => ViewRewardStorePartner::route('/{record}'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

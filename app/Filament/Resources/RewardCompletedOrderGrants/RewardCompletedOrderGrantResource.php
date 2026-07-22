@@ -161,4 +161,8 @@ final class RewardCompletedOrderGrantResource extends Resource
             'view' => ViewRewardCompletedOrderGrant::route('/{record}'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

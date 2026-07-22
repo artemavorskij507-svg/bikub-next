@@ -130,4 +130,8 @@ class RewardPointLedgerResource extends Resource
     {
         return ['index' => ListRewardPointLedgers::route('/')];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

@@ -24,4 +24,8 @@ final class RewardAdminAuditResource extends Resource
     public static function canDelete($record): bool { return false; }
     public static function table(Table $table): Table { return $table->columns([TextColumn::make('created_at')->dateTime()->sortable(),TextColumn::make('actor.name')->label('Actor')->searchable(),TextColumn::make('action')->searchable(),TextColumn::make('entity_type')->label('Entity')->toggleable(),TextColumn::make('entity_id')->toggleable(),TextColumn::make('reason_code')->badge(),TextColumn::make('correlation_id')->limit(16)->toggleable()])->filters([Tables\Filters\SelectFilter::make('actor_id')->relationship('actor','name')->label('Actor'),Tables\Filters\SelectFilter::make('action'),Tables\Filters\SelectFilter::make('entity_type'),Filter::make('entity_id')->form([\Filament\Forms\Components\TextInput::make('entity_id')])->query(fn (Builder $query, array $data): Builder => filled($data['entity_id'] ?? null) ? $query->where('entity_id', $data['entity_id']) : $query),Filter::make('created_at')->form([\Filament\Forms\Components\DatePicker::make('from'),\Filament\Forms\Components\DatePicker::make('to')])->query(fn (Builder $query, array $data): Builder => $query->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('created_at','>=',$date))->when($data['to'] ?? null, fn (Builder $q, $date) => $q->whereDate('created_at','<=',$date)) )])->actions([])->bulkActions([]); }
     public static function getPages(): array { return ['index' => Pages\ListRewardAdminAudits::route('/')]; }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

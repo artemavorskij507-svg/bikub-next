@@ -97,4 +97,8 @@ class RewardLoyaltyBalanceResource extends Resource
     {
         return ['index' => ListRewardLoyaltyBalances::route('/')];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

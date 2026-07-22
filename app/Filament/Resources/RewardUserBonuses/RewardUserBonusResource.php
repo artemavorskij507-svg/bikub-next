@@ -90,4 +90,8 @@ class RewardUserBonusResource extends Resource
             'index' => ListRewardUserBonuses::route('/'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

@@ -66,4 +66,8 @@ class RewardReferralResource extends Resource
             'index' => ListRewardReferrals::route('/'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

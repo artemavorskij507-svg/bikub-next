@@ -127,4 +127,8 @@ class RewardCouponResource extends Resource
             'edit' => EditRewardCoupon::route('/{record}/edit'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}

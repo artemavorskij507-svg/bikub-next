@@ -62,4 +62,8 @@ class RewardReferralCodeResource extends Resource
             'index' => ListRewardReferralCodes::route('/'),
         ];
     }
-}
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }}
