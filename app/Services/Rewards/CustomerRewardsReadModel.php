@@ -10,6 +10,7 @@ use App\Models\RewardLoyaltyBalance;
 use App\Models\RewardPointRedemption;
 use App\Models\RewardProgramPolicyVersion;
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 
 /** Customer-owned, read-only projection of policy-driven reward points. */
 final class CustomerRewardsReadModel
@@ -17,10 +18,12 @@ final class CustomerRewardsReadModel
     public function forUser(User $user): array
     {
         $balance = RewardLoyaltyBalance::query()->where('user_id', $user->id)->first();
-        $grants = RewardCompletedOrderGrant::query()
-            ->where('user_id', $user->id)
-            ->with('order:id,order_number')
-            ->latest('id')->limit(50)->get();
+        $grants = Schema::hasTable('reward_completed_order_grants')
+            ? RewardCompletedOrderGrant::query()
+                ->where('user_id', $user->id)
+                ->with('order:id,order_number')
+                ->latest('id')->limit(50)->get()
+            : collect();
         $availableExpiring = $grants->where('state', RewardCompletedOrderGrant::STATE_AVAILABLE)
             ->filter(fn ($grant) => $grant->expires_at !== null && $grant->expires_at->isFuture());
         $nextExpiry = $availableExpiring->min('expires_at');
@@ -30,13 +33,18 @@ final class CustomerRewardsReadModel
         $rules = is_array($policy?->rules) ? $policy->rules : [];
 
         $orderNumbers = $grants->pluck('order.order_number', 'order_id');
-        $redemptions = RewardPointRedemption::query()
-            ->where('user_id', $user->id)
-            ->with('allocations.grant:id,uuid,user_id,order_id')
-            ->latest('id')->limit(50)->get();
-        $reversals = RewardGrantReversal::query()
-            ->where('user_id', $user->id)
-            ->latest('id')->limit(50)->get();
+        $redemptions = Schema::hasTable('reward_point_redemption_allocations')
+            && Schema::hasTable('reward_completed_order_grants')
+            ? RewardPointRedemption::query()
+                ->where('user_id', $user->id)
+                ->with('allocations.grant:id,uuid,user_id,order_id')
+                ->latest('id')->limit(50)->get()
+            : collect();
+        $reversals = Schema::hasTable('reward_grant_reversals')
+            ? RewardGrantReversal::query()
+                ->where('user_id', $user->id)
+                ->latest('id')->limit(50)->get()
+            : collect();
         $grantOrderIds = $grants->pluck('order_id', 'id');
 
         return [

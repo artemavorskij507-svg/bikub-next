@@ -57,6 +57,7 @@ final class CustomerOsResponsiveDesignTest extends TestCase
         $profile = file_get_contents(resource_path('js/customer-os/pages/ProfilePage.tsx'));
         $support = file_get_contents(resource_path('js/customer-os/pages/SupportThreadPage.tsx'));
         $rewards = file_get_contents(resource_path('js/customer-os/pages/RewardsPage.tsx'));
+        $rewardsDashboard = file_get_contents(resource_path('js/customer-os/components/rewards/RewardsDashboard.tsx'));
 
         foreach (['.cos-step-list', '.cos-composer-actions', 'width: 224px', 'min-height: 120px'] as $contract) {
             $this->assertStringContainsString($contract, $css);
@@ -64,9 +65,9 @@ final class CustomerOsResponsiveDesignTest extends TestCase
         $this->assertStringContainsString('resendAfter', $profile);
         $this->assertStringContainsString('caught instanceof ApiError', $profile);
         $this->assertStringContainsString('cos-composer-actions', $support);
-        $this->assertStringContainsString('data.capabilities', $rewards);
-        $this->assertStringContainsString('data.balance', $rewards);
-        $this->assertStringNotContainsString('>{data.state}<', $rewards);
+        $this->assertStringContainsString('data.capabilities', $rewardsDashboard);
+        $this->assertStringContainsString('data.summary', $rewardsDashboard);
+        $this->assertStringNotContainsString('>{data.state}<', $rewards.$rewardsDashboard);
     }
 
     public function test_ru_nb_en_uk_catalogs_have_exact_key_parity(): void

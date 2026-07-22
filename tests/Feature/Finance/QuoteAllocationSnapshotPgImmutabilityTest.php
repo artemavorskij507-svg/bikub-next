@@ -265,7 +265,16 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
 
         $this->assertPostgresTestEnvironment();
 
-        // Exact-path rollback in dependency order: grant, trigger, snapshot table.
+        // Exact-path rollback in dependency order: reversal/allocation, grant,
+        // trigger, snapshot table.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php',
+            '--force' => true,
+        ])->assertExitCode(0);
         $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
             '--force' => true,
@@ -301,6 +310,14 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
 
         // Exact-path rollback in dependency order.
         $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
             '--force' => true,
         ])->assertExitCode(0);
@@ -324,6 +341,14 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         ])->assertExitCode(0);
         $this->artisan('migrate', [
             '--path' => 'database/migrations/2026_07_20_170000_create_reward_completed_order_grants_table.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
             '--force' => true,
         ])->assertExitCode(0);
 
