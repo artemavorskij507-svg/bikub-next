@@ -2,288 +2,314 @@
     @php($tabs = ['overview' => 'Overview', 'customers' => 'Customers', 'operations' => 'Activity', 'control' => 'Control & Audit'])
     @php($active = $activeTab ?? 'overview')
     @php($c = $cockpit ?? [])
+    @php($t = $totals ?? [])
     @php($isDraft = ($c['has_policy'] ?? false) && ($c['policy']['state'] ?? null) === 'draft')
-    <div class="space-y-6">
+    @php($ks = $c['kill_switch'] ?? ['engaged' => false])
+    @php($reasonText = function (?string $code): string {
+        return match ($code) {
+            'owner_authorized_disabled_policy_initialization' => 'Owner disabled program during setup',
+            'policy_create' => 'Policy created',
+            'policy_submit' => 'Policy submitted for review',
+            'policy_approve' => 'Policy approved',
+            'policy_activate' => 'Policy activated',
+            'policy_retire' => 'Policy retired',
+            'kill_switch_engage' => 'Kill switch engaged',
+            'kill_switch_disengage' => 'Kill switch disengaged',
+            default => $code ?? '—',
+        };
+    })
+    @php($chip = function (string $label, string $cls): string {
+        return '<span class="bik-chip '.$cls.'">'.$label.'</span>';
+    })
+    <style>
+        .bik-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+        .bik-cards-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+        @media(min-width:768px){.bik-cards{grid-template-columns:repeat(3,minmax(0,1fr));}}
+        @media(min-width:1024px){.bik-cards{grid-template-columns:repeat(5,minmax(0,1fr));}.bik-cards-2{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        .bik-card{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:12px 14px;color:#111;}
+        .dark .bik-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#e5e7eb;}
+        .bik-chip{display:inline-flex;align-items:center;border-radius:9999px;padding:2px 8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
+        .bik-red{background:#fee2e2;color:#b91c1c;}.dark .bik-red{background:rgba(239,68,68,.22);color:#fecaca;}
+        .bik-green{background:#d1fae5;color:#047857;}.dark .bik-green{background:rgba(16,185,129,.22);color:#a7f3d0;}
+        .bik-amber{background:#fef3c7;color:#b45309;}.dark .bik-amber{background:rgba(245,158,11,.22);color:#fde68a;}
+        .bik-gray{background:#e5e7eb;color:#64748b;}.dark .bik-gray{background:rgba(255,255,255,.12);color:#cbd5e1;}
+        .bik-tab{display:inline-block;border-radius:8px;padding:8px 16px;font-size:14px;font-weight:700;margin:0 6px 6px 0;text-decoration:none;}
+        .bik-tab-on{background:#059669;color:#fff;box-shadow:0 6px 16px rgba(5,150,105,.35);outline:2px solid #34d399;}
+        .bik-tab-off{background:rgba(255,255,255,.6);color:#475569;}.dark .bik-tab-off{background:rgba(255,255,255,.1);color:#cbd5e1;}
+        .bik-panel{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;margin-top:12px;color:#111;}
+        .dark .bik-panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#e5e7eb;}
+        .bik-panel-h{padding:10px 14px;font-weight:700;font-size:14px;border-bottom:1px solid rgba(0,0,0,.08);}.dark .bik-panel-h{border-color:rgba(255,255,255,.12);}
+        .bik-table{width:100%;border-collapse:collapse;font-size:13px;}
+        .bik-table th{text-align:left;padding:8px 14px;font-size:11px;text-transform:uppercase;color:#64748b;}.dark .bik-table th{color:#94a3b8;}
+        .bik-table td{padding:8px 14px;border-top:1px solid rgba(0,0,0,.06);}.dark .bik-table td{border-color:rgba(255,255,255,.06);}
+        .bik-banner{border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600;margin-bottom:12px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;}
+        .bik-banner-amber{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}.dark .bik-banner-amber{background:rgba(245,158,11,.18);color:#fde68a;border-color:rgba(245,158,11,.4);}
+        .bik-banner-red{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}.dark .bik-banner-red{background:rgba(239,68,68,.18);color:#fecaca;border-color:rgba(239,68,68,.4);}
+        .bik-badge{background:rgba(0,0,0,.06);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;}.dark .bik-badge{background:rgba(255,255,255,.12);}
+        .bik-pill{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;}
+    </style>
+
+    <div translate="no" lang="en" style="font-family:ui-sans-serif,system-ui,sans-serif;">
         {{-- Observe-only banner --}}
-        <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-            <div class="flex items-start gap-3">
-                <x-filament::icon icon="heroicon-o-lock-closed" class="mt-0.5 h-5 w-5 shrink-0" />
-                <p class="text-sm font-medium">Production disabled — observe-only Owner Cockpit. This module cannot create, edit, approve, activate, or retire policy, grants, redemptions, or safety state.</p>
-            </div>
+        <div class="bik-banner bik-banner-amber">
+            <span style="font-size:16px;">🔒</span>
+            <span>Production disabled — observe-only Owner Cockpit. No policy, grants, redemptions, or safety state can be created, edited, approved, activated, or retired here.</span>
         </div>
 
         {{-- Draft status banner --}}
         @if($isDraft)
-            <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-red-950 dark:border-red-700 dark:bg-red-950/40 dark:text-red-100">
-                <div class="flex items-center gap-3">
-                    <span class="rounded-md bg-red-600 px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">Draft</span>
-                    <span class="rounded-md bg-gray-700 px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">Not Active</span>
-                    <span class="rounded-md bg-gray-700 px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">No Economic Operations</span>
-                    <span class="text-sm font-semibold">Reward Program v{{ $c['policy']['version'] ?? 1 }} is configured but not active. Earning, redemption and points are fully disabled.</span>
-                </div>
+            <div class="bik-banner bik-banner-red">
+                <span class="bik-pill bik-red">Draft</span>
+                <span class="bik-pill bik-gray">Not Active</span>
+                <span class="bik-pill bik-gray">No Economic Operations</span>
+                <span>Reward Program v{{ $c['policy']['version'] ?? 1 }} is configured but not active. Earning, redemption and points are fully disabled.</span>
             </div>
         @endif
 
         {{-- Styled tabs --}}
-        <nav lang="en" class="flex flex-wrap gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-white/10 dark:bg-white/5" style="flex-wrap: wrap;">
+        <div style="margin-bottom:4px;">
             @foreach($tabs as $key => $label)
                 @php($url = \Illuminate\Support\Facades\Request::url().'?activeTab='.$key)
-                <a href="{{ $url }}" class="rounded-lg px-4 py-2 text-sm font-semibold {{ $active === $key ? 'bg-emerald-600 text-white shadow' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-white/10 dark:text-gray-200' }}">{{ $label }}</a>
+                <a href="{{ $url }}" class="bik-tab {{ $active === $key ? 'bik-tab-on' : 'bik-tab-off' }}">{{ $label }}</a>
             @endforeach
-        </nav>
+        </div>
 
-        {{-- ===================== OVERVIEW ===================== --}}
+        {{-- =============== OVERVIEW =============== --}}
         @if($active === 'overview')
-            <div class="grid gap-4 lg:grid-cols-3">
-                <x-filament::section heading="Program status">
-                    <div class="text-sm">State:
-                        @if($c['has_policy'] ?? false)
-                            <span class="font-semibold {{ $isDraft ? 'text-red-600 dark:text-red-300' : 'text-emerald-600 dark:text-emerald-300' }}">{{ strtoupper($c['policy']['state']) }}</span>
-                            · Version {{ $c['policy']['version'] ?? '—' }}
-                        @else
-                            <span class="font-semibold text-gray-500">No policy</span>
-                        @endif
-                    </div>
-                    <div class="mt-1 text-sm">Program enabled: <span class="font-semibold">{{ ($c['program_enabled'] ?? false) ? 'Yes' : 'No' }}</span></div>
-                </x-filament::section>
+            <div class="bik-cards">
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Program status</div>
+                    <div style="margin-top:4px;">{!! $chip('Draft', 'bik-amber') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Version {{ $c['policy']['version'] ?? '—' }} · {{ ($c['program_enabled'] ?? false) ? 'enabled' : 'disabled' }}</div>
+                </div>
 
-                <x-filament::section heading="Draft / Active policy">
-                    <div class="text-sm">Version: <span class="font-semibold">{{ $c['policy']['version'] ?? '—' }}</span></div>
-                    <div class="text-sm">State: <span class="font-semibold">{{ strtoupper($c['policy']['state'] ?? 'none') }}</span></div>
-                    <div class="text-sm">Effective: {{ $c['policy']['effective_from'] ?? '—' }}</div>
-                    <div class="mt-1 text-xs text-amber-700 dark:text-amber-300">Displayed from database policy, not legacy config.</div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Kill switch</div>
+                    <div style="margin-top:4px;">{!! $chip(($ks['engaged'] ?? false) ? 'Engaged' : 'Disengaged', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;" title="{{ $ks['reason'] ?? '' }}">Gen {{ $ks['generation'] ?? '—' }} · {{ $reasonText($ks['reason'] ?? null) }}</div>
+                </div>
 
-                <x-filament::section heading="Kill switch">
-                    @php($ks = $c['kill_switch'] ?? ['engaged'=>false])
-                    <div class="text-2xl font-bold {{ ($ks['engaged'] ?? false) ? 'text-red-600 dark:text-red-300' : 'text-emerald-600 dark:text-emerald-300' }}">{{ ($ks['engaged'] ?? false) ? 'ENGAGED' : 'DISENGAGED' }}</div>
-                    <div class="text-xs text-gray-500">Generation {{ $ks['generation'] ?? '—' }}</div>
-                    @if(($ks['reason'] ?? null))
-                        <div class="mt-1 text-xs text-gray-500">Reason: {{ $ks['reason'] }}</div>
-                    @endif
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Earning</div>
+                    <div style="margin-top:4px;">{!! $chip(($c['earning_enabled'] ?? false) ? 'ON' : 'OFF', ($c['earning_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Cap {{ number_format($c['per_user_monthly_cap_points'] ?? 0) }}/mo</div>
+                </div>
 
-                <x-filament::section heading="Earning status">
-                    <div class="text-2xl font-bold {{ ($c['earning_enabled'] ?? false) ? 'text-emerald-600' : 'text-red-600 dark:text-red-300' }}">{{ ($c['earning_enabled'] ?? false) ? 'ENABLED' : 'DISABLED' }}</div>
-                    <div class="text-xs text-gray-500">Per-user monthly cap: {{ number_format($c['per_user_monthly_cap_points'] ?? 0) }} pts</div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Redemption</div>
+                    <div style="margin-top:4px;">{!! $chip(($c['redemption_enabled'] ?? false) ? 'ON' : 'OFF', ($c['redemption_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Referrals {{ ($c['referrals_enabled'] ?? false) ? 'on' : 'off' }}</div>
+                </div>
 
-                <x-filament::section heading="Redemption status">
-                    <div class="text-2xl font-bold {{ ($c['redemption_enabled'] ?? false) ? 'text-emerald-600' : 'text-red-600 dark:text-red-300' }}">{{ ($c['redemption_enabled'] ?? false) ? 'ENABLED' : 'DISABLED' }}</div>
-                    <div class="text-xs text-gray-500">Referrals: {{ ($c['referrals_enabled'] ?? false) ? 'enabled' : 'disabled' }}</div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Budget (øre)</div>
+                    <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }} <span style="font-size:12px;font-weight:500;color:#9ca3af;">/ {{ number_format($c['monthly_budget_ore'] ?? 0) }}</span></div>
+                    @php($bpc = ($c['monthly_budget_ore'] ?? 0) > 0 ? min(100, (int) (100 * ($c['monthly_budget_used_ore'] ?? 0) / $c['monthly_budget_ore'])) : 0)
+                    <div style="margin-top:4px;height:6px;width:100%;border-radius:9999px;background:rgba(0,0,0,.08);overflow:hidden;"><div style="height:100%;width:{{ $bpc }}%;background:#10b981;border-radius:9999px;"></div></div>
+                </div>
 
-                <x-filament::section heading="Monthly budget">
-                    <div class="text-sm">Used: <span class="font-semibold">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }}</span> / {{ number_format($c['monthly_budget_ore'] ?? 0) }} øre</div>
-                    <div class="text-sm">Remaining: {{ number_format($c['monthly_budget_remaining_ore'] ?? 0) }} øre</div>
-                    <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-white/10">
-                        @php($pct = ($c['monthly_budget_ore'] ?? 0) > 0 ? min(100, (int) (100 * ($c['monthly_budget_used_ore'] ?? 0) / $c['monthly_budget_ore'])) : 0)
-                        <div class="h-full bg-emerald-500" style="width: {{ $pct }}%"></div>
-                    </div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Cohort</div>
+                    <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($c['cohort_approved'] ?? 0) }} <span style="font-size:12px;font-weight:500;color:#9ca3af;">/ {{ number_format($c['cohort_limit'] ?? 0) }}</span></div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ ($c['cohort_enforced'] ?? false) ? 'enforced' : 'open' }}</div>
+                </div>
 
-                <x-filament::section heading="Cohort">
-                    <div class="text-2xl font-semibold">{{ number_format($c['cohort_approved'] ?? 0) }} / {{ number_format($c['cohort_limit'] ?? 0) }}</div>
-                    <div class="text-xs text-gray-500">{{ ($c['cohort_enforced'] ?? false) ? 'Cohort enforcement enabled' : 'Cohort enforcement disabled' }}</div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Awaiting</div>
+                    <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($t['pending'] ?? 0) }}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">points awaiting</div>
+                </div>
 
-                <x-filament::section heading="Totals (points)">
-                    <div class="grid grid-cols-2 gap-2 text-sm">
-                        <div><div class="text-xs uppercase text-gray-500">Available</div><div class="text-lg font-semibold">{{ number_format($totals['available'] ?? 0) }}</div></div>
-                        <div><div class="text-xs uppercase text-gray-500">Pending</div><div class="text-lg font-semibold">{{ number_format($totals['pending'] ?? 0) }}</div></div>
-                        <div><div class="text-xs uppercase text-gray-500">Debt</div><div class="text-lg font-semibold {{ ($totals['debt'] ?? 0) > 0 ? 'text-red-600' : '' }}">{{ number_format($totals['debt'] ?? 0) }}</div></div>
-                        <div><div class="text-xs uppercase text-gray-500">Users</div><div class="text-lg font-semibold">{{ number_format($totals['users'] ?? 0) }}</div></div>
-                    </div>
-                </x-filament::section>
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Available</div>
+                    <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($t['available'] ?? 0) }}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ number_format($t['users'] ?? 0) }} users</div>
+                </div>
 
-                <x-filament::section heading="Reconciliation health">
-                    @php($anom = $totals['anomalies'] ?? 0)
-                    <div class="text-2xl font-bold {{ $anom > 0 ? 'text-red-600 dark:text-red-300' : 'text-emerald-600 dark:text-emerald-300' }}">{{ $anom > 0 ? $anom.' anomaly(ies)' : 'HEALTHY' }}</div>
-                    <div class="text-xs text-gray-500">{{ $totals['users'] ?? 0 }} user(s) scanned</div>
-                </x-filament::section>
+                <div class="bik-card" title="Reserved points are withheld until pilot cohort approval (observe-only).">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Reserved</div>
+                    <div style="margin-top:4px;">{!! $chip('Hidden', 'bik-gray') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">until cohort approved</div>
+                </div>
+
+                <div class="bik-card">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Debt</div>
+                    <div style="margin-top:4px;font-size:18px;font-weight:800;{{ ($t['debt'] ?? 0) > 0 ? 'color:#dc2626;' : '' }}">{{ number_format($t['debt'] ?? 0) }}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">points owed</div>
+                </div>
             </div>
 
-            <x-filament::section heading="Recent important events">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b dark:border-white/10"><th class="p-2">Time</th><th class="p-2">Type</th><th class="p-2">Actor</th><th class="p-2">Detail</th></tr></thead>
+            {{-- Recent important events --}}
+            <div class="bik-panel">
+                <div class="bik-panel-h">Recent important events</div>
+                <div style="overflow-x:auto;">
+                    <table class="bik-table">
+                        <thead><tr><th>Time</th><th>Event</th><th>Member</th><th>Detail</th></tr></thead>
                         <tbody>
                         @forelse($audits as $row)
-                            <tr class="border-b dark:border-white/10">
-                                <td class="p-2 whitespace-nowrap">{{ is_object($row->created_at) ? ($row->created_at->toDateTimeString() ?? '—') : ($row->created_at ?? '—') }}</td>
-                                <td class="p-2"><span class="rounded bg-gray-100 px-2 py-0.5 text-xs uppercase dark:bg-white/10">{{ $row->type }}</span></td>
-                                <td class="p-2">{{ $row->customer }}</td>
-                                <td class="p-2">{{ $row->detail }}</td>
+                            <tr>
+                                <td style="white-space:nowrap;color:#64748b;">{{ is_object($row->created_at) ? ($row->created_at->format('Y-m-d H:i') ?? '—') : ($row->created_at ?? '—') }}</td>
+                                <td><span class="bik-badge">{{ str_replace('reward_', '', $row->type) }}</span></td>
+                                <td>{{ $row->customer }}</td>
+                                <td style="color:#64748b;" title="{{ $row->detail }}">{{ $row->detail }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="p-6 text-center text-gray-500">No recent events.</td></tr>
+                            <tr><td colspan="4" style="padding:24px;text-align:center;color:#64748b;">No recent events.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
-            </x-filament::section>
+            </div>
 
-        {{-- ===================== CUSTOMERS ===================== --}}
+        {{-- =============== CUSTOMERS =============== --}}
         @elseif($active === 'customers')
-            <x-filament::section heading="Customers (balances, pending, lifetime earned/spent, debt)">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b dark:border-white/10"><th class="p-2">Customer</th><th class="p-2">Balance</th><th class="p-2">Pending</th><th class="p-2">Lifetime earned</th><th class="p-2">Lifetime spent</th><th class="p-2">Debt</th><th class="p-2"></th></tr></thead>
+            <div class="bik-panel">
+                <div class="bik-panel-h">Customers</div>
+                <div style="overflow-x:auto;">
+                    <table class="bik-table">
+                        <thead><tr><th>Member</th><th>Balance</th><th>Pending</th><th>Earned</th><th>Spent</th><th>Debt</th><th></th></tr></thead>
                         <tbody>
                         @forelse($balancesItems as $b)
-                            <tr class="border-b dark:border-white/10">
-                                <td class="p-2"><div class="font-medium">{{ $b->user?->name ?? 'User #'.$b->user_id }}</div><div class="text-xs text-gray-500">{{ $b->user?->email ?? '' }}</div></td>
-                                <td class="p-2">{{ number_format($b->points_balance) }} pts</td>
-                                <td class="p-2">{{ number_format($b->points_pending) }}</td>
-                                <td class="p-2">{{ number_format($b->points_lifetime_earned) }}</td>
-                                <td class="p-2">{{ number_format($b->points_lifetime_spent) }}</td>
-                                <td class="p-2 {{ $b->points_debt > 0 ? 'text-red-600' : '' }}">{{ number_format($b->points_debt) }}</td>
-                                <td class="p-2"><a href="/admin/rewards-customer-detail?userId={{ $b->user_id }}" class="text-emerald-600 hover:underline dark:text-emerald-300">View</a></td>
+                            <tr>
+                                <td><div style="font-weight:600;">{{ $b->user?->name ?? 'User #'.$b->user_id }}</div><div style="font-size:11px;color:#64748b;">{{ $b->user?->email ?? '' }}</div></td>
+                                <td>{{ number_format($b->points_balance) }}</td>
+                                <td>{{ number_format($b->points_pending) }}</td>
+                                <td>{{ number_format($b->points_lifetime_earned) }}</td>
+                                <td>{{ number_format($b->points_lifetime_spent) }}</td>
+                                <td style="{{ $b->points_debt > 0 ? 'color:#dc2626;' : '' }}">{{ number_format($b->points_debt) }}</td>
+                                <td><a href="/admin/rewards-customer-detail?userId={{ $b->user_id }}" style="color:#059669;font-weight:600;text-decoration:underline;">View</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="p-6 text-center text-gray-500">No customer balances yet.</td></tr>
+                            <tr><td colspan="7" style="padding:24px;text-align:center;color:#64748b;">No customer balances yet.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
                 @if($balancesLastPage > 1)
-                <div class="mt-3 flex gap-2 text-sm">
-                    @if($balancesPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage - 1 }}" class="rounded-lg bg-gray-100 px-3 py-1.5 dark:bg-white/10">← Prev</a>@endif
-                    <span class="px-3 py-1.5">Page {{ $balancesPage }} / {{ $balancesLastPage }}</span>
-                    @if($balancesPage < $balancesLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage + 1 }}" class="rounded-lg bg-gray-100 px-3 py-1.5 dark:bg-white/10">Next →</a>@endif
+                <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;">
+                    @if($balancesPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage - 1 }}" class="bik-tab-off bik-tab">← Prev</a>@endif
+                    <span style="padding:8px 4px;">Page {{ $balancesPage }} / {{ $balancesLastPage }}</span>
+                    @if($balancesPage < $balancesLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage + 1 }}" class="bik-tab-off bik-tab">Next →</a>@endif
                 </div>
                 @endif
-            </x-filament::section>
+            </div>
 
-        {{-- ===================== OPERATIONS ===================== --}}
+        {{-- =============== OPERATIONS =============== --}}
         @elseif($active === 'operations')
             @php($txnTypes = ['all' => 'All', 'grant' => 'Grants', 'ledger' => 'Ledger', 'redemption' => 'Redemptions', 'reversal' => 'Reversals'])
-            <div lang="en" class="flex flex-wrap gap-2" style="flex-wrap: wrap;">
+            <div style="margin-bottom:8px;">
                 @foreach($txnTypes as $k => $l)
-                    <a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $k }}" class="rounded-lg px-3 py-1.5 text-sm font-medium {{ ($txnType ?? 'all') === $k ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300' }}">{{ $l }}</a>
+                    <a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $k }}" class="bik-tab {{ ($txnType ?? 'all') === $k ? 'bik-tab-on' : 'bik-tab-off' }}">{{ $l }}</a>
                 @endforeach
             </div>
-            <x-filament::section heading="Transactions">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b dark:border-white/10"><th class="p-2">Time</th><th class="p-2">Type</th><th class="p-2">Customer</th><th class="p-2">Detail</th><th class="p-2">State</th></tr></thead>
+            <div class="bik-panel">
+                <div class="bik-panel-h">Transactions</div>
+                <div style="overflow-x:auto;">
+                    <table class="bik-table">
+                        <thead><tr><th>Time</th><th>Type</th><th>Member</th><th>Detail</th><th>State</th></tr></thead>
                         <tbody>
                         @forelse($rowsItems as $row)
-                            <tr class="border-b dark:border-white/10">
-                                <td class="p-2 whitespace-nowrap">{{ is_object($row->created_at) ? ($row->created_at->toDateTimeString() ?? '—') : ($row->created_at ?? '—') }}</td>
-                                <td class="p-2"><span class="rounded bg-gray-100 px-2 py-0.5 text-xs uppercase dark:bg-white/10">{{ $row->type }}</span></td>
-                                <td class="p-2">{{ $row->customer }}</td>
-                                <td class="p-2">{{ $row->detail }}</td>
-                                <td class="p-2">{{ $row->state ?? '—' }}</td>
+                            <tr>
+                                <td style="white-space:nowrap;color:#64748b;">{{ is_object($row->created_at) ? ($row->created_at->format('Y-m-d H:i') ?? '—') : ($row->created_at ?? '—') }}</td>
+                                <td><span class="bik-badge" style="text-transform:uppercase;">{{ $row->type }}</span></td>
+                                <td>{{ $row->customer }}</td>
+                                <td style="color:#64748b;">{{ $row->detail }}</td>
+                                <td>{{ $row->state ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="p-6 text-center text-gray-500">No transactions for this filter.</td></tr>
+                            <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">No transactions for this filter.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
                 @if($rowsLastPage > 1)
-                <div class="mt-3 flex gap-2 text-sm">
-                    @if($rowsPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage - 1 }}" class="rounded-lg bg-gray-100 px-3 py-1.5 dark:bg-white/10">← Prev</a>@endif
-                    <span class="px-3 py-1.5">Page {{ $rowsPage }} / {{ $rowsLastPage }}</span>
-                    @if($rowsPage < $rowsLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage + 1 }}" class="rounded-lg bg-gray-100 px-3 py-1.5 dark:bg-white/10">Next →</a>@endif
+                <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;">
+                    @if($rowsPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage - 1 }}" class="bik-tab-off bik-tab">← Prev</a>@endif
+                    <span style="padding:8px 4px;">Page {{ $rowsPage }} / {{ $rowsLastPage }}</span>
+                    @if($rowsPage < $rowsLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage + 1 }}" class="bik-tab-off bik-tab">Next →</a>@endif
                 </div>
                 @endif
-            </x-filament::section>
+            </div>
 
-        {{-- ===================== CONTROL & AUDIT ===================== --}}
+        {{-- =============== CONTROL & AUDIT =============== --}}
         @elseif($active === 'control')
-            <div class="grid gap-4 lg:grid-cols-2">
-                {{-- Policies card --}}
-                <x-filament::section heading="Policies">
-                    <div class="space-y-3">
+            <div class="bik-cards bik-cards-2">
+                <div class="bik-panel">
+                    <div class="bik-panel-h">Policies</div>
+                    <div style="padding:12px;display:flex;flex-direction:column;gap:8px;">
                         @forelse($policies as $policy)
-                            <article class="rounded-xl border border-gray-200 p-3 dark:border-white/10">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div><span class="text-base font-semibold">Version {{ $policy->version }}</span> <span class="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium uppercase dark:bg-white/10">{{ $policy->state }}</span></div>
-                                    <div class="text-xs text-gray-500">Effective {{ $policy->effective_from?->toDateTimeString() ?? '—' }}</div>
+                            <article style="border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:12px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <div><span style="font-weight:700;font-size:15px;">Version {{ $policy->version }}</span> {!! $chip($policy->state, $policy->state === 'draft' ? 'bik-amber' : 'bik-green') !!}</div>
+                                    <div style="font-size:11px;color:#64748b;">Effective {{ $policy->effective_from?->format('Y-m-d H:i') ?? '—' }}</div>
                                 </div>
-                                <details class="mt-2 rounded-lg bg-gray-50 p-2 dark:bg-white/5"><summary class="cursor-pointer text-xs font-medium">Immutable rules</summary><pre class="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{{ json_encode($policy->rules ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></details>
+                                <details style="margin-top:8px;border-radius:8px;background:rgba(0,0,0,.04);padding:8px;"><summary style="cursor:pointer;font-size:11px;font-weight:600;">Immutable rules</summary><pre style="margin-top:8px;overflow-x:auto;white-space:pre-wrap;font-size:11px;">{{ json_encode($policy->rules ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></details>
                             </article>
                         @empty
-                            <div class="rounded-xl border border-dashed border-gray-300 p-4 text-sm text-gray-500 dark:border-white/20">No database policy exists.</div>
+                            <div style="border:1px dashed rgba(0,0,0,.2);border-radius:8px;padding:16px;font-size:13px;color:#64748b;">No database policy exists.</div>
                         @endforelse
-                        <div class="rounded-lg bg-gray-50 p-2 text-xs dark:bg-white/5"><span class="font-semibold">Legacy config fallback:</span> {{ $legacy ? 'present' : 'absent' }}</div>
+                        <div style="background:rgba(0,0,0,.04);border-radius:8px;padding:8px;font-size:11px;"><span style="font-weight:700;">Legacy config fallback:</span> {{ $legacy ? 'present' : 'absent' }}</div>
                     </div>
-                </x-filament::section>
+                </div>
 
-                {{-- Safety card --}}
-                <x-filament::section heading="Safety control">
-                    @php($ks = ($cockpit['kill_switch'] ?? null))
-                    @php($budget = null)
-                    @if(($cockpit['has_policy'] ?? false))
-                        @php($budget = ['used_ore' => $cockpit['monthly_budget_used_ore'] ?? 0, 'limit_ore' => $cockpit['monthly_budget_ore'] ?? 0])
-                    @endif
-                    @if(($cockpit['has_policy'] ?? false) === false)
-                        <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"><span class="font-semibold">No safety state</span> — no Reward Program policy exists; runtime must remain fail closed.</div>
-                    @else
-                        <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100"><span class="font-semibold">Safety state persisted</span> for policy v{{ $cockpit['policy']['version'] ?? '—' }} ({{ strtoupper($cockpit['policy']['state'] ?? 'draft') }}).</div>
-                    @endif
-                    <div class="mt-3 space-y-2 text-sm">
-                        <div><span class="text-xs uppercase text-gray-500">Source</span> <span class="font-semibold">database_policy</span></div>
-                        <div><span class="text-xs uppercase text-gray-500">Posture</span> <span class="font-semibold">Fail closed (observe-only)</span></div>
-                        @if($ks)
-                            <div><span class="text-xs uppercase text-gray-500">Kill switch</span> <span class="font-semibold {{ ($ks['engaged'] ?? false) ? 'text-red-600 dark:text-red-300' : 'text-emerald-600 dark:text-emerald-300' }}">{{ ($ks['engaged'] ?? false) ? 'ENGAGED' : 'DISENGAGED' }}</span> (gen {{ $ks['generation'] ?? '—' }}{{ ($ks['reason'] ?? null) ? ' · '.$ks['reason'] : '' }})</div>
+                <div class="bik-panel">
+                    <div class="bik-panel-h">Safety control</div>
+                    <div style="padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;">
+                        @if(($c['has_policy'] ?? false) === false)
+                            <div class="bik-banner bik-banner-amber" style="margin:0;"><span style="font-weight:700;">No safety state</span> — no policy exists; runtime stays fail closed.</div>
                         @else
-                            <div><span class="text-xs uppercase text-gray-500">Kill switch</span> <span class="font-semibold text-amber-700 dark:text-amber-300">No safety state — fail closed</span></div>
+                            <div class="bik-banner bik-banner-green" style="margin:0;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;"><span style="font-weight:700;">Safety state persisted</span> for policy v{{ $c['policy']['version'] ?? '—' }} ({{ strtoupper($c['policy']['state'] ?? 'draft') }}).</div>
                         @endif
-                        @if($budget)
-                            <div><span class="text-xs uppercase text-gray-500">Budget</span> {{ number_format($budget['used_ore']) }} / {{ number_format($budget['limit_ore']) }} øre</div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Source</span><span style="font-weight:700;">database_policy</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Posture</span><span style="font-weight:700;">Fail closed</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Kill switch</span>{!! $chip(($ks['engaged'] ?? false) ? 'Engaged' : 'Disengaged', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
+                        @if($ks['reason'] ?? null)<div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Reason</span><span style="font-size:11px;color:#64748b;" title="{{ $ks['reason'] }}">{{ $reasonText($ks['reason']) }}</span></div>@endif
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Budget</span><span style="font-weight:700;">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }} / {{ number_format($c['monthly_budget_ore'] ?? 0) }} øre</span></div>
+                    </div>
+                </div>
+
+                <div class="bik-panel">
+                    <div class="bik-panel-h">Reconciliation — problems only</div>
+                    <div style="padding:12px;">
+                        <div style="margin-bottom:8px;font-size:13px;color:#64748b;">Scope: {{ $report['scope'] ?? 'global' }} · Users: {{ $report['summary']['users'] ?? 0 }} · Anomalies: <span style="{{ ($report['summary']['anomalies'] ?? 0) ? 'font-weight:700;color:#dc2626;' : 'color:#059669;' }}">{{ $report['summary']['anomalies'] ?? 0 }}</span></div>
+                        @if(($report['anomalies'] ?? []) === [])
+                            <div class="bik-banner" style="margin:0;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">No reconciliation anomalies detected.</div>
+                        @else
+                            <div style="overflow-x:auto;">
+                                <table class="bik-table">
+                                    <thead><tr><th>Code</th><th>User</th><th>Expected</th><th>Actual</th></tr></thead>
+                                    <tbody>
+                                    @foreach($report['anomalies'] as $a)
+                                        <tr><td style="font-family:monospace;font-size:11px;">{{ $a['code'] }}</td><td>{{ $a['user_id'] }}</td><td style="font-family:monospace;font-size:11px;">{{ is_scalar($a['expected']) ? $a['expected'] : json_encode($a['expected']) }}</td><td style="font-family:monospace;font-size:11px;">{{ is_scalar($a['actual']) ? $a['actual'] : json_encode($a['actual']) }}</td></tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                         @endif
                     </div>
-                </x-filament::section>
+                </div>
 
-                {{-- Reconciliation card --}}
-                <x-filament::section heading="Reconciliation — problems only">
-                    @php($report = $report ?? null)
-                    <div class="mb-2 text-sm text-gray-500">Scope: {{ $report['scope'] ?? 'global' }} · Users: {{ $report['summary']['users'] ?? 0 }} · Anomalies: <span class="{{ ($report['summary']['anomalies'] ?? 0) ? 'font-semibold text-red-600' : 'text-emerald-600' }}">{{ $report['summary']['anomalies'] ?? 0 }}</span></div>
-                    @if(($report['anomalies'] ?? []) === [])
-                        <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100">No reconciliation anomalies detected.</div>
-                    @else
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm">
-                                <thead><tr class="border-b dark:border-white/10"><th class="p-2">Code</th><th class="p-2">User</th><th class="p-2">Expected</th><th class="p-2">Actual</th></tr></thead>
-                                <tbody>
-                                @foreach($report['anomalies'] as $a)
-                                    <tr class="border-b dark:border-white/10">
-                                        <td class="p-2 font-mono text-xs">{{ $a['code'] }}</td>
-                                        <td class="p-2">{{ $a['user_id'] }}</td>
-                                        <td class="p-2 font-mono text-xs">{{ is_scalar($a['expected']) ? $a['expected'] : json_encode($a['expected']) }}</td>
-                                        <td class="p-2 font-mono text-xs">{{ is_scalar($a['actual']) ? $a['actual'] : json_encode($a['actual']) }}</td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @endif
-                </x-filament::section>
-
-                {{-- Audit card --}}
-                <x-filament::section heading="Unified audit log">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead><tr class="border-b dark:border-white/10"><th class="p-2">Time</th><th class="p-2">Action</th><th class="p-2">Actor</th><th class="p-2">Entity</th><th class="p-2">Reason</th></tr></thead>
+                <div class="bik-panel">
+                    <div class="bik-panel-h">Unified audit log</div>
+                    <div style="overflow-x:auto;">
+                        <table class="bik-table">
+                            <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Entity</th><th>Reason</th></tr></thead>
                             <tbody>
                             @forelse($audits as $audit)
-                                <tr class="border-b dark:border-white/10">
-                                    <td class="p-2 whitespace-nowrap">{{ is_object($audit->created_at) ? ($audit->created_at->toDateTimeString() ?? '—') : ($audit->created_at ?? '—') }}</td>
-                                    <td class="p-2 font-mono text-xs font-semibold">{{ $audit->action }}</td>
-                                    <td class="p-2">{{ $audit->actor?->name ?? 'User #'.$audit->actor_id }}</td>
-                                    <td class="p-2 text-xs">{{ $audit->entity_type }} #{{ $audit->entity_id }}</td>
-                                    <td class="p-2 font-mono text-xs">{{ $audit->reason_code }}</td>
+                                <tr>
+                                    <td style="white-space:nowrap;color:#64748b;">{{ is_object($audit->created_at) ? ($audit->created_at->format('Y-m-d H:i') ?? '—') : ($audit->created_at ?? '—') }}</td>
+                                    <td style="font-family:monospace;font-size:11px;font-weight:700;">{{ $audit->action }}</td>
+                                    <td>{{ $audit->actor?->name ?? 'User #'.$audit->actor_id }}</td>
+                                    <td style="font-size:11px;">{{ class_basename($audit->entity_type) }} #{{ $audit->entity_id }}</td>
+                                    <td style="font-size:11px;color:#64748b;" title="{{ $audit->reason_code }}">{{ $reasonText($audit->reason_code) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="p-6 text-center text-gray-500">No audit entries.</td></tr>
+                                <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">No audit entries.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
                     </div>
-                </x-filament::section>
+                </div>
             </div>
         @endif
     </div>
