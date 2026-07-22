@@ -142,6 +142,16 @@ Balanced is the **recommended option for owner/accountant evaluation only** beca
 - Referrals: `80 × (1,800 + 505) ÷ 100 = 1,844 NOK`
 - **Modeled total: 14,000 + 4,000 + 1,844 = 19,844 NOK**
 
+## Cost and risk comparison
+
+| Option | Modeled gross monthly cost | Share of modeled GMV | Primary risks |
+|---|---:|---:|---|
+| Conservative | 4,158 NOK | 0.416% | Weak customer salience and slower adoption; `block` reversal mode can require manual investigation when earned points were already spent. Lowest modeled margin and liability exposure. |
+| Balanced | 11,060 NOK | 1.106% | Medium outstanding-points liability, refund/debt administration, referral abuse and cash-flow timing. Requires actual contribution-margin validation and a monitored pilot budget. |
+| Aggressive | 19,844 NOK | 1.984% | Highest margin compression, fraud/referral farming, refund-driven debt, customer-support burden and outstanding liability. A 30% redemption cap can concentrate discount cost into low-margin orders. Not recommended for the initial pilot. |
+
+The percentage is `modeled_total_nok / 1,000,000 NOK × 100`. These are gross face-cost comparisons under the deliberately conservative assumption that all modeled points are redeemed. Breakage may reduce realized expense, but must not be relied on until actual cohort data and accountant-approved liability treatment exist. The redemption percentage cap protects individual orders but does not replace a monthly enforced budget or service-scenario margin floor.
+
 ## Activation decision checklist
 
 1. Copy an owner-approved payload into a **new draft policy version**; do not modify an approved/active version.
