@@ -345,3 +345,18 @@ a { color: inherit; }
 .cos-discount-body span{color:var(--cos-muted);font-size:.8rem}
 .cos-discount-body code{font-size:.78rem;color:var(--cos-lime)}
 .cos-discount-body small{color:var(--cos-muted);font-size:.7rem}
+
+
+/* Policy-driven customer rewards (read-only) */
+.cos-rewards-policy{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.cos-rewards-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:.75rem 0}
+.cos-rewards-metric{display:flex;flex-direction:column;gap:.25rem;padding:1rem;border:1px solid var(--cos-border);border-radius:var(--cos-radius-md);background:var(--cos-panel-2,var(--cos-panel))}
+.cos-rewards-metric strong{font-size:1.45rem;color:var(--cos-text)}
+.cos-rewards-metric span,.cos-rewards-note{font-size:.78rem;color:var(--cos-muted)}
+.cos-rewards-debt,.cos-rewards-unavailable{display:flex;flex-direction:column;gap:.3rem;padding:.85rem 1rem;border:1px solid var(--cos-warning);border-radius:var(--cos-radius-md);background:color-mix(in srgb,var(--cos-warning) 8%,transparent)}
+.cos-rewards-debt span,.cos-rewards-unavailable span{font-size:.82rem;color:var(--cos-muted)}
+.cos-rewards-history{display:flex;flex-direction:column;gap:.55rem}
+.cos-rewards-event{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem;border-bottom:1px solid var(--cos-border)}
+.cos-rewards-event>div{display:flex;flex-direction:column;gap:.2rem}.cos-rewards-event>div:last-child{text-align:right}
+.cos-rewards-event span,.cos-rewards-event time{font-size:.75rem;color:var(--cos-muted)}
+@media(max-width:760px){.cos-rewards-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.cos-rewards-event{align-items:flex-start}}
