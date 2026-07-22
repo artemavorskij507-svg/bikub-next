@@ -229,8 +229,6 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureCustomerSessionIsActive::c
     Route::post('/notifications/{notification}/read', [AccountNotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/completion-proofs/{proof}/accept', [OrderCompletionController::class, 'accept'])->whereNumber('proof')->name('completion-proofs.accept');
     Route::post('/completion-proofs/{proof}/dispute', [OrderCompletionController::class, 'dispute'])->whereNumber('proof')->name('completion-proofs.dispute');
-    Route::post('/rewards/benefits/reserve', [\App\Http\Controllers\AccountRewardsBenefitsController::class, 'reserve'])->name('rewards.benefits.reserve');
-
     Route::get('/', [CustomerOsController::class, 'app'])->name('dashboard');
     Route::get('/{customerOsPath?}', [CustomerOsController::class, 'app'])->where('customerOsPath', '.*')->name('app');
 });

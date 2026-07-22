@@ -7,6 +7,7 @@ namespace Tests\Feature\Account;
 use App\Models\RewardReferralCode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** Public endpoint-level guards; detailed projection cases live in CustomerRewardsReadModelTest. */
@@ -28,5 +29,15 @@ final class RewardsContractTest extends TestCase
         foreach (['total', 'currency', 'wallet', 'cash'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $response->getContent());
         }
+    }
+
+    public function test_customer_reward_redemption_mutation_route_is_not_exposed(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertFalse(Route::has('account.rewards.benefits.reserve'));
+        $this->actingAs($user)
+            ->postJson('/account/rewards/benefits/reserve', ['benefit_key' => 'legacy'])
+            ->assertMethodNotAllowed();
     }
 }
