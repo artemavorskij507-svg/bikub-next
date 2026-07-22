@@ -35,6 +35,25 @@ The wrapper below describes the owner-approved draft. `version` must be allocate
     "max_reward_debt_points": 0,
     "block_redemption_while_in_debt": true,
     "program_budget_monthly_ore": 415800,
+    "safety": {
+      "budget_timezone": "Europe/Oslo",
+      "budget_liability_rounding": "ceil",
+      "per_user_monthly_earning_cap_points": 5000,
+      "pilot_cohort_enforced": true,
+      "pilot_participant_limit": 100,
+      "initial_kill_switch_engaged": true,
+      "reversal_releases_budget": false,
+      "reversal_releases_user_cap": false,
+      "kill_switch": {
+        "new_earnings": "block",
+        "pending_maturity": "block",
+        "new_redemption_reservations": "block",
+        "reserved_redemption_release": "allow",
+        "reserved_redemption_spend": "allow",
+        "reversal_accounting": "allow",
+        "expiry_accounting": "allow"
+      }
+    },
     "referrals": {
       "referrer_points": 500,
       "referred_customer_points": 145,
@@ -69,7 +88,22 @@ All four enable flags intentionally remain `false`. This exact `rules` object is
 | `earning_reversal_mode` | `block` | If an earning cannot be safely reversed, fail closed rather than creating reward debt. This must never block a real customer payment refund; integration must isolate the reward incident. |
 | `max_reward_debt_points` | `0` | Conservative pilot does not permit automatic points debt. |
 | `block_redemption_while_in_debt` | `true` | Defensive rule: a customer with debt cannot redeem. Under this payload debt creation is disabled. |
-| `program_budget_monthly_ore` | `415800` | Advisory monthly ceiling of 4,158 NOK. It is not currently an automatic enforcement mechanism. |
+| `program_budget_monthly_ore` | `415800` | Hard monthly issuance-liability ceiling of 4,158 NOK, enforced atomically in policy timezone. |
+| `safety.budget_timezone` | `Europe/Oslo` | Determines the monthly budget and per-user cap period without a runtime hardcode. |
+| `safety.budget_liability_rounding` | `ceil` | Converts issued points to integer øre conservatively; fractional øre round upward. |
+| `safety.per_user_monthly_earning_cap_points` | `5000` | One approved pilot customer cannot earn more than 5,000 points in a policy month. |
+| `safety.pilot_cohort_enforced` | `true` | New earning is limited to the owner-approved allowlist. |
+| `safety.pilot_participant_limit` | `100` | At most 100 approved customers may belong to this policy-version cohort. |
+| `safety.initial_kill_switch_engaged` | `true` | A newly activated policy starts fail-closed until an owner-audited disengagement. |
+| `safety.reversal_releases_budget` | `false` | Reversals do not recycle monthly issuance budget and therefore cannot be abused to mint repeatedly. |
+| `safety.reversal_releases_user_cap` | `false` | Reversals do not recycle a customer's earning allowance. |
+| `safety.kill_switch.new_earnings` | `block` | Emergency state blocks new grants. |
+| `safety.kill_switch.pending_maturity` | `block` | Emergency state keeps existing pending lots pending. |
+| `safety.kill_switch.new_redemption_reservations` | `block` | Emergency state blocks new redemption reservations. |
+| `safety.kill_switch.reserved_redemption_release` | `allow` | Existing reservations can be safely released. |
+| `safety.kill_switch.reserved_redemption_spend` | `allow` | Already accepted reservations can be finalized consistently. |
+| `safety.kill_switch.reversal_accounting` | `allow` | Cancellation/refund reward accounting continues; it must never block the real payment refund. |
+| `safety.kill_switch.expiry_accounting` | `allow` | Expiry accounting continues so liabilities do not become artificially permanent. |
 | `referrer_points` | `500` | Referrer receives 500 points after qualification and delay. |
 | `referred_customer_points` | `145` | Referred customer receives 145 points after qualification and delay. |
 | `qualification_order_count` | `1` | First qualifying completed order can unlock referral reward. |
@@ -165,10 +199,10 @@ Automatic margin-floor enforcement is not yet a policy key/runtime gate. Until s
 
 | Control | Conservative pilot decision | Current enforcement truth |
 |---|---:|---|
-| Monthly programme budget | **415,800 øre / 4,158 NOK** | Policy field is advisory; no automatic hard-stop exists yet. |
-| Per-user total earning cap | **5,000 points/month = 25 NOK face value** | Not currently represented/enforced for all earning types. Requires a versioned-policy key and runtime gate before live earning wiring. |
+| Monthly programme budget | **415,800 øre / 4,158 NOK** | Hard atomic issuance-liability ceiling from the immutable policy; enforced in the same transaction as the grant write. |
+| Per-user total earning cap | **5,000 points/month = 25 NOK face value** | Versioned monthly cap enforced atomically for completed-order earning. New earning types must use the same gate before wiring. |
 | Per-order redemption cap | **0 during pilot** | Enforced by disabled redemption flags, no customer mutation route and `customerRedemption=false`. Future ceiling is 10% after separate approval; no absolute-points cap exists yet. |
-| Pilot participant limit | **100 owner-approved customers** | Not currently represented/enforced by Rewards Policy. Requires an allowlist/participant cohort gate before live earning wiring. |
+| Pilot participant limit | **100 owner-approved customers** | Versioned audited allowlist with atomic N+1 protection; enrolment still requires separate owner approval. |
 | Referral referrer cap | **5,000 points/month** | Present in policy schema; live referral wiring remains disabled. |
 
 Because 100 participants × 5,000 points equals 500,000 points = 2,500 NOK face value, the proposed total-user cap fits below the 4,158 NOK programme budget. Referral and manual adjustments must count toward the same user cap to prevent cap bypass.
@@ -188,7 +222,7 @@ All of the following are already OFF:
 
 ### Required live-pilot kill sequence
 
-Before any live wiring, implement and test a non-economic runtime kill gate in addition to immutable policy truth. Emergency sequence must be:
+The unified audited runtime kill gate is implemented but starts engaged and remains production-disabled. Before any live wiring, verify the engaged state, policy checksum and operation-specific semantics in the approved production change window. Emergency sequence must be:
 
 1. stop Rewards earning/referral event consumers without stopping order/payment/refund processing;
 2. leave customer redemption route absent;
@@ -197,13 +231,13 @@ Before any live wiring, implement and test a non-economic runtime kill gate in a
 5. run reconciliation read-only report;
 6. preserve immutable audit evidence and notify owner.
 
-A one-click/runtime kill gate is **not currently implemented**, so live event wiring remains blocked.
+The runtime kill gate is implemented and covered by SQLite/PostgreSQL contention tests, but it has not been migrated, initialized or operated in production. Live event wiring therefore remains blocked pending separate rollout approvals.
 
-Retiring an active policy would stop new resolver-dependent grant/redemption operations, but current lifecycle maturity can still mature already-pending lots. The emergency-kill design must explicitly decide and test whether maturity is frozen or allowed to finish; no operator should assume policy retirement stops every lifecycle write.
+Retiring an active policy is not the emergency mechanism. The versioned kill contract explicitly blocks pending maturity while permitting reversal and expiry accounting for the Conservative proposal; these semantics must be reverified against the exact approved policy before rollout.
 
 ## 8. Exact-path production migration order
 
-Verified production prerequisites already show `Ran`: loyalty balances, point ledger, point redemptions, quote versions, reward admin audits and policy versions. Production currently reports the six migrations below as `Pending`. The required order is dependency-based and must be executed one path at a time only after a separate owner approval:
+Verified production prerequisites already show `Ran`: loyalty balances, point ledger, point redemptions, quote versions, reward admin audits and policy versions. Production status must be re-read at the approved change window. The dependency order below includes the six previously pending accounting migrations plus the safety-gate migration artifact; each path must be executed one at a time only after a separate owner approval:
 
 ```bash
 php artisan migrate --path=database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php --force
@@ -212,6 +246,7 @@ php artisan migrate --path=database/migrations/2026_07_20_170000_create_reward_c
 php artisan migrate --path=database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php --force
 php artisan migrate --path=database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php --force
 php artisan migrate --path=database/migrations/2026_07_22_180000_make_reward_point_ledger_append_only.php --force
+php artisan migrate --path=database/migrations/2026_07_22_210000_create_reward_safety_gates.php --force
 ```
 
 Do not run `php artisan migrate` without `--path`. Do not combine migration approval with policy creation, event wiring, activation or redemption approval.
@@ -246,6 +281,7 @@ Backup handling/retention must follow the existing infrastructure policy; this p
 Exact reverse dependency order:
 
 ```bash
+php artisan migrate:rollback --path=database/migrations/2026_07_22_210000_create_reward_safety_gates.php --force
 php artisan migrate:rollback --path=database/migrations/2026_07_22_180000_make_reward_point_ledger_append_only.php --force
 php artisan migrate:rollback --path=database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php --force
 php artisan migrate:rollback --path=database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php --force
@@ -292,14 +328,14 @@ Do **not** use destructive migration rollback: it drops grant/allocation/reversa
 
 Each item below is a separate hard gate. Approval of one does not imply another:
 
-1. Execute the six exact-path production migrations.
+1. Execute the seven exact-path production migrations.
 2. Create the disabled Conservative draft policy row.
 3. Submit the draft for review.
 4. Independently approve the policy version.
-5. Implement/enforce versioned per-user earning cap.
-6. Implement/enforce 100-participant allowlist/cohort gate.
+5. Approve the exact versioned per-user earning cap for the pilot.
+6. Approve and enrol the exact 100-participant allowlist/cohort.
 7. Implement automatic scenario margin-floor gate or approve documented manual whitelist operation.
-8. Implement and verify runtime emergency kill switch.
+8. Authorize disengagement of the verified runtime emergency kill switch.
 9. Wire completed-order earning events for explicitly named scenarios.
 10. Wire cancellation/full-refund events.
 11. Design and approve trusted partial-refund allocation snapshot handling.

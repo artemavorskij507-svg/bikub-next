@@ -4,7 +4,7 @@
 
 ## Owner controls and verification gates
 
-- `program_budget_monthly_ore` is an **advisory planning limit**, not proof of available cash and not an automatic enforcement or activation mechanism.
+- `program_budget_monthly_ore` is a **versioned hard issuance-liability ceiling**. Runtime enforcement must atomically reserve integer øre using the same policy version; it is not proof of available cash or activation permission.
 - **Balanced is a recommendation only**, subject to owner approval; it is not an approved or active policy.
 - Before any activation, the **owner and accountant must verify** tax treatment, bookkeeping presentation, points/referral liability recognition, expiry/breakage assumptions, refund/reversal handling, and the monthly budget against current Norwegian requirements and actual margins.
 - The model below assumes every modeled point is eventually redeemed. It excludes tax effects, fraud, rounding differences per transaction, operational costs, expiry/breakage, delayed redemption, refund timing, and incremental revenue. Those omissions make this a planning comparison, not an accounting forecast.
@@ -49,6 +49,25 @@ modeled_total_nok = earning_cost_nok + order_bonus_cost_nok + referral_cost_nok
   "max_reward_debt_points": 0,
   "block_redemption_while_in_debt": true,
   "program_budget_monthly_ore": 415800,
+  "safety": {
+    "budget_timezone": "Europe/Oslo",
+    "budget_liability_rounding": "ceil",
+    "per_user_monthly_earning_cap_points": 5000,
+    "pilot_cohort_enforced": true,
+    "pilot_participant_limit": 100,
+    "initial_kill_switch_engaged": true,
+    "reversal_releases_budget": false,
+    "reversal_releases_user_cap": false,
+    "kill_switch": {
+      "new_earnings": "block",
+      "pending_maturity": "block",
+      "new_redemption_reservations": "block",
+      "reserved_redemption_release": "allow",
+      "reserved_redemption_spend": "allow",
+      "reversal_accounting": "allow",
+      "expiry_accounting": "allow"
+    }
+  },
   "referrals": {
     "referrer_points": 500,
     "referred_customer_points": 145,
@@ -86,6 +105,25 @@ modeled_total_nok = earning_cost_nok + order_bonus_cost_nok + referral_cost_nok
   "max_reward_debt_points": 10000,
   "block_redemption_while_in_debt": true,
   "program_budget_monthly_ore": 1106000,
+  "safety": {
+    "budget_timezone": "Europe/Oslo",
+    "budget_liability_rounding": "ceil",
+    "per_user_monthly_earning_cap_points": 10000,
+    "pilot_cohort_enforced": true,
+    "pilot_participant_limit": 100,
+    "initial_kill_switch_engaged": true,
+    "reversal_releases_budget": false,
+    "reversal_releases_user_cap": false,
+    "kill_switch": {
+      "new_earnings": "block",
+      "pending_maturity": "block",
+      "new_redemption_reservations": "block",
+      "reserved_redemption_release": "allow",
+      "reserved_redemption_spend": "allow",
+      "reversal_accounting": "allow",
+      "expiry_accounting": "allow"
+    }
+  },
   "referrals": {
     "referrer_points": 2000,
     "referred_customer_points": 575,
@@ -125,6 +163,25 @@ Balanced is the **recommended option for owner/accountant evaluation only** beca
   "max_reward_debt_points": 25000,
   "block_redemption_while_in_debt": true,
   "program_budget_monthly_ore": 1984400,
+  "safety": {
+    "budget_timezone": "Europe/Oslo",
+    "budget_liability_rounding": "ceil",
+    "per_user_monthly_earning_cap_points": 25000,
+    "pilot_cohort_enforced": true,
+    "pilot_participant_limit": 100,
+    "initial_kill_switch_engaged": true,
+    "reversal_releases_budget": false,
+    "reversal_releases_user_cap": false,
+    "kill_switch": {
+      "new_earnings": "block",
+      "pending_maturity": "block",
+      "new_redemption_reservations": "block",
+      "reserved_redemption_release": "allow",
+      "reserved_redemption_spend": "allow",
+      "reversal_accounting": "allow",
+      "expiry_accounting": "allow"
+    }
+  },
   "referrals": {
     "referrer_points": 1800,
     "referred_customer_points": 505,
@@ -158,5 +215,5 @@ The percentage is `modeled_total_nok / 1,000,000 NOK × 100`. These are gross fa
 2. Keep all four enable flags false through review.
 3. Re-run the model with actual eligible revenue, order mix, referral distribution, refund rate, and margin data.
 4. Obtain documented owner and accountant verification of tax/accounting/liability treatment.
-5. Confirm refund reversal, debt cap, debt redemption block, referral order threshold, per-referrer monthly cap, expiry warning window, and advisory monthly budget.
+5. Confirm refund reversal, debt cap, debt redemption block, referral order threshold, per-referrer monthly cap, expiry warning window, atomic monthly budget, per-user earning cap, pilot cohort and kill-switch semantics.
 6. Use the existing submit → independent approval → owner activation lifecycle. Documentation alone never authorizes activation.
