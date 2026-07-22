@@ -8,16 +8,32 @@ use App\Models\RewardCompletedOrderGrant;
 use App\Models\RewardLoyaltyBalance;
 use App\Models\RewardPointLedger;
 use App\Models\RewardPointRedemptionAllocation;
+use App\Models\RewardProgramPolicyVersion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class RewardGrantLifecycleService
 {
+    public function __construct(private readonly RewardSafetyOperationGate $safety)
+    {
+    }
+
     /** @return array{transitioned: bool, reason: string, grant: RewardCompletedOrderGrant} */
     public function mature(int $grantId): array
     {
         return DB::transaction(function () use ($grantId): array {
-            $userId = (int) RewardCompletedOrderGrant::query()->whereKey($grantId)->valueOrFail('user_id');
+            $candidate = RewardCompletedOrderGrant::query()->findOrFail($grantId);
+            if ($candidate->state !== RewardCompletedOrderGrant::STATE_PENDING) {
+                return $this->noop($candidate, 'not_pending');
+            }
+            if ($candidate->matures_at === null || $candidate->matures_at->isFuture()) {
+                return $this->noop($candidate, 'not_due');
+            }
+            $gate = $this->guard($candidate, 'pending_maturity');
+            if (! $gate['ok']) {
+                return $this->noop($candidate, $gate['reason']);
+            }
+            $userId = (int) $candidate->user_id;
             $balance = $this->lockedBalance($userId);
             $grant = RewardCompletedOrderGrant::query()->lockForUpdate()->findOrFail($grantId);
             if ($grant->state !== RewardCompletedOrderGrant::STATE_PENDING) {
@@ -59,7 +75,18 @@ final class RewardGrantLifecycleService
     public function expire(int $grantId): array
     {
         return DB::transaction(function () use ($grantId): array {
-            $userId = (int) RewardCompletedOrderGrant::query()->whereKey($grantId)->valueOrFail('user_id');
+            $candidate = RewardCompletedOrderGrant::query()->findOrFail($grantId);
+            if ($candidate->state !== RewardCompletedOrderGrant::STATE_AVAILABLE) {
+                return $this->noop($candidate, 'not_available');
+            }
+            if ($candidate->expires_at === null || $candidate->expires_at->isFuture()) {
+                return $this->noop($candidate, 'not_due');
+            }
+            $gate = $this->guard($candidate, 'expiry_accounting');
+            if (! $gate['ok']) {
+                return $this->noop($candidate, $gate['reason']);
+            }
+            $userId = (int) $candidate->user_id;
             $balance = $this->lockedBalance($userId);
             $grant = RewardCompletedOrderGrant::query()->lockForUpdate()->findOrFail($grantId);
             if ($grant->state !== RewardCompletedOrderGrant::STATE_AVAILABLE) {
@@ -134,6 +161,27 @@ final class RewardGrantLifecycleService
     private function key(RewardCompletedOrderGrant $grant, string $transition): string
     {
         return 'completed-order-grant:'.$grant->id.':'.$transition;
+    }
+
+    /** @return array{ok:bool,reason:string,generation?:int} */
+    private function guard(RewardCompletedOrderGrant $grant, string $operation): array
+    {
+        $policy = RewardProgramPolicyVersion::query()->find($grant->policy_version_id);
+        if (! $policy) {
+            return ['ok' => false, 'reason' => 'safety_policy_missing'];
+        }
+
+        if (! is_array($grant->policy_snapshot)) {
+            return ['ok' => false, 'reason' => 'safety_policy_provenance_missing'];
+        }
+
+        return $this->safety->check(
+            $policy,
+            $operation,
+            (int) $grant->user_id,
+            (int) $grant->id,
+            $grant->policy_snapshot,
+        );
     }
 
     private function noop(RewardCompletedOrderGrant $grant, string $reason): array

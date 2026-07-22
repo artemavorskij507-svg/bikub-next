@@ -265,8 +265,12 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
 
         $this->assertPostgresTestEnvironment();
 
-        // Exact-path rollback in dependency order: reversal/allocation, grant,
-        // trigger, snapshot table.
+        // Exact-path rollback in dependency order: safety gates,
+        // reversal/allocation, grant, trigger, snapshot table.
+        $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_22_210000_create_reward_safety_gates.php',
+            '--force' => true,
+        ])->assertExitCode(0);
         $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
             '--force' => true,
@@ -310,6 +314,10 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
 
         // Exact-path rollback in dependency order.
         $this->artisan('migrate:rollback', [
+            '--path' => 'database/migrations/2026_07_22_210000_create_reward_safety_gates.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate:rollback', [
             '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
             '--force' => true,
         ])->assertExitCode(0);
@@ -330,7 +338,8 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
             '--force' => true,
         ])->assertExitCode(0);
 
-        // Exact-path re-up in dependency order: table, trigger, grant.
+        // Exact-path re-up in dependency order: table, trigger, grant,
+        // reversal/allocation, then safety gates.
         $this->artisan('migrate', [
             '--path' => 'database/migrations/2026_07_19_210000_create_order_price_quote_allocation_snapshots_table.php',
             '--force' => true,
@@ -349,6 +358,10 @@ final class QuoteAllocationSnapshotPgImmutabilityTest extends TestCase
         ])->assertExitCode(0);
         $this->artisan('migrate', [
             '--path' => 'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
+            '--force' => true,
+        ])->assertExitCode(0);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_07_22_210000_create_reward_safety_gates.php',
             '--force' => true,
         ])->assertExitCode(0);
 

@@ -23,7 +23,30 @@ final class RewardProgramPolicyRulesValidator
         'max_reward_debt_points',
         'block_redemption_while_in_debt',
         'program_budget_monthly_ore',
+        'safety',
         'referrals',
+    ];
+
+    private const SAFETY_KEYS = [
+        'budget_timezone',
+        'budget_liability_rounding',
+        'per_user_monthly_earning_cap_points',
+        'pilot_cohort_enforced',
+        'pilot_participant_limit',
+        'initial_kill_switch_engaged',
+        'reversal_releases_budget',
+        'reversal_releases_user_cap',
+        'kill_switch',
+    ];
+
+    private const KILL_SWITCH_KEYS = [
+        'new_earnings',
+        'pending_maturity',
+        'new_redemption_reservations',
+        'reserved_redemption_release',
+        'reserved_redemption_spend',
+        'reversal_accounting',
+        'expiry_accounting',
     ];
 
     private const REFERRAL_KEYS = [
@@ -74,6 +97,8 @@ final class RewardProgramPolicyRulesValidator
             throw new RewardPolicyLifecycleException('POLICY_RULE_ENABLED_PROGRAM_BUDGET_REQUIRED');
         }
 
+        $this->validateSafety($rules['safety']);
+
         if (! is_array($rules['referrals'])) {
             throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:referrals');
         }
@@ -95,6 +120,53 @@ final class RewardProgramPolicyRulesValidator
         }
         if ($rules['program_enabled'] && ! $rules['earning_enabled'] && ! $rules['redemption_enabled'] && ! $rules['referrals_enabled']) {
             throw new RewardPolicyLifecycleException('POLICY_RULE_ENABLED_PROGRAM_MODULE_REQUIRED');
+        }
+    }
+
+    private function validateSafety(mixed $safety): void
+    {
+        if (! is_array($safety)) {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:safety');
+        }
+        $this->requireExactKeys($safety, self::SAFETY_KEYS, 'safety.');
+
+        if (! is_string($safety['budget_timezone'])
+            || ! in_array($safety['budget_timezone'], \DateTimeZone::listIdentifiers(), true)) {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:safety.budget_timezone');
+        }
+        if ($safety['budget_liability_rounding'] !== 'ceil') {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:safety.budget_liability_rounding');
+        }
+        $this->integer($safety['per_user_monthly_earning_cap_points'], 'safety.per_user_monthly_earning_cap_points', 1, 1_000_000_000);
+        $this->boolean($safety['pilot_cohort_enforced'], 'safety.pilot_cohort_enforced');
+        $this->integer($safety['pilot_participant_limit'], 'safety.pilot_participant_limit', 1, 1_000_000);
+        $this->boolean($safety['initial_kill_switch_engaged'], 'safety.initial_kill_switch_engaged');
+        if ($safety['initial_kill_switch_engaged'] !== true) {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_UNSAFE:safety.initial_kill_switch_engaged');
+        }
+        $this->boolean($safety['reversal_releases_budget'], 'safety.reversal_releases_budget');
+        $this->boolean($safety['reversal_releases_user_cap'], 'safety.reversal_releases_user_cap');
+        if ($safety['reversal_releases_budget'] || $safety['reversal_releases_user_cap']) {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_UNSAFE:safety.reversal_release');
+        }
+
+        $kill = $safety['kill_switch'];
+        if (! is_array($kill)) {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:safety.kill_switch');
+        }
+        $this->requireExactKeys($kill, self::KILL_SWITCH_KEYS, 'safety.kill_switch.');
+        foreach (self::KILL_SWITCH_KEYS as $key) {
+            if (! is_string($kill[$key]) || ! in_array($kill[$key], ['allow', 'block'], true)) {
+                throw new RewardPolicyLifecycleException('POLICY_RULE_INVALID:safety.kill_switch.'.$key);
+            }
+        }
+        if ($kill['new_earnings'] !== 'block'
+            || $kill['new_redemption_reservations'] !== 'block'
+            || $kill['reserved_redemption_release'] !== 'allow'
+            || $kill['reserved_redemption_spend'] !== 'allow'
+            || $kill['reversal_accounting'] !== 'allow'
+            || $kill['expiry_accounting'] !== 'allow') {
+            throw new RewardPolicyLifecycleException('POLICY_RULE_UNSAFE:safety.kill_switch');
         }
     }
 

@@ -12,10 +12,12 @@ use App\Models\RewardCompletedOrderGrant;
 use App\Models\RewardLoyaltyBalance;
 use App\Models\RewardPointLedger;
 use App\Models\RewardProgramPolicyVersion;
+use App\Models\RewardProgramSafetyState;
 use App\Models\ServiceScenario;
 use App\Models\User;
 use App\Services\Finance\ManualQuoteService;
 use App\Services\Rewards\CompletedOrderGrantService;
+use App\Services\Rewards\RewardSafetyContract;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
@@ -104,12 +106,50 @@ final class CompletedOrderGrantConcurrencyTest extends TestCase
             'accepted_at' => now(), 'reviewed_by_customer_id' => $customer->id,
             'worker_id' => User::factory()->create()->id,
         ]);
+        $rules = [
+            'program_enabled' => true, 'earning_enabled' => true,
+            'redemption_enabled' => false, 'referrals_enabled' => false,
+            'points_per_nok' => 10, 'points_per_completed_order' => 5,
+            'minimum_order_ore' => 0, 'pending_days' => 0,
+            'expiry_days' => 1, 'expiring_window_days' => 1,
+            'points_per_nok_redemption' => 100, 'maximum_redemption_percent' => 20,
+            'earning_reversal_mode' => 'debt', 'max_reward_debt_points' => 1000,
+            'block_redemption_while_in_debt' => true,
+            'program_budget_monthly_ore' => 1000000,
+            'safety' => [
+                'budget_timezone' => 'Europe/Oslo', 'budget_liability_rounding' => 'ceil',
+                'per_user_monthly_earning_cap_points' => 100000,
+                'pilot_cohort_enforced' => false, 'pilot_participant_limit' => 100,
+                'initial_kill_switch_engaged' => true,
+                'reversal_releases_budget' => false, 'reversal_releases_user_cap' => false,
+                'kill_switch' => [
+                    'new_earnings' => 'block', 'pending_maturity' => 'block',
+                    'new_redemption_reservations' => 'block',
+                    'reserved_redemption_release' => 'allow', 'reserved_redemption_spend' => 'allow',
+                    'reversal_accounting' => 'allow', 'expiry_accounting' => 'allow',
+                ],
+            ],
+            'referrals' => [
+                'referrer_points' => 0, 'referred_customer_points' => 0,
+                'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 0,
+                'monthly_referrer_reward_cap_points' => 1,
+                'reward_delay_days' => 30, 'reverse_rewards_on_refund' => true,
+            ],
+        ];
+        $actor = User::factory()->create();
         $policy = RewardProgramPolicyVersion::create([
             'version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
-            'created_by' => User::factory()->create()->id, 'creation_reason' => 'concurrency',
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 0, 'expiry_days' => 1],
+            'created_by' => $actor->id, 'creation_reason' => 'concurrency',
+            'rules' => $rules,
         ]);
-        $policy->forceFill(['state' => 'active', 'activated_by' => User::factory()->create()->id, 'activated_at' => now(), 'effective_from' => $policy->effective_from ?? now(), 'activation_reason' => 'concurrency'])->save();
+        $policy->forceFill(['state' => 'active', 'activated_by' => $actor->id, 'activated_at' => now(), 'effective_from' => $policy->effective_from ?? now(), 'activation_reason' => 'concurrency'])->save();
+        RewardProgramSafetyState::create([
+            'policy_version_id' => $policy->id,
+            'contract_checksum' => app(RewardSafetyContract::class)->checksum($policy->rules),
+            'kill_switch_engaged' => false, 'generation' => 2,
+            'reason_code' => 'concurrency_fixture_disengaged',
+            'changed_by' => $actor->id, 'changed_at' => now(),
+        ]);
 
         return $order;
     }

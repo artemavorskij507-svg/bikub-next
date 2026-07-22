@@ -20,6 +20,7 @@ use App\Services\Rewards\CompletedOrderGrantService;
 use App\Services\Rewards\RewardGrantLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -92,6 +93,58 @@ final class CompletedOrderGrantTest extends TestCase
         ];
     }
 
+    private function completePolicyRules(array $overrides = []): array
+    {
+        $rules = [
+            'program_enabled' => true,
+            'earning_enabled' => true,
+            'redemption_enabled' => false,
+            'referrals_enabled' => false,
+            'points_per_nok' => 10,
+            'points_per_completed_order' => 5,
+            'minimum_order_ore' => 0,
+            'pending_days' => 7,
+            'expiry_days' => 365,
+            'expiring_window_days' => 30,
+            'points_per_nok_redemption' => 100,
+            'maximum_redemption_percent' => 20,
+            'earning_reversal_mode' => 'debt',
+            'max_reward_debt_points' => 1000,
+            'block_redemption_while_in_debt' => true,
+            'program_budget_monthly_ore' => 1000000,
+            'safety' => [
+                'budget_timezone' => 'Europe/Oslo',
+                'budget_liability_rounding' => 'ceil',
+                'per_user_monthly_earning_cap_points' => 100000,
+                'pilot_cohort_enforced' => false,
+                'pilot_participant_limit' => 100,
+                'initial_kill_switch_engaged' => true,
+                'reversal_releases_budget' => false,
+                'reversal_releases_user_cap' => false,
+                'kill_switch' => [
+                    'new_earnings' => 'block',
+                    'pending_maturity' => 'block',
+                    'new_redemption_reservations' => 'block',
+                    'reserved_redemption_release' => 'allow',
+                    'reserved_redemption_spend' => 'allow',
+                    'reversal_accounting' => 'allow',
+                    'expiry_accounting' => 'allow',
+                ],
+            ],
+            'referrals' => [
+                'referrer_points' => 0,
+                'referred_customer_points' => 0,
+                'qualification_order_count' => 1,
+                'minimum_qualifying_order_ore' => 0,
+                'monthly_referrer_reward_cap_points' => 1,
+                'reward_delay_days' => 30,
+                'reverse_rewards_on_refund' => true,
+            ],
+        ];
+
+        return array_replace_recursive($rules, $overrides);
+    }
+
     /**
      * Build a completed order with a trusted accepted-allocation snapshot of the
      * given eligible amount, an accepted final completion proof, and (unless
@@ -129,20 +182,12 @@ final class CompletedOrderGrantTest extends TestCase
         $policyModel = null;
         if ($policy) {
             $policyModel = RewardProgramPolicyVersion::create([
-                'version' => 1,
+                'version' => ((int) RewardProgramPolicyVersion::max('version')) + 1,
                 'state' => 'draft',
                 'effective_from' => now()->subMinute(),
                 'creation_reason' => 'test policy',
                 'created_by' => User::factory()->create()->id,
-                'rules' => array_merge([
-                    'program_enabled' => true,
-                    'earning_enabled' => true,
-                    'points_per_nok' => 10,
-                    'points_per_completed_order' => 5,
-                    'minimum_order_ore' => 0,
-                    'pending_days' => 7,
-                    'expiry_days' => 365,
-                ], $rules),
+                'rules' => $this->completePolicyRules($rules),
             ]);
             $this->activatePolicy($policyModel);
         }
@@ -164,6 +209,23 @@ final class CompletedOrderGrantTest extends TestCase
             'effective_from' => $policy->effective_from ?? now(),
             'activation_reason' => 'test activation',
         ])->save();
+
+        try {
+            $checksum = app(\App\Services\Rewards\RewardSafetyContract::class)->checksum($policy->rules);
+        } catch (\Throwable) {
+            return;
+        }
+        \App\Models\RewardProgramSafetyState::firstOrCreate(
+            ['policy_version_id' => $policy->id],
+            [
+                'contract_checksum' => $checksum,
+                'kill_switch_engaged' => false,
+                'generation' => 2,
+                'reason_code' => 'test_disengaged',
+                'changed_by' => $policy->activated_by,
+                'changed_at' => now(),
+            ],
+        );
     }
 
     private function acceptedProof(Order $order): ?OrderCompletionProof
@@ -306,10 +368,10 @@ final class CompletedOrderGrantTest extends TestCase
             'worker_id' => User::factory()->create()->id,
         ]);
         $policy = RewardProgramPolicyVersion::create([
-            'version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
+            'version' => ((int) RewardProgramPolicyVersion::max('version')) + 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
             'creation_reason' => 'test policy',
             'created_by' => User::factory()->create()->id,
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 7, 'expiry_days' => 365],
+            'rules' => $this->completePolicyRules(),
         ]);
         $this->activatePolicy($policy);
         // No quote / no snapshot created.
@@ -381,7 +443,7 @@ final class CompletedOrderGrantTest extends TestCase
             'version' => 2, 'state' => 'draft', 'effective_from' => now(),
             'creation_reason' => 'test policy v2',
             'created_by' => User::factory()->create()->id,
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 99, 'points_per_completed_order' => 50, 'minimum_order_ore' => 0, 'pending_days' => 7, 'expiry_days' => 365],
+            'rules' => $this->completePolicyRules(['points_per_nok' => 99, 'points_per_completed_order' => 50]),
         ]);
         $this->activatePolicy($policy2);
 
@@ -447,9 +509,9 @@ final class CompletedOrderGrantTest extends TestCase
 
         // Draft policy is ignored (not active).
         $draft = RewardProgramPolicyVersion::create([
-            'version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
+            'version' => ((int) RewardProgramPolicyVersion::max('version')) + 1, 'state' => 'draft', 'effective_from' => now()->subMinute(),
             'created_by' => User::factory()->create()->id, 'creation_reason' => 'draft',
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 7, 'expiry_days' => 365],
+            'rules' => $this->completePolicyRules(),
         ]);
         $orderDraft = $this->completedOrderWithProof(1099, false)['order'];
         $this->assertSame('no_active_policy', $this->grantService->createPendingGrant($orderDraft)['reason']);
@@ -458,7 +520,7 @@ final class CompletedOrderGrantTest extends TestCase
         $approved = RewardProgramPolicyVersion::create([
             'version' => 2, 'state' => 'draft', 'effective_from' => now()->subMinute(),
             'created_by' => User::factory()->create()->id, 'creation_reason' => 'approved',
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 7, 'expiry_days' => 365],
+            'rules' => $this->completePolicyRules(),
         ]);
         $approved->forceFill(['state' => 'approved', 'approved_by' => User::factory()->create()->id, 'approved_at' => now(), 'approval_reason' => 't'])->save();
         $orderApproved = $this->completedOrderWithProof(1099, false)['order'];
@@ -468,9 +530,9 @@ final class CompletedOrderGrantTest extends TestCase
         $active = RewardProgramPolicyVersion::create([
             'version' => 3, 'state' => 'draft', 'effective_from' => now()->subMinute(),
             'created_by' => User::factory()->create()->id, 'creation_reason' => 'active',
-            'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'points_per_nok' => 10, 'points_per_completed_order' => 5, 'minimum_order_ore' => 0, 'pending_days' => 7, 'expiry_days' => 365],
+            'rules' => $this->completePolicyRules(),
         ]);
-        $active->forceFill(['state' => 'active', 'activated_by' => User::factory()->create()->id, 'activated_at' => now(), 'effective_from' => $active->effective_from ?? now(), 'activation_reason' => 't'])->save();
+        $this->activatePolicy($active);
         $orderActive = $this->completedOrderWithProof(1099, false)['order'];
         $result = $this->grantService->createPendingGrant($orderActive);
         $this->assertTrue($result['ok'], 'Effective active policy must be selected via resolver.');
@@ -593,10 +655,76 @@ final class CompletedOrderGrantTest extends TestCase
         $this->assertSame('invalid_policy_snapshot_rules', $result['reason']);
     }
 
+    public function test_kill_switch_blocks_maturity_but_allows_expiry_accounting(): void
+    {
+        $base = now()->startOfSecond();
+        \Illuminate\Support\Facades\Date::setTestNow($base);
+        ['order' => $order, 'policy' => $policy] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1, 'expiry_days' => 2, 'expiring_window_days' => 1]);
+        $grant = $this->grantService->createPendingGrant($order)['grant'];
+        $state = \App\Models\RewardProgramSafetyState::where('policy_version_id', $policy->id)->firstOrFail();
+        $state->update(['kill_switch_engaged' => true]);
+        $service = $this->app->make(RewardGrantLifecycleService::class);
+
+        \Illuminate\Support\Facades\Date::setTestNow($base->copy()->addDay());
+        $blocked = $service->mature($grant->id);
+        $this->assertFalse($blocked['transitioned']);
+        $this->assertSame('kill_switch_engaged', $blocked['reason']);
+        $this->assertSame(RewardCompletedOrderGrant::STATE_PENDING, $grant->refresh()->state);
+
+        $state->update(['kill_switch_engaged' => false]);
+        $this->assertTrue($service->mature($grant->id)['transitioned']);
+        $state->update(['kill_switch_engaged' => true]);
+        \Illuminate\Support\Facades\Date::setTestNow($base->copy()->addDays(2));
+        $expired = $service->expire($grant->id);
+        $this->assertTrue($expired['transitioned']);
+        $this->assertSame('expired', $expired['reason']);
+    }
+
+    public function test_maturity_uses_frozen_policy_provenance_when_current_row_diverges(): void
+    {
+        $base = now()->startOfSecond();
+        \Illuminate\Support\Facades\Date::setTestNow($base);
+        ['order' => $order, 'policy' => $policy] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1]);
+        $grant = $this->grantService->createPendingGrant($order)['grant'];
+        $state = \App\Models\RewardProgramSafetyState::where('policy_version_id', $policy->id)->firstOrFail();
+        $state->update(['kill_switch_engaged' => true]);
+
+        $divergentRules = $policy->rules;
+        $divergentRules['safety']['kill_switch']['pending_maturity'] = 'allow';
+        \Illuminate\Support\Facades\DB::table('reward_program_policy_versions')
+            ->where('id', $policy->id)
+            ->update(['rules' => json_encode($divergentRules, JSON_THROW_ON_ERROR)]);
+
+        \Illuminate\Support\Facades\Date::setTestNow($base->copy()->addDay());
+        $result = $this->app->make(RewardGrantLifecycleService::class)->mature($grant->id);
+
+        $this->assertFalse($result['transitioned']);
+        $this->assertSame('kill_switch_engaged', $result['reason']);
+        $this->assertSame(RewardCompletedOrderGrant::STATE_PENDING, $grant->refresh()->state);
+    }
+
+    public function test_maturity_fails_closed_when_frozen_policy_provenance_is_missing(): void
+    {
+        $base = now()->startOfSecond();
+        \Illuminate\Support\Facades\Date::setTestNow($base);
+        ['order' => $order] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1]);
+        $grant = $this->grantService->createPendingGrant($order)['grant'];
+        \Illuminate\Support\Facades\DB::table('reward_completed_order_grants')
+            ->where('id', $grant->id)
+            ->update(['policy_snapshot' => null]);
+
+        \Illuminate\Support\Facades\Date::setTestNow($base->copy()->addDay());
+        $result = $this->app->make(RewardGrantLifecycleService::class)->mature($grant->id);
+
+        $this->assertFalse($result['transitioned']);
+        $this->assertSame('safety_policy_provenance_missing', $result['reason']);
+        $this->assertSame(RewardCompletedOrderGrant::STATE_PENDING, $grant->refresh()->state);
+    }
+
     public function test_maturity_and_expiry_are_idempotent_and_do_not_use_points_pending(): void
     {
         $base = now()->startOfSecond(); \Illuminate\Support\Facades\Date::setTestNow($base);
-        ['order' => $order, 'customer' => $customer] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1, 'expiry_days' => 2]);
+        ['order' => $order, 'customer' => $customer] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1, 'expiry_days' => 2, 'expiring_window_days' => 1]);
         $grant = $this->grantService->createPendingGrant($order)['grant'];
         $balance = RewardLoyaltyBalance::create(['user_id' => $customer->id, 'points_pending' => 17]);
         $service = $this->app->make(RewardGrantLifecycleService::class);
@@ -621,7 +749,7 @@ final class CompletedOrderGrantTest extends TestCase
     public function test_not_due_is_noop_and_expiry_debits_only_remaining_lot(): void
     {
         $base = now()->startOfSecond(); \Illuminate\Support\Facades\Date::setTestNow($base);
-        ['order' => $order, 'customer' => $customer] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1, 'expiry_days' => 2]);
+        ['order' => $order, 'customer' => $customer] = $this->completedOrderWithProof(1099, true, ['pending_days' => 1, 'expiry_days' => 2, 'expiring_window_days' => 1]);
         $grant = $this->grantService->createPendingGrant($order)['grant'];
         $service = $this->app->make(RewardGrantLifecycleService::class);
         $this->assertFalse($service->mature($grant->id)['transitioned']);
@@ -640,6 +768,90 @@ final class CompletedOrderGrantTest extends TestCase
         $this->expectException(\LogicException::class);
         $ledger->reason = 'tampered';
         $ledger->save();
+    }
+
+    public function test_safety_counters_roll_back_when_grant_insert_fails(): void
+    {
+        ['order' => $order] = $this->completedOrderWithProof(1099);
+        $driver = DB::getDriverName();
+
+        if ($driver === 'pgsql') {
+            DB::unprepared(<<<'SQL'
+                CREATE FUNCTION reward_test_fail_grant_insert() RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'forced grant insert failure';
+                END;
+                $$ LANGUAGE plpgsql
+                SQL);
+            DB::unprepared('CREATE TRIGGER reward_test_fail_grant_insert BEFORE INSERT ON reward_completed_order_grants FOR EACH ROW EXECUTE FUNCTION reward_test_fail_grant_insert()');
+        } else {
+            DB::unprepared("CREATE TRIGGER reward_test_fail_grant_insert BEFORE INSERT ON reward_completed_order_grants BEGIN SELECT RAISE(ABORT, 'forced grant insert failure'); END");
+        }
+
+        try {
+            $this->grantService->createPendingGrant($order);
+            $this->fail('The forced grant insert failure must surface.');
+        } catch (\Illuminate\Database\QueryException $exception) {
+            $this->assertStringContainsString('forced grant insert failure', $exception->getMessage());
+        } finally {
+            if ($driver === 'pgsql') {
+                DB::unprepared('DROP TRIGGER IF EXISTS reward_test_fail_grant_insert ON reward_completed_order_grants');
+                DB::unprepared('DROP FUNCTION IF EXISTS reward_test_fail_grant_insert()');
+            } else {
+                DB::unprepared('DROP TRIGGER IF EXISTS reward_test_fail_grant_insert');
+            }
+        }
+
+        $this->assertSame(0, \App\Models\RewardProgramMonthlyBudget::sum('points_issued'));
+        $this->assertSame(0, \App\Models\RewardUserMonthlyEarningCounter::sum('points_issued'));
+        $this->assertSame(0, \App\Models\RewardSafetyEvent::where('reason_code', 'safety_reserved')->count());
+        $this->assertSame(0, RewardCompletedOrderGrant::where('order_id', $order->id)->count());
+    }
+
+    public function test_idempotent_grant_retry_does_not_reserve_safety_counters_twice(): void
+    {
+        ['order' => $order] = $this->completedOrderWithProof(1099);
+
+        $first = $this->grantService->createPendingGrant($order);
+        $retry = $this->grantService->createPendingGrant($order);
+
+        $this->assertTrue($first['created']);
+        $this->assertFalse($retry['created']);
+        $this->assertSame(105, \App\Models\RewardProgramMonthlyBudget::value('points_issued'));
+        $this->assertSame(105, \App\Models\RewardUserMonthlyEarningCounter::value('points_issued'));
+        $this->assertSame(1, \App\Models\RewardSafetyEvent::where('reason_code', 'safety_reserved')->count());
+    }
+
+    public function test_engaged_kill_switch_blocks_new_grant_without_reserving_counters(): void
+    {
+        ['order' => $order, 'policy' => $policy] = $this->completedOrderWithProof(1099);
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $policy->id)->update(['kill_switch_engaged' => true]);
+
+        $result = $this->grantService->createPendingGrant($order);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('kill_switch_engaged', $result['reason']);
+        $this->assertSame(0, \App\Models\RewardProgramMonthlyBudget::count());
+        $this->assertSame(0, RewardCompletedOrderGrant::where('order_id', $order->id)->count());
+    }
+
+    public function test_missing_corrupt_and_conflicting_safety_truth_fail_closed_for_grants(): void
+    {
+        ['order' => $missingOrder, 'policy' => $missingPolicy] = $this->completedOrderWithProof(1099);
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $missingPolicy->id)->delete();
+        $this->assertSame('safety_state_missing', $this->grantService->createPendingGrant($missingOrder)['reason']);
+
+        $missingPolicy->forceFill(['state' => 'retired', 'retired_at' => now(), 'retirement_reason' => 'test'])->save();
+        ['order' => $corruptOrder, 'policy' => $corruptPolicy] = $this->completedOrderWithProof(1099);
+        $corruptRules = $corruptPolicy->rules;
+        $corruptRules['safety'] = 'corrupt';
+        DB::table($corruptPolicy->getTable())->where('id', $corruptPolicy->id)->update(['rules' => json_encode($corruptRules)]);
+        $this->assertSame('safety_contract_invalid', $this->grantService->createPendingGrant($corruptOrder)['reason']);
+
+        $corruptPolicy->forceFill(['state' => 'retired', 'retired_at' => now(), 'retirement_reason' => 'test'])->save();
+        ['order' => $conflictOrder, 'policy' => $conflictPolicy] = $this->completedOrderWithProof(1099);
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $conflictPolicy->id)->update(['contract_checksum' => str_repeat('0', 64)]);
+        $this->assertSame('safety_contract_checksum_conflict', $this->grantService->createPendingGrant($conflictOrder)['reason']);
     }
 
 }

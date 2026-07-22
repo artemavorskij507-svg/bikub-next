@@ -11,7 +11,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RewardProgramPolicyService
 {
-    public function __construct(private RewardAdminAuditService $audit, private RewardProgramPolicyRulesValidator $rules) {}
+    public function __construct(
+        private RewardAdminAuditService $audit,
+        private RewardProgramPolicyRulesValidator $rules,
+        private RewardSafetyStateService $safetyStates,
+    ) {}
 
     public function createDraft(User $actor, array $rules, string $reason, string $correlationId, ?string $idempotencyKey): RewardProgramPolicyVersion
     {
@@ -69,7 +73,9 @@ final class RewardProgramPolicyService
         $this->authorizeOwner($actor); if ($policy->state !== 'approved') throw new RewardPolicyLifecycleException('POLICY_ACTIVATION_REQUIRES_APPROVAL'); $this->rules->validateForActivation($policy->rules ?? []);
         return DB::transaction(function () use ($policy, $actor, $reason, $correlationId, $idempotencyKey) {
             if (RewardProgramPolicyVersion::where('state', 'active')->lockForUpdate()->exists()) throw new RewardPolicyLifecycleException('POLICY_ACTIVE_ALREADY_EXISTS');
-            $before = $policy->auditState(); $policy->forceFill(['state' => 'active', 'activated_by' => $actor->id, 'activated_at' => now(), 'effective_from' => $policy->effective_from ?? now(), 'activation_reason' => $this->reason($reason)])->save();
+            $before = $policy->auditState();
+            $this->safetyStates->initialize($policy, $actor, 'policy_activation_default_engaged', $correlationId);
+            $policy->forceFill(['state' => 'active', 'activated_by' => $actor->id, 'activated_at' => now(), 'effective_from' => $policy->effective_from ?? now(), 'activation_reason' => $this->reason($reason)])->save();
             $this->audit->record($actor, 'reward_policy.activated', $policy::class, $policy->id, $before, $policy->auditState(), 'policy_activate', $reason, $correlationId, $idempotencyKey); return $policy;
         });
     }

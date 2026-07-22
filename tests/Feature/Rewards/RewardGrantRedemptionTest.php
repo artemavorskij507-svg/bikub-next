@@ -39,13 +39,49 @@ final class RewardGrantRedemptionTest extends TestCase
 
     private function setupTruth(int $eligible = 10000): array
     {
+        RewardProgramPolicyVersion::query()->where('state', 'active')->update([
+            'state' => 'retired', 'retired_at' => now(), 'retirement_reason' => 'test isolation',
+        ]);
         $u = User::factory()->create();
         $s = ServiceScenario::firstOrCreate(['scenario_key' => 'test.redemption'], ['slug' => 'test-redemption', 'title' => 'Test', 'service_type' => 'delivery', 'currency' => 'NOK', 'status' => 'active']);
         $o = Order::create(['order_number' => 'R-'.uniqid(), 'customer_id' => $u->id, 'service_scenario_id' => $s->id, 'service_scenario_key' => $s->scenario_key, 'customer_name' => 'T', 'customer_email' => 't@example.test', 'status' => 'submitted', 'payment_status' => 'not_required', 'currency' => 'NOK', 'source' => 'public_manual_quote', 'locale' => 'en', 'metadata' => ['intake' => ['quote_type' => true]]]);
         $q = $this->quotes->prepare($o, $u, ['subtotal' => number_format($eligible / 100, 2, '.', ''), 'fees_total' => '0', 'tax_total' => '0', 'total' => number_format($eligible / 100, 2, '.', ''), 'currency' => 'NOK', 'canonical_lines' => [['code' => 'svc', 'label' => 'Service', 'category' => 'service_fee', 'amount_ore' => $eligible, 'revenue_owner' => 'bikube', 'rewards_eligible' => true, 'refundable' => false, 'source' => 'test', 'calculation_version' => 'v1', 'metadata' => []]]]);
         $this->quotes->accept($o, $u);
-        $p = RewardProgramPolicyVersion::create(['version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(), 'creation_reason' => 'test', 'created_by' => User::factory()->create()->id, 'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'redemption_enabled' => true, 'referrals_enabled' => false, 'points_per_nok' => 1, 'points_per_completed_order' => 0, 'minimum_order_ore' => 0, 'pending_days' => 0, 'expiry_days' => 365, 'points_per_nok_redemption' => 100, 'maximum_redemption_percent' => 20, 'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'reward_delay_days' => 0]]]);
-        $p->forceFill(['state' => 'active', 'activated_by' => User::factory()->create()->id, 'activated_at' => now(), 'activation_reason' => 'test'])->save();
+        $actor = User::factory()->create();
+        $rules = [
+            'program_enabled' => true, 'earning_enabled' => true, 'redemption_enabled' => true, 'referrals_enabled' => false,
+            'points_per_nok' => 1, 'points_per_completed_order' => 0, 'minimum_order_ore' => 0,
+            'pending_days' => 0, 'expiry_days' => 365, 'expiring_window_days' => 30,
+            'points_per_nok_redemption' => 100, 'maximum_redemption_percent' => 20,
+            'earning_reversal_mode' => 'debt', 'max_reward_debt_points' => 1000,
+            'block_redemption_while_in_debt' => true, 'program_budget_monthly_ore' => 1000000,
+            'safety' => [
+                'budget_timezone' => 'Europe/Oslo', 'budget_liability_rounding' => 'ceil',
+                'per_user_monthly_earning_cap_points' => 100000, 'pilot_cohort_enforced' => false,
+                'pilot_participant_limit' => 100, 'initial_kill_switch_engaged' => true,
+                'reversal_releases_budget' => false, 'reversal_releases_user_cap' => false,
+                'kill_switch' => [
+                    'new_earnings' => 'block', 'pending_maturity' => 'block',
+                    'new_redemption_reservations' => 'block', 'reserved_redemption_release' => 'allow',
+                    'reserved_redemption_spend' => 'allow', 'reversal_accounting' => 'allow',
+                    'expiry_accounting' => 'allow',
+                ],
+            ],
+            'referrals' => [
+                'referrer_points' => 0, 'referred_customer_points' => 0,
+                'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 0,
+                'monthly_referrer_reward_cap_points' => 1, 'reward_delay_days' => 30,
+                'reverse_rewards_on_refund' => true,
+            ],
+        ];
+        $p = RewardProgramPolicyVersion::create(['version' => ((int) RewardProgramPolicyVersion::max('version')) + 1, 'state' => 'draft', 'effective_from' => now()->subMinute(), 'creation_reason' => 'test', 'created_by' => $actor->id, 'rules' => $rules]);
+        $p->forceFill(['state' => 'active', 'activated_by' => $actor->id, 'activated_at' => now(), 'activation_reason' => 'test'])->save();
+        \App\Models\RewardProgramSafetyState::create([
+            'policy_version_id' => $p->id,
+            'contract_checksum' => app(\App\Services\Rewards\RewardSafetyContract::class)->checksum($p->rules),
+            'kill_switch_engaged' => false, 'generation' => 2, 'reason_code' => 'test_disengaged',
+            'changed_by' => $actor->id, 'changed_at' => now(),
+        ]);
         RewardLoyaltyBalance::create(['user_id' => $u->id, 'points_balance' => 5000, 'points_pending' => 0, 'points_lifetime_earned' => 5000, 'points_lifetime_spent' => 0, 'points_expired' => 0, 'status' => 'active']);
 
         return compact('u', 'o', 'p');
@@ -99,6 +135,75 @@ final class RewardGrantRedemptionTest extends TestCase
         $this->assertSame(0, $b->points_pending);
         $this->assertSame(200, $b->points_lifetime_spent);
         $this->assertSame(1, RewardPointLedger::where('entry_type', 'spend')->count());
+    }
+
+    public function test_kill_switch_blocks_new_reservation_but_allows_release_and_spend_by_versioned_policy(): void
+    {
+        $blocked = $this->setupTruth();
+        $this->grant($blocked, 500, now()->addDay()->toDateTimeString());
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $blocked['p']->id)
+            ->update(['kill_switch_engaged' => true, 'generation' => 3]);
+        $denied = $this->service->reserve($blocked['o'], 200);
+        $this->assertFalse($denied['ok']);
+        $this->assertSame('kill_switch_engaged', $denied['reason']);
+        $this->assertDatabaseCount('reward_point_redemptions', 0);
+
+        $release = $this->setupTruth();
+        $this->grant($release, 500, now()->addDay()->toDateTimeString());
+        $releaseReservation = $this->service->reserve($release['o'], 200)['redemption'];
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $release['p']->id)
+            ->update(['kill_switch_engaged' => true, 'generation' => 3]);
+        $this->assertSame('released', $this->service->release($releaseReservation)->status);
+
+        $spend = $this->setupTruth();
+        $this->grant($spend, 500, now()->addDay()->toDateTimeString());
+        $spendReservation = $this->service->reserve($spend['o'], 200)['redemption'];
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $spend['p']->id)
+            ->update(['kill_switch_engaged' => true, 'generation' => 3]);
+        $this->assertSame('spent', $this->service->spend($spendReservation)->status);
+    }
+
+    public function test_release_and_spend_fail_closed_when_frozen_policy_provenance_is_missing(): void
+    {
+        foreach (['release', 'spend'] as $operation) {
+            $x = $this->setupTruth();
+            $this->grant($x, 500, now()->addDay()->toDateTimeString());
+            $redemption = $this->service->reserve($x['o'], 200)['redemption'];
+            DB::table('reward_point_redemptions')->where('id', $redemption->id)->update([
+                'frozen_policy_snapshot' => null,
+                'policy_snapshot' => json_encode('corrupt', JSON_THROW_ON_ERROR),
+            ]);
+
+            try {
+                $this->service->{$operation}($redemption->fresh());
+                $this->fail($operation.' must fail closed without frozen policy provenance.');
+            } catch (\DomainException $exception) {
+                $this->assertSame(
+                    'reward_safety_denied:safety_policy_provenance_missing',
+                    $exception->getMessage(),
+                );
+            }
+
+            $this->assertSame('reserved', $redemption->fresh()->status);
+        }
+    }
+
+    public function test_missing_or_conflicting_safety_state_blocks_new_reservation(): void
+    {
+        $missing = $this->setupTruth();
+        $this->grant($missing, 500, now()->addDay()->toDateTimeString());
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $missing['p']->id)->delete();
+        $missingResult = $this->service->reserve($missing['o'], 200);
+        $this->assertFalse($missingResult['ok']);
+        $this->assertSame('safety_state_missing', $missingResult['reason']);
+
+        $conflict = $this->setupTruth();
+        $this->grant($conflict, 500, now()->addDay()->toDateTimeString());
+        \App\Models\RewardProgramSafetyState::where('policy_version_id', $conflict['p']->id)
+            ->update(['contract_checksum' => str_repeat('0', 64)]);
+        $conflictResult = $this->service->reserve($conflict['o'], 200);
+        $this->assertFalse($conflictResult['ok']);
+        $this->assertSame('safety_contract_checksum_conflict', $conflictResult['reason']);
     }
 
     public function test_no_active_policy_fails_without_config_fallback(): void

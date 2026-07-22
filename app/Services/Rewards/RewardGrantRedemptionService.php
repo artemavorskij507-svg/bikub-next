@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RewardGrantRedemptionService
 {
-    public function __construct(private readonly RewardProgramPolicyResolver $policies, private readonly AcceptedQuoteAllocationSnapshotService $snapshots) {}
+    public function __construct(
+        private readonly RewardProgramPolicyResolver $policies,
+        private readonly AcceptedQuoteAllocationSnapshotService $snapshots,
+        private readonly RewardSafetyOperationGate $safety,
+    ) {}
 
     /** @return array{ok:bool,reason?:string,redemption?:RewardPointRedemption,created?:bool} */
     public function reserve(Order $order, int $requestedPoints): array
@@ -50,6 +54,14 @@ final class RewardGrantRedemptionService
             }
             if (($rules['redemption_enabled'] ?? null) !== true) {
                 return ['ok' => false, 'reason' => 'redemption_disabled'];
+            }
+            $gate = $this->safety->check(
+                $policy,
+                'new_redemption_reservations',
+                (int) $lockedOrder->customer_id,
+            );
+            if (! $gate['ok']) {
+                return ['ok' => false, 'reason' => $gate['reason']];
             }
             $rate = $rules['points_per_nok_redemption'] ?? null;
             $percent = $rules['maximum_redemption_percent'] ?? null;
@@ -122,6 +134,14 @@ final class RewardGrantRedemptionService
     public function release(RewardPointRedemption $redemption): RewardPointRedemption
     {
         return DB::transaction(function () use ($redemption) {
+            $candidate = RewardPointRedemption::whereKey($redemption->id)->firstOrFail();
+            if ($candidate->status === 'released') {
+                return $candidate;
+            }
+            if ($candidate->status !== 'reserved') {
+                throw new \DomainException('illegal_transition:'.$candidate->status.'→released');
+            }
+            $this->guardRedemption($candidate, 'reserved_redemption_release');
             $r = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if ($r->status === 'released') {
                 return $r;
@@ -172,6 +192,14 @@ final class RewardGrantRedemptionService
     public function spend(RewardPointRedemption $redemption): RewardPointRedemption
     {
         return DB::transaction(function () use ($redemption) {
+            $candidate = RewardPointRedemption::whereKey($redemption->id)->firstOrFail();
+            if ($candidate->status === 'spent') {
+                return $candidate;
+            }
+            if ($candidate->status !== 'reserved') {
+                throw new \DomainException('illegal_transition:'.$candidate->status.'→spent');
+            }
+            $this->guardRedemption($candidate, 'reserved_redemption_spend');
             $r = RewardPointRedemption::whereKey($redemption->id)->lockForUpdate()->firstOrFail();
             if ($r->status === 'spent') {
                 return $r;
@@ -203,6 +231,30 @@ final class RewardGrantRedemptionService
 
             return $r->refresh();
         }, 3);
+    }
+
+    private function guardRedemption(RewardPointRedemption $redemption, string $operation): void
+    {
+        $policy = RewardProgramPolicyVersion::query()->find($redemption->policy_version_id);
+        if (! $policy) {
+            throw new \DomainException('reward_safety_denied:safety_policy_missing');
+        }
+        $snapshot = is_array($redemption->frozen_policy_snapshot)
+            ? $redemption->frozen_policy_snapshot
+            : (is_array($redemption->policy_snapshot) ? $redemption->policy_snapshot : null);
+        if ($snapshot === null) {
+            throw new \DomainException('reward_safety_denied:safety_policy_provenance_missing');
+        }
+        $gate = $this->safety->check(
+            $policy,
+            $operation,
+            (int) $redemption->user_id,
+            null,
+            $snapshot,
+        );
+        if (! $gate['ok']) {
+            throw new \DomainException('reward_safety_denied:'.$gate['reason']);
+        }
     }
 
     private function verifyChecksum(RewardPointRedemption $r, $allocations): void

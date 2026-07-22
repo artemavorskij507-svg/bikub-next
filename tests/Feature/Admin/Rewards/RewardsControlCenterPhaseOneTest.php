@@ -52,8 +52,27 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
             'points_per_nok_redemption' => 1000,
             'maximum_redemption_percent' => 20,
             'block_redemption_while_in_debt' => true,
-            'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 10000, 'monthly_referrer_reward_cap_points' => 10000, 'reward_delay_days' => 7, 'reverse_rewards_on_refund' => true],
             'program_budget_monthly_ore' => 1106000,
+            'safety' => [
+                'budget_timezone' => 'Europe/Oslo',
+                'budget_liability_rounding' => 'ceil',
+                'per_user_monthly_earning_cap_points' => 5000,
+                'pilot_cohort_enforced' => true,
+                'pilot_participant_limit' => 100,
+                'initial_kill_switch_engaged' => true,
+                'reversal_releases_budget' => false,
+                'reversal_releases_user_cap' => false,
+                'kill_switch' => [
+                    'new_earnings' => 'block',
+                    'pending_maturity' => 'block',
+                    'new_redemption_reservations' => 'block',
+                    'reserved_redemption_release' => 'allow',
+                    'reserved_redemption_spend' => 'allow',
+                    'reversal_accounting' => 'allow',
+                    'expiry_accounting' => 'allow',
+                ],
+            ],
+            'referrals' => ['referrer_points' => 0, 'referred_customer_points' => 0, 'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 10000, 'monthly_referrer_reward_cap_points' => 10000, 'reward_delay_days' => 7, 'reverse_rewards_on_refund' => true],
         ];
     }
 
@@ -114,6 +133,13 @@ final class RewardsControlCenterPhaseOneTest extends TestCase
         $one = $service->approve($one, $approver, 'reviewed', 'corr-f', 'idem-f');
         $one = $service->activate($one, $owner, 'owner launch', 'corr-g', 'idem-g');
         $this->assertSame('active', $one->state);
+        $state = \App\Models\RewardProgramSafetyState::where('policy_version_id', $one->id)->firstOrFail();
+        $this->assertTrue($state->kill_switch_engaged);
+        $this->assertSame(1, $state->generation);
+        $this->assertSame(
+            app(\App\Services\Rewards\RewardSafetyContract::class)->checksum($one->rules),
+            $state->contract_checksum,
+        );
 
         $two = $service->createDraft($author, $this->completeRules(), 'second policy', 'corr-h', 'idem-h');
         $two = $service->submit($two, $author, 'submitted', 'corr-h-submit', 'idem-h-submit');

@@ -88,6 +88,7 @@ final class CompletedOrderGrantMigrationTest extends TestCase
         }
 
         $dependentMigrations = [
+            'database/migrations/2026_07_22_210000_create_reward_safety_gates.php',
             'database/migrations/2026_07_22_120000_add_reward_grant_reversal_foundation.php',
             'database/migrations/2026_07_21_120000_create_reward_point_redemption_allocations.php',
         ];

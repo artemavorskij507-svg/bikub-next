@@ -27,6 +27,7 @@ final class CompletedOrderGrantService
 {
     public function __construct(
         private readonly CompletedOrderEarningEligibilityService $eligibility,
+        private readonly RewardSafetyGateService $safetyGate,
     ) {
     }
 
@@ -54,6 +55,10 @@ final class CompletedOrderGrantService
             if (! $lockedOrder instanceof Order) {
                 return ['ok' => false, 'reason' => 'order_missing'];
             }
+            $existing = RewardCompletedOrderGrant::where('earning_event_key', $eventKey)->first();
+            if ($existing instanceof RewardCompletedOrderGrant) {
+                return ['ok' => true, 'reason' => 'already_recorded', 'grant' => $existing, 'created' => false];
+            }
 
             // Re-resolve eligibility inside the transaction (trust, not cache).
             $result = $this->eligibility->resolve($lockedOrder);
@@ -71,6 +76,15 @@ final class CompletedOrderGrantService
                 || ! is_int($rules['pending_days']) || ! is_int($rules['expiry_days'])
                 || $rules['pending_days'] < 0 || $rules['expiry_days'] <= $rules['pending_days']) {
                 return ['ok' => false, 'reason' => 'invalid_policy_snapshot_rules'];
+            }
+            $safety = $this->safetyGate->reserveEarning(
+                $policy,
+                (int) $lockedOrder->customer_id,
+                $points,
+                (int) $lockedOrder->id,
+            );
+            if (! $safety['ok']) {
+                return ['ok' => false, 'reason' => $safety['reason']];
             }
             $createdAt = now();
 
@@ -101,6 +115,10 @@ final class CompletedOrderGrantService
                 'eligible_amount_ore' => $eligible,
                 'points_awarded' => $points,
                 'policy_version_id' => $policy->id,
+                'safety_contract_checksum' => $safety['contract_checksum'],
+                'safety_generation' => $safety['generation'],
+                'safety_period_start' => $safety['period_start'],
+                'safety_liability_ore' => $safety['liability_ore'],
                 'resolved_at' => now()->toIso8601String(),
             ];
 

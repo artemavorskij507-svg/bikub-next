@@ -12,9 +12,11 @@ use App\Models\RewardPointLedger;
 use App\Models\RewardPointRedemption;
 use App\Models\RewardPointRedemptionAllocation;
 use App\Models\RewardProgramPolicyVersion;
+use App\Models\RewardProgramSafetyState;
 use App\Models\ServiceScenario;
 use App\Models\User;
 use App\Services\Finance\ManualQuoteService;
+use App\Services\Rewards\RewardSafetyContract;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -51,8 +53,46 @@ final class RewardGrantRedemptionConcurrencyTest extends TestCase
         $quotes = app(ManualQuoteService::class);
         $quotes->prepare($o, $u, ['subtotal' => '100.00', 'fees_total' => '0', 'tax_total' => '0', 'total' => '100.00', 'currency' => 'NOK', 'canonical_lines' => [['code' => 'svc', 'label' => 'Service', 'category' => 'service_fee', 'amount_ore' => 10000, 'revenue_owner' => 'bikube', 'rewards_eligible' => true, 'refundable' => false, 'source' => 'test', 'calculation_version' => 'v1', 'metadata' => []]]]);
         $quotes->accept($o, $u);
-        $p = RewardProgramPolicyVersion::create(['version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(), 'creation_reason' => 'test', 'created_by' => User::factory()->create()->id, 'rules' => ['program_enabled' => true, 'earning_enabled' => true, 'redemption_enabled' => true, 'referrals_enabled' => false, 'points_per_nok' => 1, 'points_per_completed_order' => 0, 'minimum_order_ore' => 0, 'pending_days' => 0, 'expiry_days' => 365, 'points_per_nok_redemption' => 100, 'maximum_redemption_percent' => 20, 'referrals' => []]]);
-        $p->forceFill(['state' => 'active', 'activated_by' => User::factory()->create()->id, 'activated_at' => now(), 'activation_reason' => 'test'])->save();
+        $actor = User::factory()->create();
+        $rules = [
+            'program_enabled' => true, 'earning_enabled' => true,
+            'redemption_enabled' => true, 'referrals_enabled' => false,
+            'points_per_nok' => 1, 'points_per_completed_order' => 0,
+            'minimum_order_ore' => 0, 'pending_days' => 0,
+            'expiry_days' => 365, 'expiring_window_days' => 30,
+            'points_per_nok_redemption' => 100, 'maximum_redemption_percent' => 20,
+            'earning_reversal_mode' => 'debt', 'max_reward_debt_points' => 1000,
+            'block_redemption_while_in_debt' => true,
+            'program_budget_monthly_ore' => 1000000,
+            'safety' => [
+                'budget_timezone' => 'Europe/Oslo', 'budget_liability_rounding' => 'ceil',
+                'per_user_monthly_earning_cap_points' => 100000,
+                'pilot_cohort_enforced' => false, 'pilot_participant_limit' => 100,
+                'initial_kill_switch_engaged' => true,
+                'reversal_releases_budget' => false, 'reversal_releases_user_cap' => false,
+                'kill_switch' => [
+                    'new_earnings' => 'block', 'pending_maturity' => 'block',
+                    'new_redemption_reservations' => 'block',
+                    'reserved_redemption_release' => 'allow', 'reserved_redemption_spend' => 'allow',
+                    'reversal_accounting' => 'allow', 'expiry_accounting' => 'allow',
+                ],
+            ],
+            'referrals' => [
+                'referrer_points' => 0, 'referred_customer_points' => 0,
+                'qualification_order_count' => 1, 'minimum_qualifying_order_ore' => 0,
+                'monthly_referrer_reward_cap_points' => 1,
+                'reward_delay_days' => 30, 'reverse_rewards_on_refund' => true,
+            ],
+        ];
+        $p = RewardProgramPolicyVersion::create(['version' => 1, 'state' => 'draft', 'effective_from' => now()->subMinute(), 'creation_reason' => 'test', 'created_by' => $actor->id, 'rules' => $rules]);
+        $p->forceFill(['state' => 'active', 'activated_by' => $actor->id, 'activated_at' => now(), 'activation_reason' => 'test'])->save();
+        RewardProgramSafetyState::create([
+            'policy_version_id' => $p->id,
+            'contract_checksum' => app(RewardSafetyContract::class)->checksum($p->rules),
+            'kill_switch_engaged' => false, 'generation' => 2,
+            'reason_code' => 'concurrency_fixture_disengaged',
+            'changed_by' => $actor->id, 'changed_at' => now(),
+        ]);
         RewardLoyaltyBalance::create(['user_id' => $u->id, 'points_balance' => 500, 'points_pending' => 0, 'points_lifetime_earned' => 500, 'points_lifetime_spent' => 0, 'points_expired' => 0, 'status' => 'active']);
         RewardCompletedOrderGrant::create(['uuid' => (string) Str::uuid(), 'user_id' => $u->id, 'order_id' => $o->id, 'accepted_quote_snapshot_id' => OrderPriceQuoteAllocationSnapshot::where('order_id', $o->id)->value('id'), 'policy_version_id' => $p->id, 'earning_event_key' => 'race:'.uniqid(), 'state' => 'available', 'points_awarded' => 500, 'points_remaining' => 500, 'points_redeemed' => 0, 'points_expired' => 0, 'points_reversed' => 0, 'eligible_amount_ore' => 10000, 'matures_at' => now()->subDay(), 'available_at' => now()->subDay(), 'expires_at' => now()->addDay(), 'policy_snapshot' => $p->auditState(), 'eligibility_snapshot' => []]);
 
