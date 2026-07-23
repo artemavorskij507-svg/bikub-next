@@ -106,9 +106,11 @@ final class DraftRewardPolicyPreviewRehearsalTest extends TestCase
         ]);
 
         $draft = RewardProgramPolicyVersion::create([
-            'version' => 991, 'state' => 'draft', 'creation_reason' => 'Conservative disabled rehearsal only',
+            'version' => 991, 'creation_reason' => 'Conservative disabled rehearsal only',
             'created_by' => User::factory()->create()->id, 'rules' => $this->conservativeRules(),
         ]);
+        // state is not in $fillable; set it the same approved way RewardProgramPolicyService::createDraft() does.
+        $draft->forceFill(['state' => 'draft'])->save();
         $checksum = app(RewardSafetyContract::class)->checksum($draft->rules);
         $state = RewardProgramSafetyState::create([
             'policy_version_id' => $draft->id, 'contract_checksum' => $checksum,
