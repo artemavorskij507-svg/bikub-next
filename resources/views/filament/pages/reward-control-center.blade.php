@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    @php($tabs = ['overview' => 'Overview', 'customers' => 'Customers', 'operations' => 'Activity', 'control' => 'Control & Audit'])
+    @php($tabs = ['overview' => 'Oversikt', 'customers' => 'Kunder', 'operations' => 'Drift', 'control' => 'Kontroll & revisjon'])
     @php($active = $activeTab ?? 'overview')
     @php($c = $cockpit ?? [])
     @php($t = $totals ?? [])
@@ -7,14 +7,14 @@
     @php($ks = $c['kill_switch'] ?? ['engaged' => false])
     @php($reasonText = function (?string $code): string {
         return match ($code) {
-            'owner_authorized_disabled_policy_initialization' => 'Owner disabled program during setup',
-            'policy_create' => 'Policy created',
-            'policy_submit' => 'Policy submitted for review',
-            'policy_approve' => 'Policy approved',
-            'policy_activate' => 'Policy activated',
-            'policy_retire' => 'Policy retired',
-            'kill_switch_engage' => 'Kill switch engaged',
-            'kill_switch_disengage' => 'Kill switch disengaged',
+            'owner_authorized_disabled_policy_initialization' => 'Eier deaktiverte program under oppsett',
+            'policy_create' => 'Policy opprettet',
+            'policy_submit' => 'Policy sendt til gjennomgang',
+            'policy_approve' => 'Policy godkjent',
+            'policy_activate' => 'Policy aktivert',
+            'policy_retire' => 'Policy avsluttet',
+            'kill_switch_engage' => 'Kill switch aktivert',
+            'kill_switch_disengage' => 'Kill switch deaktivert',
             default => $code ?? '—',
         };
     })
@@ -23,10 +23,11 @@
     })
     <style>
         .bik-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-        .bik-cards-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+        .bik-cards-2{grid-template-columns:repeat(1,minmax(0,1fr));}
+        @media(min-width:600px){.bik-cards-2{grid-template-columns:repeat(2,minmax(0,1fr));}}
         @media(min-width:768px){.bik-cards{grid-template-columns:repeat(3,minmax(0,1fr));}}
         @media(min-width:1024px){.bik-cards{grid-template-columns:repeat(5,minmax(0,1fr));}.bik-cards-2{grid-template-columns:repeat(2,minmax(0,1fr));}}
-        .bik-card{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:12px 14px;color:#111;}
+        .bik-card{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:12px 14px;color:#111;min-width:0;overflow-wrap:break-word;word-break:break-word;}
         .dark .bik-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#e5e7eb;}
         .bik-chip{display:inline-flex;align-items:center;border-radius:9999px;padding:2px 8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
         .bik-red{background:#fee2e2;color:#b91c1c;}.dark .bik-red{background:rgba(239,68,68,.22);color:#fecaca;}
@@ -36,33 +37,34 @@
         .bik-tab{display:inline-block;border-radius:8px;padding:8px 16px;font-size:14px;font-weight:700;margin:0 6px 6px 0;text-decoration:none;}
         .bik-tab-on{background:#059669;color:#fff;box-shadow:0 6px 16px rgba(5,150,105,.35);outline:2px solid #34d399;}
         .bik-tab-off{background:rgba(255,255,255,.6);color:#475569;}.dark .bik-tab-off{background:rgba(255,255,255,.1);color:#cbd5e1;}
-        .bik-panel{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;margin-top:12px;color:#111;}
+        .bik-panel{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;margin-top:12px;color:#111;min-width:0;overflow-wrap:break-word;}
         .dark .bik-panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#e5e7eb;}
         .bik-panel-h{padding:10px 14px;font-weight:700;font-size:14px;border-bottom:1px solid rgba(0,0,0,.08);}.dark .bik-panel-h{border-color:rgba(255,255,255,.12);}
         .bik-table{width:100%;border-collapse:collapse;font-size:13px;}
         .bik-table th{text-align:left;padding:8px 14px;font-size:11px;text-transform:uppercase;color:#64748b;}.dark .bik-table th{color:#94a3b8;}
-        .bik-table td{padding:8px 14px;border-top:1px solid rgba(0,0,0,.06);}.dark .bik-table td{border-color:rgba(255,255,255,.06);}
+        .bik-table td{padding:8px 14px;border-top:1px solid rgba(0,0,0,.06);min-width:0;overflow-wrap:break-word;word-break:break-word;}.dark .bik-table td{border-color:rgba(255,255,255,.06);}
         .bik-banner{border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600;margin-bottom:12px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;}
         .bik-banner-amber{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}.dark .bik-banner-amber{background:rgba(245,158,11,.18);color:#fde68a;border-color:rgba(245,158,11,.4);}
         .bik-banner-red{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}.dark .bik-banner-red{background:rgba(239,68,68,.18);color:#fecaca;border-color:rgba(239,68,68,.4);}
+        .bik-banner-green{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}.dark .bik-banner-green{background:rgba(16,185,129,.18);color:#a7f3d0;}
         .bik-badge{background:rgba(0,0,0,.06);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;}.dark .bik-badge{background:rgba(255,255,255,.12);}
         .bik-pill{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;}
     </style>
 
-    <div translate="no" lang="en" style="font-family:ui-sans-serif,system-ui,sans-serif;">
+    <div style="font-family:ui-sans-serif,system-ui,sans-serif;">
         {{-- Observe-only banner --}}
         <div class="bik-banner bik-banner-amber">
             <span style="font-size:16px;">🔒</span>
-            <span>Production disabled — observe-only Owner Cockpit. No policy, grants, redemptions, or safety state can be created, edited, approved, activated, or retired here.</span>
+            <span>Produksjon deaktivert — kun observasjon. Ingen policy, tildelinger, innløsninger eller sikkerhetstilstand kan opprettes, redigeres, godkjennes, aktiveres eller avsluttes her.</span>
         </div>
 
         {{-- Draft status banner --}}
         @if($isDraft)
             <div class="bik-banner bik-banner-red">
-                <span class="bik-pill bik-red">Draft</span>
-                <span class="bik-pill bik-gray">Not Active</span>
-                <span class="bik-pill bik-gray">No Economic Operations</span>
-                <span>Reward Program v{{ $c['policy']['version'] ?? 1 }} is configured but not active. Earning, redemption and points are fully disabled.</span>
+                <span class="bik-pill bik-red">Utkast</span>
+                <span class="bik-pill bik-gray">Ikke aktiv</span>
+                <span class="bik-pill bik-gray">Ingen økonomiske operasjoner</span>
+                <span>Belønningsprogram v{{ $c['policy']['version'] ?? 1 }} er konfigurert, men ikke aktivt. Opptjening, innløsning og poeng er fullstendig deaktivert.</span>
             </div>
         @endif
 
@@ -78,73 +80,73 @@
         @if($active === 'overview')
             <div class="bik-cards">
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Program status</div>
-                    <div style="margin-top:4px;">{!! $chip('Draft', 'bik-amber') !!}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Version {{ $c['policy']['version'] ?? '—' }} · {{ ($c['program_enabled'] ?? false) ? 'enabled' : 'disabled' }}</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Programstatus</div>
+                    <div style="margin-top:4px;">{!! $chip('Utkast', 'bik-amber') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Versjon {{ $c['policy']['version'] ?? '—' }} · {{ ($c['program_enabled'] ?? false) ? 'aktivert' : 'deaktivert' }}</div>
                 </div>
 
                 <div class="bik-card">
                     <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Kill switch</div>
-                    <div style="margin-top:4px;">{!! $chip(($ks['engaged'] ?? false) ? 'Engaged' : 'Disengaged', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
+                    <div style="margin-top:4px;">{!! $chip(($ks['engaged'] ?? false) ? 'Aktivert' : 'Deaktivert', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
                     <div style="margin-top:4px;font-size:11px;color:#64748b;" title="{{ $ks['reason'] ?? '' }}">Gen {{ $ks['generation'] ?? '—' }} · {{ $reasonText($ks['reason'] ?? null) }}</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Earning</div>
-                    <div style="margin-top:4px;">{!! $chip(($c['earning_enabled'] ?? false) ? 'ON' : 'OFF', ($c['earning_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Cap {{ number_format($c['per_user_monthly_cap_points'] ?? 0) }}/mo</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Opptjening</div>
+                    <div style="margin-top:4px;">{!! $chip(($c['earning_enabled'] ?? false) ? 'På' : 'Av', ($c['earning_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Grense {{ number_format($c['per_user_monthly_cap_points'] ?? 0) }}/mnd</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Redemption</div>
-                    <div style="margin-top:4px;">{!! $chip(($c['redemption_enabled'] ?? false) ? 'ON' : 'OFF', ($c['redemption_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Referrals {{ ($c['referrals_enabled'] ?? false) ? 'on' : 'off' }}</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Innløsning</div>
+                    <div style="margin-top:4px;">{!! $chip(($c['redemption_enabled'] ?? false) ? 'På' : 'Av', ($c['redemption_enabled'] ?? false) ? 'bik-green' : 'bik-red') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">Henvisninger {{ ($c['referrals_enabled'] ?? false) ? 'på' : 'av' }}</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Budget (øre)</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Budsjett (øre)</div>
                     <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }} <span style="font-size:12px;font-weight:500;color:#9ca3af;">/ {{ number_format($c['monthly_budget_ore'] ?? 0) }}</span></div>
                     @php($bpc = ($c['monthly_budget_ore'] ?? 0) > 0 ? min(100, (int) (100 * ($c['monthly_budget_used_ore'] ?? 0) / $c['monthly_budget_ore'])) : 0)
                     <div style="margin-top:4px;height:6px;width:100%;border-radius:9999px;background:rgba(0,0,0,.08);overflow:hidden;"><div style="height:100%;width:{{ $bpc }}%;background:#10b981;border-radius:9999px;"></div></div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Cohort</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Kohorte</div>
                     <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($c['cohort_approved'] ?? 0) }} <span style="font-size:12px;font-weight:500;color:#9ca3af;">/ {{ number_format($c['cohort_limit'] ?? 0) }}</span></div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ ($c['cohort_enforced'] ?? false) ? 'enforced' : 'open' }}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ ($c['cohort_enforced'] ?? false) ? 'håndhevet' : 'åpent' }}</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Awaiting</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Venter</div>
                     <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($t['pending'] ?? 0) }}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">points awaiting</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">poeng venter</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Available</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Tilgjengelig</div>
                     <div style="margin-top:4px;font-size:18px;font-weight:800;">{{ number_format($t['available'] ?? 0) }}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ number_format($t['users'] ?? 0) }} users</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">{{ number_format($t['users'] ?? 0) }} brukere</div>
                 </div>
 
-                <div class="bik-card" title="Reserved points are withheld until pilot cohort approval (observe-only).">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Reserved</div>
-                    <div style="margin-top:4px;">{!! $chip('Hidden', 'bik-gray') !!}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">until cohort approved</div>
+                <div class="bik-card" title="Reserverte poeng holdes tilbake til pilotkohorte er godkjent (kun observasjon).">
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Reservert</div>
+                    <div style="margin-top:4px;">{!! $chip('Skjult', 'bik-gray') !!}</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">til kohorte er godkjent</div>
                 </div>
 
                 <div class="bik-card">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Debt</div>
+                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:#64748b;">Gjeld</div>
                     <div style="margin-top:4px;font-size:18px;font-weight:800;{{ ($t['debt'] ?? 0) > 0 ? 'color:#dc2626;' : '' }}">{{ number_format($t['debt'] ?? 0) }}</div>
-                    <div style="margin-top:4px;font-size:11px;color:#64748b;">points owed</div>
+                    <div style="margin-top:4px;font-size:11px;color:#64748b;">poeng skyldig</div>
                 </div>
             </div>
 
             {{-- Recent important events --}}
             <div class="bik-panel">
-                <div class="bik-panel-h">Recent important events</div>
+                <div class="bik-panel-h">Viktige hendelser</div>
                 <div style="overflow-x:auto;">
                     <table class="bik-table">
-                        <thead><tr><th>Time</th><th>Event</th><th>Member</th><th>Detail</th></tr></thead>
+                        <thead><tr><th>Tid</th><th>Hendelse</th><th>Bruker</th><th>Detalj</th></tr></thead>
                         <tbody>
                         @forelse($audits as $row)
                             <tr>
@@ -154,7 +156,7 @@
                                 <td style="color:#64748b;" title="{{ $row->detail }}">{{ $row->detail }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" style="padding:24px;text-align:center;color:#64748b;">No recent events.</td></tr>
+                            <tr><td colspan="4" style="padding:24px;text-align:center;color:#64748b;">Ingen nylige hendelser.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -164,49 +166,49 @@
         {{-- =============== CUSTOMERS =============== --}}
         @elseif($active === 'customers')
             <div class="bik-panel">
-                <div class="bik-panel-h">Customers</div>
+                <div class="bik-panel-h">Kunder</div>
                 <div style="overflow-x:auto;">
                     <table class="bik-table">
-                        <thead><tr><th>Member</th><th>Balance</th><th>Pending</th><th>Earned</th><th>Spent</th><th>Debt</th><th></th></tr></thead>
+                        <thead><tr><th>Bruker</th><th>Saldo</th><th>Venter</th><th>Opptjent</th><th>Brukt</th><th>Gjeld</th><th></th></tr></thead>
                         <tbody>
                         @forelse($balancesItems as $b)
                             <tr>
-                                <td><div style="font-weight:600;">{{ $b->user?->name ?? 'User #'.$b->user_id }}</div><div style="font-size:11px;color:#64748b;">{{ $b->user?->email ?? '' }}</div></td>
+                                <td><div style="font-weight:600;">{{ $b->user?->name ?? 'Bruker #'.$b->user_id }}</div><div style="font-size:11px;color:#64748b;">{{ $b->user?->email ?? '' }}</div></td>
                                 <td>{{ number_format($b->points_balance) }}</td>
                                 <td>{{ number_format($b->points_pending) }}</td>
                                 <td>{{ number_format($b->points_lifetime_earned) }}</td>
                                 <td>{{ number_format($b->points_lifetime_spent) }}</td>
                                 <td style="{{ $b->points_debt > 0 ? 'color:#dc2626;' : '' }}">{{ number_format($b->points_debt) }}</td>
-                                <td><a href="/admin/rewards-customer-detail?userId={{ $b->user_id }}" style="color:#059669;font-weight:600;text-decoration:underline;">View</a></td>
+                                <td><a href="/admin/rewards-customer-detail?userId={{ $b->user_id }}" style="color:#059669;font-weight:600;text-decoration:underline;">Vis</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" style="padding:24px;text-align:center;color:#64748b;">No customer balances yet.</td></tr>
+                            <tr><td colspan="7" style="padding:24px;text-align:center;color:#64748b;">Ingen kundebalanser ennå.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
                 @if($balancesLastPage > 1)
                 <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;">
-                    @if($balancesPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage - 1 }}" class="bik-tab-off bik-tab">← Prev</a>@endif
-                    <span style="padding:8px 4px;">Page {{ $balancesPage }} / {{ $balancesLastPage }}</span>
-                    @if($balancesPage < $balancesLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage + 1 }}" class="bik-tab-off bik-tab">Next →</a>@endif
+                    @if($balancesPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage - 1 }}" class="bik-tab-off bik-tab">← Forrige</a>@endif
+                    <span style="padding:8px 4px;">Side {{ $balancesPage }} / {{ $balancesLastPage }}</span>
+                    @if($balancesPage < $balancesLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=customers&page={{ $balancesPage + 1 }}" class="bik-tab-off bik-tab">Neste →</a>@endif
                 </div>
                 @endif
             </div>
 
         {{-- =============== OPERATIONS =============== --}}
         @elseif($active === 'operations')
-            @php($txnTypes = ['all' => 'All', 'grant' => 'Grants', 'ledger' => 'Ledger', 'redemption' => 'Redemptions', 'reversal' => 'Reversals'])
+            @php($txnTypes = ['all' => 'Alle', 'grant' => 'Tildelinger', 'ledger' => 'Ledger', 'redemption' => 'Innløsninger', 'reversal' => 'Tilbakeføringer'])
             <div style="margin-bottom:8px;">
                 @foreach($txnTypes as $k => $l)
                     <a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $k }}" class="bik-tab {{ ($txnType ?? 'all') === $k ? 'bik-tab-on' : 'bik-tab-off' }}">{{ $l }}</a>
                 @endforeach
             </div>
             <div class="bik-panel">
-                <div class="bik-panel-h">Transactions</div>
+                <div class="bik-panel-h">Transaksjoner</div>
                 <div style="overflow-x:auto;">
                     <table class="bik-table">
-                        <thead><tr><th>Time</th><th>Type</th><th>Member</th><th>Detail</th><th>State</th></tr></thead>
+                        <thead><tr><th>Tid</th><th>Type</th><th>Bruker</th><th>Detalj</th><th>Tilstand</th></tr></thead>
                         <tbody>
                         @forelse($rowsItems as $row)
                             <tr>
@@ -217,67 +219,67 @@
                                 <td>{{ $row->state ?? '—' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">No transactions for this filter.</td></tr>
+                            <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">Ingen transaksjoner for dette filteret.</td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
                 @if($rowsLastPage > 1)
                 <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;">
-                    @if($rowsPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage - 1 }}" class="bik-tab-off bik-tab">← Prev</a>@endif
-                    <span style="padding:8px 4px;">Page {{ $rowsPage }} / {{ $rowsLastPage }}</span>
-                    @if($rowsPage < $rowsLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage + 1 }}" class="bik-tab-off bik-tab">Next →</a>@endif
+                    @if($rowsPage > 1)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage - 1 }}" class="bik-tab-off bik-tab">← Forrige</a>@endif
+                    <span style="padding:8px 4px;">Side {{ $rowsPage }} / {{ $rowsLastPage }}</span>
+                    @if($rowsPage < $rowsLastPage)<a href="{{ \Illuminate\Support\Facades\Request::url() }}?activeTab=operations&txnType={{ $txnType }}&page={{ $rowsPage + 1 }}" class="bik-tab-off bik-tab">Neste →</a>@endif
                 </div>
                 @endif
             </div>
 
         {{-- =============== CONTROL & AUDIT =============== --}}
         @elseif($active === 'control')
-            <div class="bik-cards bik-cards-2">
+            <div class="bik-cards-2">
                 <div class="bik-panel">
-                    <div class="bik-panel-h">Policies</div>
+                    <div class="bik-panel-h">Policyer</div>
                     <div style="padding:12px;display:flex;flex-direction:column;gap:8px;">
                         @forelse($policies as $policy)
                             <article style="border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:12px;">
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <div><span style="font-weight:700;font-size:15px;">Version {{ $policy->version }}</span> {!! $chip($policy->state, $policy->state === 'draft' ? 'bik-amber' : 'bik-green') !!}</div>
-                                    <div style="font-size:11px;color:#64748b;">Effective {{ $policy->effective_from?->format('Y-m-d H:i') ?? '—' }}</div>
+                                    <div><span style="font-weight:700;font-size:15px;">Versjon {{ $policy->version }}</span> {!! $chip($policy->state === 'draft' ? 'Utkast' : $policy->state, $policy->state === 'draft' ? 'bik-amber' : 'bik-green') !!}</div>
+                                    <div style="font-size:11px;color:#64748b;">Gyldig fra {{ $policy->effective_from?->format('Y-m-d H:i') ?? '—' }}</div>
                                 </div>
-                                <details style="margin-top:8px;border-radius:8px;background:rgba(0,0,0,.04);padding:8px;"><summary style="cursor:pointer;font-size:11px;font-weight:600;">Immutable rules</summary><pre style="margin-top:8px;overflow-x:auto;white-space:pre-wrap;font-size:11px;">{{ json_encode($policy->rules ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></details>
+                                <details style="margin-top:8px;border-radius:8px;background:rgba(0,0,0,.04);padding:8px;"><summary style="cursor:pointer;font-size:11px;font-weight:600;">Uendrede regler</summary><pre style="margin-top:8px;overflow-x:auto;white-space:pre-wrap;font-size:11px;">{{ json_encode($policy->rules ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre></details>
                             </article>
                         @empty
-                            <div style="border:1px dashed rgba(0,0,0,.2);border-radius:8px;padding:16px;font-size:13px;color:#64748b;">No database policy exists.</div>
+                            <div style="border:1px dashed rgba(0,0,0,.2);border-radius:8px;padding:16px;font-size:13px;color:#64748b;">Ingen databasepolicy finnes.</div>
                         @endforelse
-                        <div style="background:rgba(0,0,0,.04);border-radius:8px;padding:8px;font-size:11px;"><span style="font-weight:700;">Legacy config fallback:</span> {{ $legacy ? 'present' : 'absent' }}</div>
+                        <div style="background:rgba(0,0,0,.04);border-radius:8px;padding:8px;font-size:11px;"><span style="font-weight:700;">Legacy-config fallback:</span> {{ $legacy ? 'til stede' : 'fraværende' }}</div>
                     </div>
                 </div>
 
                 <div class="bik-panel">
-                    <div class="bik-panel-h">Safety control</div>
+                    <div class="bik-panel-h">Sikkerhetskontroll</div>
                     <div style="padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px;">
                         @if(($c['has_policy'] ?? false) === false)
-                            <div class="bik-banner bik-banner-amber" style="margin:0;"><span style="font-weight:700;">No safety state</span> — no policy exists; runtime stays fail closed.</div>
+                            <div class="bik-banner bik-banner-amber" style="margin:0;"><span style="font-weight:700;">Ingen sikkerhetstilstand</span> — ingen policy finnes; kjøretid forblir feiler lukket.</div>
                         @else
-                            <div class="bik-banner bik-banner-green" style="margin:0;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;"><span style="font-weight:700;">Safety state persisted</span> for policy v{{ $c['policy']['version'] ?? '—' }} ({{ strtoupper($c['policy']['state'] ?? 'draft') }}).</div>
+                            <div class="bik-banner bik-banner-green" style="margin:0;">{!! $chip('OK', 'bik-green') !!} Sikkerhetstilstand lagret for policy v{{ $c['policy']['version'] ?? '—' }} ({{ strtoupper($c['policy']['state'] ?? 'draft') }}).</div>
                         @endif
-                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Source</span><span style="font-weight:700;">database_policy</span></div>
-                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Posture</span><span style="font-weight:700;">Fail closed</span></div>
-                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Kill switch</span>{!! $chip(($ks['engaged'] ?? false) ? 'Engaged' : 'Disengaged', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
-                        @if($ks['reason'] ?? null)<div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Reason</span><span style="font-size:11px;color:#64748b;" title="{{ $ks['reason'] }}">{{ $reasonText($ks['reason']) }}</span></div>@endif
-                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Budget</span><span style="font-weight:700;">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }} / {{ number_format($c['monthly_budget_ore'] ?? 0) }} øre</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Kilde</span><span style="font-weight:700;">database_policy</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Holdning</span><span style="font-weight:700;">Feiler lukket</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Kill switch</span>{!! $chip(($ks['engaged'] ?? false) ? 'Aktivert' : 'Deaktivert', ($ks['engaged'] ?? false) ? 'bik-red' : 'bik-green') !!}</div>
+                        @if($ks['reason'] ?? null)<div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Årsak</span><span style="font-size:11px;color:#64748b;" title="{{ $ks['reason'] }}">{{ $reasonText($ks['reason']) }}</span></div>@endif
+                        <div style="display:flex;justify-content:space-between;"><span style="font-size:11px;text-transform:uppercase;color:#64748b;">Budsjett</span><span style="font-weight:700;">{{ number_format($c['monthly_budget_used_ore'] ?? 0) }} / {{ number_format($c['monthly_budget_ore'] ?? 0) }} øre</span></div>
                     </div>
                 </div>
 
                 <div class="bik-panel">
-                    <div class="bik-panel-h">Reconciliation — problems only</div>
+                    <div class="bik-panel-h">Avviksoppgjør — kun problemer</div>
                     <div style="padding:12px;">
-                        <div style="margin-bottom:8px;font-size:13px;color:#64748b;">Scope: {{ $report['scope'] ?? 'global' }} · Users: {{ $report['summary']['users'] ?? 0 }} · Anomalies: <span style="{{ ($report['summary']['anomalies'] ?? 0) ? 'font-weight:700;color:#dc2626;' : 'color:#059669;' }}">{{ $report['summary']['anomalies'] ?? 0 }}</span></div>
+                        <div style="margin-bottom:8px;font-size:13px;color:#64748b;">Omfang: {{ $report['scope'] ?? 'globalt' }} · Brukere: {{ $report['summary']['users'] ?? 0 }} · Avvik: <span style="{{ ($report['summary']['anomalies'] ?? 0) ? 'font-weight:700;color:#dc2626;' : 'color:#059669;' }}">{{ $report['summary']['anomalies'] ?? 0 }}</span></div>
                         @if(($report['anomalies'] ?? []) === [])
-                            <div class="bik-banner" style="margin:0;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">No reconciliation anomalies detected.</div>
+                            <div class="bik-banner" style="margin:0;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;">Ingen avviksoppgjør oppdaget.</div>
                         @else
                             <div style="overflow-x:auto;">
                                 <table class="bik-table">
-                                    <thead><tr><th>Code</th><th>User</th><th>Expected</th><th>Actual</th></tr></thead>
+                                    <thead><tr><th>Kode</th><th>Bruker</th><th>Forventet</th><th>Faktisk</th></tr></thead>
                                     <tbody>
                                     @foreach($report['anomalies'] as $a)
                                         <tr><td style="font-family:monospace;font-size:11px;">{{ $a['code'] }}</td><td>{{ $a['user_id'] }}</td><td style="font-family:monospace;font-size:11px;">{{ is_scalar($a['expected']) ? $a['expected'] : json_encode($a['expected']) }}</td><td style="font-family:monospace;font-size:11px;">{{ is_scalar($a['actual']) ? $a['actual'] : json_encode($a['actual']) }}</td></tr>
@@ -290,21 +292,21 @@
                 </div>
 
                 <div class="bik-panel">
-                    <div class="bik-panel-h">Unified audit log</div>
+                    <div class="bik-panel-h">Samlet revisjonslogg</div>
                     <div style="overflow-x:auto;">
                         <table class="bik-table">
-                            <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Entity</th><th>Reason</th></tr></thead>
+                            <thead><tr><th>Tid</th><th>Handling</th><th>Aktor</th><th>Enhet</th><th>Årsak</th></tr></thead>
                             <tbody>
                             @forelse($audits as $audit)
                                 <tr>
                                     <td style="white-space:nowrap;color:#64748b;">{{ is_object($audit->created_at) ? ($audit->created_at->format('Y-m-d H:i') ?? '—') : ($audit->created_at ?? '—') }}</td>
                                     <td style="font-family:monospace;font-size:11px;font-weight:700;">{{ $audit->action }}</td>
-                                    <td>{{ $audit->actor?->name ?? 'User #'.$audit->actor_id }}</td>
+                                    <td>{{ $audit->actor?->name ?? 'Bruker #'.$audit->actor_id }}</td>
                                     <td style="font-size:11px;">{{ class_basename($audit->entity_type) }} #{{ $audit->entity_id }}</td>
                                     <td style="font-size:11px;color:#64748b;" title="{{ $audit->reason_code }}">{{ $reasonText($audit->reason_code) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">No audit entries.</td></tr>
+                                <tr><td colspan="5" style="padding:24px;text-align:center;color:#64748b;">Ingen revisjonsoppføringer.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
