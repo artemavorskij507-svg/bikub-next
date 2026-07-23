@@ -13,6 +13,7 @@ class UatCreateUserCommand extends Command
 {
     protected $signature = 'uat:create-user
         {--email= : Exact disposable fixture email}
+        {--password= : Optional known password for controlled browser UAT}
         {--execute : Create the fixture; omitted means dry run}
         {--confirm-production : Required with --execute in production}';
 
@@ -42,15 +43,17 @@ class UatCreateUserCommand extends Command
             $this->error('Refusing production execution without --confirm-production.');
             return self::FAILURE;
         }
-        $user = DB::transaction(function () use ($email) {
+        $password = is_string($this->option('password')) && trim($this->option('password')) !== ''
+            ? $this->option('password')
+            : Str::password(48);
+        $user = DB::transaction(function () use ($email, $password) {
             if (User::query()->where('email', $email)->lockForUpdate()->exists()) {
                 throw new \RuntimeException('Fixture email was created concurrently.');
             }
             $user = User::query()->create([
                 'name' => 'Controlled UAT Fixture',
                 'email' => $email,
-                'email_verified_at' => now(),
-                'password' => Hash::make(Str::password(48)),
+                'password' => Hash::make($password),
                 'locale' => 'en',
             ]);
             $user->forceFill(['is_test_fixture' => true, 'email_verified_at' => now()])->save();
