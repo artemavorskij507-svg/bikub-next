@@ -59,6 +59,7 @@ return new class extends Migration {
     }
     public function down(): void
     {
+        DB::statement('DROP INDEX IF EXISTS payment_events_valid_idempotency');
         if (DB::getDriverName() !== 'sqlite') DB::unprepared('DROP FUNCTION IF EXISTS reject_append_only_mutation() CASCADE');
         Schema::dropIfExists('refund_allocation_lines');
         Schema::dropIfExists('refund_allocation_snapshots');
