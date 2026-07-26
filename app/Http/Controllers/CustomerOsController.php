@@ -12,6 +12,7 @@ use App\Models\PaymentProviderSecret;
 use App\Models\PaymentRecord;
 use App\Models\SupportTicket;
 use App\Services\Account\CustomerOwnershipService;
+use App\Services\Rewards\CustomerRewardCapabilityResolver;
 use App\Support\Orders\CustomerOrderTruth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,10 @@ use Illuminate\View\View;
  */
 final class CustomerOsController extends Controller
 {
+    public function __construct(
+        private readonly CustomerRewardCapabilityResolver $rewardCapabilityResolver,
+    ) {}
+
     public function app(): View
     {
         return view('account.app');
@@ -284,10 +289,12 @@ final class CustomerOsController extends Controller
 
     public function rewards(Request $request): JsonResponse
     {
-        $flags = $this->rewardCapabilities();
+        $availability = $this->rewardCapabilityResolver->resolve();
+        $flags = $this->rewardCapabilities($availability);
         return $this->data([
             'capabilities' => $flags,
-            'state' => ($flags['activation_enabled'] || $flags['referrals_enabled'] || $flags['loyalty_enabled']) ? 'read_only' : 'inactive',
+            'configured' => $availability['configured'],
+            'state' => in_array(true, $flags, true) ? 'read_only' : 'inactive',
             'wallet' => null,
             'disclaimer' => config('rewards.no_fake_disclaimer'),
             'loyaltyDisclaimer' => config('rewards.loyalty_disclaimer'),
@@ -434,18 +441,11 @@ final class CustomerOsController extends Controller
             ->exists();
     }
 
-    private function rewardCapabilities(): array
+    private function rewardCapabilities(?array $availability = null): array
     {
-        return [
-            'activation_enabled' => (bool) config('reward_benefits.activation_enabled', false),
-            'auto_triggers_enabled' => (bool) config('rewards.auto_triggers_enabled', false),
-            'referral_points_enabled' => (bool) config('rewards.referral_points_enabled', false),
-            'order_points_enabled' => (bool) config('rewards.order_points_enabled', false),
-            'coupon_points_enabled' => (bool) config('rewards.coupon_points_enabled', false),
-            'wallet_enabled' => (bool) config('rewards.wallet_enabled', false),
-            'referrals_enabled' => (bool) config('rewards.referrals_enabled', false),
-            'loyalty_enabled' => (bool) config('rewards.loyalty_enabled', false),
-        ];
+        $availability ??= $this->rewardCapabilityResolver->resolve();
+
+        return $availability['capabilities'];
     }
 
     private function safeNotificationHref(mixed $href, Request $request): ?string

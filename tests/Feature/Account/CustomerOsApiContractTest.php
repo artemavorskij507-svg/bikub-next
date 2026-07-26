@@ -45,7 +45,19 @@ final class CustomerOsApiContractTest extends TestCase
         $this->assertStringNotContainsString("'liveTracking' => true", $source);
         $this->assertStringNotContainsString("'paymentReservation' => true", $source);
         $this->assertStringNotContainsString("'rewards' => true", $source);
-        $this->assertStringContainsString("config('rewards.wallet_enabled', false)", $source);
-        $this->assertStringContainsString("config('rewards.auto_triggers_enabled', false)", $source);
+        $this->assertStringContainsString('CustomerRewardCapabilityResolver', $source);
+        $this->assertStringContainsString("return \$availability['capabilities'];", $source);
+        foreach ([
+            'reward_benefits.activation_enabled',
+            'rewards.auto_triggers_enabled',
+            'rewards.referral_points_enabled',
+            'rewards.order_points_enabled',
+            'rewards.coupon_points_enabled',
+            'rewards.wallet_enabled',
+            'rewards.referrals_enabled',
+            'rewards.loyalty_enabled',
+        ] as $configKey) {
+            $this->assertStringNotContainsString("config('{$configKey}'", $source);
+        }
     }
 }
