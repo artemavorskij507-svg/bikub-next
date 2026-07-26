@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -40,5 +41,23 @@ class UserPanelAccessTest extends TestCase
 
         $this->assertTrue($superAdmin->canAccessPanel($panel));
         $this->assertFalse($customer->canAccessPanel($panel));
+    }
+
+    public function test_rewards_approver_can_access_admin_panel_with_only_reward_approval_permissions(): void
+    {
+        $role = Role::findOrCreate('rewards_approver', 'web');
+        $role->syncPermissions([
+            Permission::findOrCreate('rewards.view', 'web'),
+            Permission::findOrCreate('rewards.approve', 'web'),
+        ]);
+        $approver = User::factory()->create();
+        $approver->assignRole($role);
+        $panel = Panel::make()->id('admin');
+
+        $this->assertTrue($approver->canAccessPanel($panel));
+        $this->assertTrue($approver->can('rewards.view'));
+        $this->assertTrue($approver->can('rewards.approve'));
+        $this->assertFalse($approver->can('admin.finance.manage'));
+        $this->assertFalse($approver->can('rewards.manage'));
     }
 }

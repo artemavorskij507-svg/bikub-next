@@ -107,6 +107,7 @@ class User extends Authenticatable implements FilamentUser, PasskeyUser, MustVer
             'legal_reviewer',
             'tax_reviewer',
             'compliance_reviewer',
+            'rewards_approver',
         ]);
     }
 }
