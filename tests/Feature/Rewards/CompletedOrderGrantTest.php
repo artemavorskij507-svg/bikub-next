@@ -835,6 +835,102 @@ final class CompletedOrderGrantTest extends TestCase
         $this->assertSame(0, RewardCompletedOrderGrant::where('order_id', $order->id)->count());
     }
 
+    public function test_temporary_rollout_block_keeps_completed_order_job_retryable(): void
+    {
+        ['order' => $order] = $this->completedOrderWithProof(1099);
+        Config::set('reward_benefits.activation_enabled', false);
+        $job = new \App\Jobs\Rewards\CreateCompletedOrderRewardGrant((int) $order->id, (int) $order->customer_id);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('production_rollout_disabled');
+        $job->handle($this->grantService);
+    }
+
+    public function test_reconciliation_dispatches_missing_completed_order_after_rollout_recovers(): void
+    {
+        ['order' => $order] = $this->completedOrderWithProof(1099);
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $this->artisan('rewards:reconcile-missing-completed-order-grants --limit=25')
+            ->expectsOutputToContain('dispatched=1')
+            ->assertSuccessful();
+
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Jobs\Rewards\CreateCompletedOrderRewardGrant::class,
+            fn ($job): bool => $job->orderId === (int) $order->id && $job->customerId === (int) $order->customer_id,
+        );
+    }
+
+    public function test_reconciliation_never_awards_orders_accepted_before_active_policy_effective_from(): void
+    {
+        ['order' => $order, 'policy' => $policy] = $this->completedOrderWithProof(1099);
+        \App\Models\OrderCompletionProof::where('order_id', $order->id)->update([
+            'accepted_at' => $policy->effective_from->copy()->subSecond(),
+        ]);
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $this->artisan('rewards:reconcile-missing-completed-order-grants --limit=25')
+            ->expectsOutputToContain('dispatched=0')
+            ->assertSuccessful();
+
+        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\Rewards\CreateCompletedOrderRewardGrant::class);
+    }
+
+    public function test_reconciliation_cursor_prevents_terminal_candidate_from_starving_later_orders(): void
+    {
+        ['order' => $first, 'policy' => $policy] = $this->completedOrderWithProof(100);
+        $secondCustomer = User::factory()->create();
+        $second = $this->makeOrder($secondCustomer, 'submitted', 1099);
+        $this->quoteService->prepare($second, $secondCustomer, [
+            'subtotal' => '10.99',
+            'fees_total' => '0',
+            'tax_total' => '0',
+            'total' => '10.99',
+            'currency' => 'NOK',
+            'canonical_lines' => [$this->bikubeLine(1099, 'svc_2', true)],
+        ]);
+        $this->quoteService->accept($second, $secondCustomer);
+        $second->update(['status' => 'completed', 'completed_at' => now()]);
+        OrderCompletionProof::create([
+            'order_id' => $second->id,
+            'proof_type' => 'text',
+            'status' => 'accepted',
+            'accepted_at' => now(),
+            'reviewed_by_customer_id' => $secondCustomer->id,
+            'worker_id' => User::factory()->create()->id,
+        ]);
+        \Illuminate\Support\Facades\Cache::forget('rewards:grant-reconciliation:policy:'.$policy->id.':last-order-id');
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $this->artisan('rewards:reconcile-missing-completed-order-grants --limit=1')->assertSuccessful();
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Jobs\Rewards\CreateCompletedOrderRewardGrant::class,
+            fn ($job): bool => $job->orderId === (int) $first->id,
+        );
+
+        $this->artisan('rewards:reconcile-missing-completed-order-grants --limit=1')->assertSuccessful();
+
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Jobs\Rewards\CreateCompletedOrderRewardGrant::class,
+            fn ($job): bool => $job->orderId === (int) $second->id,
+        );
+        $this->assertLessThan($second->id, $first->id);
+    }
+
+    public function test_disabled_production_rollout_blocks_new_grant_without_economic_writes(): void
+    {
+        ['order' => $order] = $this->completedOrderWithProof(1099);
+        Config::set('reward_benefits.activation_enabled', false);
+
+        $result = $this->grantService->createPendingGrant($order);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('production_rollout_disabled', $result['reason']);
+        $this->assertSame(0, RewardCompletedOrderGrant::where('order_id', $order->id)->count());
+        $this->assertSame(0, RewardPointLedger::count());
+        $this->assertSame(0, RewardLoyaltyBalance::count());
+    }
+
     public function test_missing_corrupt_and_conflicting_safety_truth_fail_closed_for_grants(): void
     {
         ['order' => $missingOrder, 'policy' => $missingPolicy] = $this->completedOrderWithProof(1099);

@@ -229,17 +229,18 @@ final class CustomerRewardCapabilitySemanticsTest extends TestCase
         $this->assertSame(0, array_sum($after));
     }
 
-    public function test_existing_policy_aware_rewards_api_contract_is_preserved(): void
+    public function test_existing_rewards_api_uses_the_same_fail_closed_live_capability_truth(): void
     {
         config(['reward_benefits.activation_enabled' => false]);
         $user = User::factory()->create();
-        $this->policy($user, 'active');
+        $policy = $this->policy($user, 'active');
+        $this->safetyState($policy, $user, false);
 
         $this->actingAs($user)->getJson('/account/api/rewards/api')->assertOk()
-            ->assertJsonPath('data.capabilities.policy.program', true)
-            ->assertJsonPath('data.capabilities.policy.earning', true)
+            ->assertJsonPath('data.capabilities.policy.program', false)
+            ->assertJsonPath('data.capabilities.policy.earning', false)
             ->assertJsonPath('data.capabilities.policy.redemption', false)
-            ->assertJsonPath('data.capabilities.policy.referrals', true)
+            ->assertJsonPath('data.capabilities.policy.referrals', false)
             ->assertJsonPath('data.capabilities.customerRedemption', false)
             ->assertJsonPath('data.summary.availablePoints', 0)
             ->assertJsonCount(0, 'data.earningHistory');

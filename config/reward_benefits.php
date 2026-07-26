@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 return [
-    'activation_enabled' => false,
+    // Customer-visible rollout. Policy, safety checksum and kill-switch gates
+    // still fail closed before any capability or economic write is allowed.
+    'activation_enabled' => true,
     'referral' => [
         'key' => 'referral_first_order_3pct',
         'percentage_bps' => 300,

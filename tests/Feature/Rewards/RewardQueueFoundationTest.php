@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Rewards;
 
+use App\Jobs\Rewards\CreateCompletedOrderRewardGrant;
 use App\Jobs\Rewards\ProcessRewardGrantExpiry;
 use App\Jobs\Rewards\ProcessRewardGrantMaturity;
 use App\Services\Rewards\RewardGrantLifecycleService;
@@ -38,6 +39,42 @@ final class RewardQueueFoundationTest extends TestCase
         }
 
         $this->assertNotSame((new ProcessRewardGrantMaturity(41))->uniqueId(), (new ProcessRewardGrantExpiry(41))->uniqueId());
+    }
+
+    public function test_completed_order_handoff_job_is_transactional_overlap_protected_and_bounded(): void
+    {
+        $job = new CreateCompletedOrderRewardGrant(41, 7);
+
+        $this->assertNotInstanceOf(ShouldBeUnique::class, $job);
+        $this->assertSame('database', $job->connection);
+        $this->assertSame('rewards', $job->queue);
+        $this->assertSame('rewards:v1:completed-order:41', $job->uniqueId());
+        $this->assertNotSame($job->uniqueId(), (new CreateCompletedOrderRewardGrant(42, 7))->uniqueId());
+        $this->assertSame(5, $job->tries);
+        $this->assertSame(3, $job->maxExceptions);
+        $this->assertSame(60, $job->timeout);
+        $this->assertSame([10, 30, 120, 300], $job->backoff());
+        $this->assertInstanceOf(WithoutOverlapping::class, $job->middleware()[0]);
+    }
+
+    public function test_transaction_rollback_does_not_suppress_the_next_committed_handoff(): void
+    {
+        try {
+            DB::transaction(function (): void {
+                CreateCompletedOrderRewardGrant::dispatch(501, 71)->beforeCommit();
+                throw new RuntimeException('force rollback');
+            });
+        } catch (RuntimeException $exception) {
+            $this->assertSame('force rollback', $exception->getMessage());
+        }
+
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'rewards')->count());
+
+        DB::transaction(static function (): void {
+            CreateCompletedOrderRewardGrant::dispatch(501, 71)->beforeCommit();
+        });
+
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'rewards')->count());
     }
 
     public function test_execution_time_gate_blocks_lifecycle_and_economic_writes(): void
@@ -94,7 +131,7 @@ final class RewardQueueFoundationTest extends TestCase
         $this->assertTrue(is_subclass_of(ProcessRewardGrantMaturity::class, \Illuminate\Contracts\Queue\ShouldQueue::class));
     }
 
-    public function test_schedule_is_a_pure_unregistered_every_minute_descriptor(): void
+    public function test_rewards_lifecycle_dispatcher_is_registered_every_minute(): void
     {
         Queue::fake();
 
@@ -105,8 +142,24 @@ final class RewardQueueFoundationTest extends TestCase
             ['transition' => 'expiry', 'cadence' => '* * * * *', 'queue' => 'rewards', 'job' => ProcessRewardGrantExpiry::class],
         ], $entries);
         Queue::assertNothingPushed();
-        $this->assertFileDoesNotContainRewardsRegistration(base_path('routes/console.php'));
-        $this->assertFileDoesNotContainRewardsRegistration(base_path('bootstrap/app.php'));
+
+        $contents = file_get_contents(base_path('routes/console.php'));
+        $this->assertIsString($contents);
+        $this->assertStringContainsString("Schedule::command('rewards:dispatch-due-lifecycle --limit=500')", $contents);
+        $this->assertStringContainsString('->everyMinute()', $contents);
+        $this->assertStringContainsString('->onOneServer()', $contents);
+        $this->assertStringContainsString('->withoutOverlapping(5)', $contents);
+    }
+
+    public function test_dispatcher_fails_closed_without_live_customer_availability(): void
+    {
+        Queue::fake();
+
+        $this->artisan('rewards:dispatch-due-lifecycle --limit=25')
+            ->expectsOutputToContain('earning_live=no maturity=0 expiry=0')
+            ->assertSuccessful();
+
+        Queue::assertNothingPushed();
     }
 
     public function test_monitor_reports_only_rewards_queued_reserved_and_failed_rows(): void
@@ -135,17 +188,4 @@ final class RewardQueueFoundationTest extends TestCase
         ];
     }
 
-    private function assertFileDoesNotContainRewardsRegistration(string $path): void
-    {
-        if (! is_file($path)) {
-            $this->addToAssertionCount(1);
-            return;
-        }
-
-        $contents = file_get_contents($path);
-        $this->assertIsString($contents);
-        $this->assertStringNotContainsString('RewardsScheduleDefinition', $contents);
-        $this->assertStringNotContainsString('ProcessRewardGrantMaturity', $contents);
-        $this->assertStringNotContainsString('ProcessRewardGrantExpiry', $contents);
-    }
 }

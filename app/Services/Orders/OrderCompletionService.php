@@ -3,8 +3,8 @@
 namespace App\Services\Orders;
 
 use App\Enums\OrderStatus;
+use App\Jobs\Rewards\CreateCompletedOrderRewardGrant;
 use App\Models\{Order, OrderCompletionProof, User};
-use App\Services\Rewards\RewardTriggerService;
 use App\Services\Support\SupportTicketService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -232,13 +232,8 @@ class OrderCompletionService
                 app(\App\Services\Rewards\RewardPointRedemptionService::class)->spend($redemption);
             }
 
-            DB::afterCommit(function () use ($order, $customer): void {
-                try {
-                    app(RewardTriggerService::class)->onOrderCompleted($order->fresh(), $customer);
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('Order-completed reward trigger failed after commit: '.$e->getMessage());
-                }
-            });
+            CreateCompletedOrderRewardGrant::dispatch((int) $order->id, (int) $customer->id)
+                ->beforeCommit();
 
             return $lockedProof->refresh();
         });

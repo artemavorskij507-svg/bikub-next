@@ -69,7 +69,7 @@ final class CustomerRewardsReadModelTest extends TestCase
             ->assertJsonPath('data.summary.reservedRedemptionPoints', 90)
             ->assertJsonPath('data.summary.expiringPoints', 300)
             ->assertJsonPath('data.summary.debtPoints', 30)
-            ->assertJsonPath('data.capabilities.policy.redemption', true)
+            ->assertJsonPath('data.capabilities.policy.redemption', false)
             ->assertJsonPath('data.capabilities.customerRedemption', false)
             ->assertJsonCount(3, 'data.earningHistory');
         $this->assertSame($before, $after);

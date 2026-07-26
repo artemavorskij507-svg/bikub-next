@@ -41,6 +41,12 @@ final class CompletedOrderGrantService
      */
     public function createPendingGrant(Order $order, ?User $actor = null): array
     {
+        if (! config('reward_benefits.activation_enabled', false)
+            || ! config('rewards.auto_triggers_enabled', false)
+            || ! config('rewards.order_points_enabled', false)) {
+            return ['ok' => false, 'reason' => 'production_rollout_disabled'];
+        }
+
         $eventKey = RewardCompletedOrderGrant::earningEventKey((int) $order->id);
 
         // Fast path: already recorded.

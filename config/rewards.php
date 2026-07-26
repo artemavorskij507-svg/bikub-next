@@ -16,18 +16,18 @@ declare(strict_types=1);
 return [
     // Master switches per sub-module
     'referrals_enabled' => true,
-    'wallet_enabled' => false,
+    'wallet_enabled' => true,
     'coupon_qr_enabled' => true,
     'bonus_enabled' => true,
     'loyalty_enabled' => true,
     'store_catalog_enabled' => false,
 
-    // R3F-B: automatic loyalty point trigger flags (all disabled by default).
-    // No trigger runs until auto_triggers_enabled AND the specific flag are true.
-    'auto_triggers_enabled' => false,
+    // Policy-driven completed-order earnings are live. Referral/coupon legacy
+    // triggers stay disabled until they use the same policy accounting engine.
+    'auto_triggers_enabled' => true,
     'referral_points_enabled' => false,
     'coupon_points_enabled' => false,
-    'order_points_enabled' => false,
+    'order_points_enabled' => true,
 
     // Referral code generation
     'referral_code_prefix' => 'BIK-',

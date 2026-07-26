@@ -8,13 +8,15 @@ use App\Models\RewardCompletedOrderGrant;
 use App\Models\RewardGrantReversal;
 use App\Models\RewardLoyaltyBalance;
 use App\Models\RewardPointRedemption;
-use App\Models\RewardProgramPolicyVersion;
+
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
 /** Customer-owned, read-only projection of policy-driven reward points. */
 final class CustomerRewardsReadModel
 {
+    public function __construct(private readonly CustomerRewardCapabilityResolver $capabilityResolver) {}
+
     public function forUser(User $user): array
     {
         $balance = RewardLoyaltyBalance::query()->where('user_id', $user->id)->first();
@@ -27,10 +29,7 @@ final class CustomerRewardsReadModel
         $availableExpiring = $grants->where('state', RewardCompletedOrderGrant::STATE_AVAILABLE)
             ->filter(fn ($grant) => $grant->expires_at !== null && $grant->expires_at->isFuture());
         $nextExpiry = $availableExpiring->min('expires_at');
-        $policy = RewardProgramPolicyVersion::query()->where('state', 'active')
-            ->where(fn ($query) => $query->whereNull('effective_from')->orWhere('effective_from', '<=', now()))
-            ->orderByDesc('effective_from')->orderByDesc('id')->first();
-        $rules = is_array($policy?->rules) ? $policy->rules : [];
+        $live = $this->capabilityResolver->resolve()['capabilities'];
 
         $orderNumbers = $grants->pluck('order.order_number', 'order_id');
         $redemptions = Schema::hasTable('reward_point_redemption_allocations')
@@ -50,10 +49,10 @@ final class CustomerRewardsReadModel
         return [
             'capabilities' => [
                 'policy' => [
-                    'program' => ($rules['program_enabled'] ?? false) === true,
-                    'earning' => ($rules['earning_enabled'] ?? false) === true,
-                    'redemption' => ($rules['redemption_enabled'] ?? false) === true,
-                    'referrals' => ($rules['referrals_enabled'] ?? false) === true,
+                    'program' => $live['activation_enabled'],
+                    'earning' => $live['order_points_enabled'],
+                    'redemption' => false,
+                    'referrals' => $live['referrals_enabled'],
                 ],
                 // Deliberately hard-gated until a separate production rollout approval.
                 'customerRedemption' => false,

@@ -21,6 +21,13 @@ class RewardQueueExecutionGate
 
     public function allows(int $grantId, string $operation): bool
     {
+        if ($operation === 'pending_maturity'
+            && (! config('reward_benefits.activation_enabled', false)
+                || ! config('rewards.auto_triggers_enabled', false)
+                || ! config('rewards.order_points_enabled', false))) {
+            return false;
+        }
+
         $grant = RewardCompletedOrderGrant::query()->find($grantId);
         if (! $grant || ! in_array($operation, ['pending_maturity', 'expiry_accounting'], true)) {
             return false;
